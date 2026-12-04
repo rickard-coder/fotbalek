@@ -1,4 +1,5 @@
 import { Hono } from "hono"
+import { csrf } from "hono/csrf"
 import { HTTPException } from "hono/http-exception"
 import { createAuth } from "./auth/create-auth"
 import { type Db, getDb } from "./db/get-db"
@@ -28,10 +29,18 @@ app.onError((error, c) => {
 	if (error instanceof Refusal) {
 		return c.json({ message: error.message }, error.status)
 	}
+	if (error instanceof HTTPException && error.status === 403) {
+		return c.json({ message: "Tenhle požadavek nepřišel z Fotbálku." }, 403)
+	}
 	if (error instanceof HTTPException) return error.getResponse()
 	console.error(error)
 	return c.json({ message: "Něco se pokazilo." }, 500)
 })
+
+app.use(
+	"/api/*",
+	csrf({ origin: (origin, c) => origin === new URL(c.env.APP_URL).origin }),
+)
 
 const routes = app
 	.on(["GET", "POST"], "/api/auth/*", (c) =>

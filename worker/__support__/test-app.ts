@@ -27,7 +27,7 @@ export const apiRequest = ({
 	cookie,
 	body,
 }: ApiRequestParams) => {
-	const headers = new Headers()
+	const headers = new Headers({ origin: new URL(env.APP_URL).origin })
 	if (cookie) headers.set("cookie", cookie)
 	if (body !== undefined) headers.set("content-type", "application/json")
 	return exports.default.fetch(new URL(path, env.APP_URL), {
