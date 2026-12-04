@@ -1,6 +1,7 @@
-import { and, eq, isNull, or } from "drizzle-orm"
+import { and, eq, inArray, isNull, or } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { entrant, match, matchPlayer, tournament, user } from "../db/schema"
+import { loadTournaments } from "./load-tournament"
 
 type PlayerUsageParams = { db: Db; playerId: string }
 
@@ -14,16 +15,11 @@ export const playerUsage = async ({ db, playerId }: PlayerUsageParams) => {
 			.innerJoin(match, eq(match.id, matchPlayer.matchId))
 			.where(and(eq(matchPlayer.playerId, playerId), isNull(match.deletedAt))),
 		db
-			.select({ id: entrant.id })
+			.selectDistinct({ id: entrant.tournamentId })
 			.from(entrant)
-			.innerJoin(tournament, eq(tournament.id, entrant.tournamentId))
 			.where(
-				and(
-					or(eq(entrant.playerAId, playerId), eq(entrant.playerBId, playerId)),
-					isNull(tournament.deletedAt),
-				),
-			)
-			.limit(1),
+				or(eq(entrant.playerAId, playerId), eq(entrant.playerBId, playerId)),
+			),
 		db
 			.select({ id: user.id })
 			.from(user)
@@ -31,9 +27,20 @@ export const playerUsage = async ({ db, playerId }: PlayerUsageParams) => {
 			.limit(1),
 	])
 	const statuses = matches.map((row) => row.status)
+	const tournaments =
+		entered.length === 0
+			? []
+			: await loadTournaments({
+					db,
+					which: inArray(
+						tournament.id,
+						entered.map(({ id }) => id),
+					),
+				})
 	return {
 		inPlay:
-			statuses.some((status) => status !== "finished") || entered.length > 0,
+			statuses.some((status) => status !== "finished") ||
+			tournaments.some(({ progress }) => !progress.finished),
 		hasPlayed: statuses.includes("finished"),
 		hasAccount: account.length > 0,
 	}

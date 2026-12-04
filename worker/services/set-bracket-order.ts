@@ -1,0 +1,46 @@
+import { z } from "zod"
+import type { Db } from "../db/get-db"
+import { sameMembers } from "../domain/same-members"
+import type { Actor } from "../history/record-change"
+import { Refusal } from "../refusal"
+import { BRACKET_STARTED, loadTournament } from "./load-tournament"
+import { saveTournament } from "./save-tournament"
+
+export const setBracketOrderInput = z.object({
+	entrantIds: z.array(z.string().min(1)),
+})
+
+export type SetBracketOrderInput = z.infer<typeof setBracketOrderInput>
+type SetBracketOrderParams = SetBracketOrderInput & {
+	db: Db
+	actor: Actor
+	id: string
+}
+
+export const setBracketOrder = async (params: SetBracketOrderParams) => {
+	const { db, actor, id, entrantIds } = params
+	const { snapshot, progress } = await loadTournament({ db, id })
+	const [row] = snapshot.rows.tournament
+	if (row.format === "round_robin") {
+		throw new Refusal(409, "Turnaj každý s každým nemá pavouka.")
+	}
+	if (progress.bracketStarted) throw new Refusal(409, BRACKET_STARTED)
+	if (!progress.groupComplete) {
+		throw new Refusal(409, "Pavouk se skládá až po skupině.")
+	}
+	if (!sameMembers({ left: entrantIds, right: progress.seeds })) {
+		throw new Refusal(400, "Pavouk musí mít stejné účastníky.")
+	}
+	if (row.bracketOrder?.join() === entrantIds.join()) {
+		return { version: snapshot.version }
+	}
+	const { version } = await saveTournament({
+		db,
+		actor,
+		action: "bracket-order",
+		summary: `Turnaj ${row.name}: upraven pavouk`,
+		snapshot,
+		changes: { bracketOrder: entrantIds },
+	})
+	return { version }
+}

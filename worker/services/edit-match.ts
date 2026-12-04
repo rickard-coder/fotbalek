@@ -1,12 +1,15 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
+import { sameMembers } from "../domain/same-members"
 import { describeMatch } from "../history/describe-match"
 import { type Actor, changeInsert } from "../history/record-change"
 import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { type MatchSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
-import { checkMatch, checkTournament } from "./check-match"
+import { checkMatch } from "./check-match"
+import { checkTournamentEdit } from "./check-tournament-edit"
 import { getFinishedMatch } from "./get-finished-match"
+import { placeInTournament } from "./place-in-tournament"
 import { durationMsOf, recordMatchInput } from "./record-match"
 import { lineupOf, seatsOf } from "./seats-of"
 
@@ -26,7 +29,7 @@ export const editMatch = async (params: EditMatchParams) => {
 	const seated = lineupOf(before.rows.matchPlayer)
 	const blue = params.blue ?? seated.blue
 	const orange = params.orange ?? seated.orange
-	const edited = {
+	const scored = {
 		...row,
 		mode: params.mode ?? row.mode,
 		scoreBlue: params.scoreBlue ?? row.scoreBlue,
@@ -36,23 +39,33 @@ export const editMatch = async (params: EditMatchParams) => {
 			params.durationMinutes === undefined
 				? row.durationMs
 				: durationMsOf(params.durationMinutes),
-		tournamentId: params.tournamentId ?? row.tournamentId,
-		blueEntrantId: params.blueEntrantId ?? row.blueEntrantId,
-		orangeEntrantId: params.orangeEntrantId ?? row.orangeEntrantId,
 		updatedAt: Date.now(),
 	}
-	await checkMatch({ db, ...edited, blue, orange })
-	if (
-		params.tournamentId !== undefined ||
-		params.blueEntrantId !== undefined ||
-		params.orangeEntrantId !== undefined
-	) {
-		await checkTournament({
-			db,
-			tournamentId: edited.tournamentId,
-			entrantIds: [edited.blueEntrantId, edited.orangeEntrantId],
-		})
+	await checkMatch({ db, ...scored, blue, orange })
+	const replaced =
+		(params.tournamentId ?? row.tournamentId) !== row.tournamentId ||
+		(params.blueEntrantId ?? row.blueEntrantId) !== row.blueEntrantId ||
+		(params.orangeEntrantId ?? row.orangeEntrantId) !== row.orangeEntrantId ||
+		(row.tournamentId !== null &&
+			!(
+				sameMembers({ left: blue, right: seated.blue }) &&
+				sameMembers({ left: orange, right: seated.orange })
+			))
+	const edited = {
+		...scored,
+		...(replaced
+			? await placeInTournament({
+					db,
+					tournamentId: params.tournamentId ?? row.tournamentId ?? undefined,
+					blue,
+					orange,
+					blueEntrantId: params.blueEntrantId,
+					orangeEntrantId: params.orangeEntrantId,
+					exceptMatchId: id,
+				})
+			: {}),
 	}
+	await checkTournamentEdit({ db, before: row, after: edited })
 	const after = {
 		entity: "match",
 		version: version + 1,

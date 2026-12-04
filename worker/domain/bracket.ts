@@ -144,7 +144,7 @@ export const bracketSeeds = ({
 type CanEditBracketResultParams = {
 	slots: BracketSlot[]
 	matchId: string
-	newWinner: string
+	newWinner: string | null
 }
 
 export const canEditBracketResult = ({

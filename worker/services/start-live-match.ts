@@ -2,9 +2,10 @@ import type { z } from "zod"
 import type { Db } from "../db/get-db"
 import { match, matchPlayer, matchSegment } from "../db/schema"
 import type { Actor } from "../history/record-change"
-import { checkSeats, checkTournament } from "./check-match"
+import { checkSeats } from "./check-match"
 import { getLiveMatch } from "./list-live-matches"
 import { pauseLive } from "./pause-match"
+import { placeInTournament } from "./place-in-tournament"
 import { recordMatchInput } from "./record-match"
 import { seatsOf } from "./seats-of"
 
@@ -23,13 +24,13 @@ type StartLiveMatchParams = StartLiveMatchInput & { db: Db; actor: Actor }
 export const startLiveMatch = async (params: StartLiveMatchParams) => {
 	const { db, actor, mode, blue, orange } = params
 	await checkSeats({ db, mode, blue, orange })
-	const tournamentId = params.tournamentId ?? null
-	const blueEntrantId = params.blueEntrantId ?? null
-	const orangeEntrantId = params.orangeEntrantId ?? null
-	await checkTournament({
+	const placement = await placeInTournament({
 		db,
-		tournamentId,
-		entrantIds: [blueEntrantId, orangeEntrantId],
+		tournamentId: params.tournamentId,
+		blue,
+		orange,
+		blueEntrantId: params.blueEntrantId,
+		orangeEntrantId: params.orangeEntrantId,
 	})
 	const now = Date.now()
 	const id = crypto.randomUUID()
@@ -40,9 +41,7 @@ export const startLiveMatch = async (params: StartLiveMatchParams) => {
 			mode,
 			status: "live",
 			playedAt: now,
-			tournamentId,
-			blueEntrantId,
-			orangeEntrantId,
+			...placement,
 			createdBy: actor.id,
 			createdAt: now,
 			updatedAt: now,

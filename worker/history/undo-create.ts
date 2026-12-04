@@ -1,6 +1,7 @@
 import type { Db } from "../db/get-db"
 import { markMatchDeleted } from "../services/delete-match"
 import { planPlayerRemoval } from "../services/delete-player"
+import { nextTournament } from "../services/save-tournament"
 import { currentSnapshot, type UndoHandlerParams } from "./current-snapshot"
 import { restoreSnapshot, type Snapshot } from "./snapshots"
 
@@ -12,6 +13,8 @@ const removed = async ({ db, snapshot }: RemovedParams) => {
 			return markMatchDeleted({ snapshot, now: Date.now() })
 		case "player":
 			return (await planPlayerRemoval({ db, snapshot })).after
+		case "tournament":
+			return nextTournament({ snapshot, changes: { deletedAt: Date.now() } })
 	}
 }
 

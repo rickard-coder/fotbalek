@@ -4,7 +4,8 @@ import { match, matchPlayer } from "../db/schema"
 import { describeMatch } from "../history/describe-match"
 import { type Actor, changeInsert } from "../history/record-change"
 import type { MatchSnapshot } from "../history/snapshots"
-import { checkMatch, checkTournament } from "./check-match"
+import { checkMatch } from "./check-match"
+import { placeInTournament } from "./place-in-tournament"
 import { seatsOf } from "./seats-of"
 
 export const recordMatchInput = z.object({
@@ -31,13 +32,13 @@ export const durationMsOf = (minutes: number | null) =>
 export const recordMatch = async (params: RecordMatchParams) => {
 	const { db, actor, mode, blue, orange, scoreBlue, scoreOrange } = params
 	await checkMatch({ db, mode, blue, orange, scoreBlue, scoreOrange })
-	const tournamentId = params.tournamentId ?? null
-	const blueEntrantId = params.blueEntrantId ?? null
-	const orangeEntrantId = params.orangeEntrantId ?? null
-	await checkTournament({
+	const placement = await placeInTournament({
 		db,
-		tournamentId,
-		entrantIds: [blueEntrantId, orangeEntrantId],
+		tournamentId: params.tournamentId,
+		blue,
+		orange,
+		blueEntrantId: params.blueEntrantId,
+		orangeEntrantId: params.orangeEntrantId,
 	})
 	const now = Date.now()
 	const id = crypto.randomUUID()
@@ -56,12 +57,7 @@ export const recordMatch = async (params: RecordMatchParams) => {
 					lastScoreAt: null,
 					playedAt: params.playedAt ?? now,
 					durationMs: durationMsOf(params.durationMinutes ?? null),
-					tournamentId,
-					stage: null,
-					bracketRound: null,
-					bracketSlot: null,
-					blueEntrantId,
-					orangeEntrantId,
+					...placement,
 					createdBy: actor.id,
 					createdAt: now,
 					updatedAt: now,

@@ -3,6 +3,7 @@ import { describeMatch } from "../history/describe-match"
 import { type Actor, changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import { type MatchSnapshot, restoreSnapshot } from "../history/snapshots"
+import { checkTournamentEdit } from "./check-tournament-edit"
 import { getFinishedMatch } from "./get-finished-match"
 import { lineupOf } from "./seats-of"
 
@@ -23,6 +24,7 @@ export const deleteMatch = async ({ db, actor, id }: DeleteMatchParams) => {
 	const before = await getFinishedMatch({ db, id })
 	const after = markMatchDeleted({ snapshot: before, now: Date.now() })
 	const [row] = before.rows.match
+	await checkTournamentEdit({ db, before: row, after: null })
 	const description = await describeMatch({
 		db,
 		...row,

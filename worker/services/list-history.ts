@@ -2,12 +2,8 @@ import { desc, lt } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { change } from "../db/schema"
-import {
-	isSnapshotEntity,
-	type Snapshot,
-	versionKey,
-	versionsOf,
-} from "../history/snapshots"
+import { isSnapshotEntity, type Snapshot } from "../history/snapshots"
+import { versionKey, versionsOf } from "../history/versions-of"
 
 export const listHistoryInput = z.object({
 	before: z.coerce.number().int().positive().optional(),

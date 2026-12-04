@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull } from "drizzle-orm"
+import { and, inArray, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
-import { entrant, player, tournament } from "../db/schema"
+import { player } from "../db/schema"
 import { checkFinalScore, checkLineup } from "../domain/game-rules"
 import { Refusal } from "../refusal"
 
@@ -14,14 +14,6 @@ type CheckMatchParams = CheckSeatsParams & {
 	scoreBlue: number
 	scoreOrange: number
 }
-type CheckTournamentParams = {
-	db: Db
-	tournamentId: string | null
-	entrantIds: (string | null)[]
-}
-
-const TOURNAMENT_MISSING = "Turnaj neexistuje."
-
 export const checkSeats = async ({
 	db,
 	mode,
@@ -48,33 +40,4 @@ export const checkMatch = async ({
 	const score = checkFinalScore({ scoreBlue, scoreOrange })
 	if (!score.ok) throw new Refusal(400, score.message)
 	await checkSeats(seats)
-}
-
-export const checkTournament = async ({
-	db,
-	tournamentId,
-	entrantIds,
-}: CheckTournamentParams) => {
-	const given = entrantIds.filter((id) => id !== null)
-	if (tournamentId === null) {
-		if (given.length > 0) throw new Refusal(404, TOURNAMENT_MISSING)
-		return
-	}
-	const [found, entrants] = await db.batch([
-		db
-			.select({ id: tournament.id })
-			.from(tournament)
-			.where(
-				and(eq(tournament.id, tournamentId), isNull(tournament.deletedAt)),
-			),
-		db
-			.select({ id: entrant.id })
-			.from(entrant)
-			.where(
-				and(eq(entrant.tournamentId, tournamentId), inArray(entrant.id, given)),
-			),
-	])
-	if (found.length === 0 || entrants.length !== new Set(given).size) {
-		throw new Refusal(404, TOURNAMENT_MISSING)
-	}
 }

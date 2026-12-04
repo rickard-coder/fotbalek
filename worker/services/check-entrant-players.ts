@@ -1,0 +1,56 @@
+import { and, inArray, isNull } from "drizzle-orm"
+import type { Db } from "../db/get-db"
+import { player } from "../db/schema"
+import { entrantLabel } from "../domain/entrant-label"
+import { Refusal } from "../refusal"
+
+type CheckEntrantPlayersParams = {
+	db: Db
+	mode: "1v1" | "2v2"
+	entrants: string[][]
+	taken?: string[]
+}
+
+export const TOO_FEW_ENTRANTS = "Turnaj potřebuje aspoň dva účastníky."
+
+const ENTRANT_SIZES = { "1v1": 1, "2v2": 2 }
+
+const WRONG_SIZE = {
+	"1v1": "V turnaji 1 na 1 je každý účastník jeden hráč.",
+	"2v2": "V turnaji 2 na 2 je každý účastník dvojice.",
+}
+
+export const checkEntrantPlayers = async ({
+	db,
+	mode,
+	entrants,
+	taken = [],
+}: CheckEntrantPlayersParams) => {
+	if (entrants.some((players) => players.length !== ENTRANT_SIZES[mode])) {
+		throw new Refusal(400, WRONG_SIZE[mode])
+	}
+	const playerIds = entrants.flat()
+	if (
+		new Set([...playerIds, ...taken]).size !==
+		playerIds.length + taken.length
+	) {
+		throw new Refusal(400, "Hráč může být v turnaji jen jednou.")
+	}
+	const found = await db
+		.select({ id: player.id, name: player.name })
+		.from(player)
+		.where(
+			and(
+				inArray(player.id, playerIds),
+				isNull(player.hiddenAt),
+				isNull(player.deletedAt),
+			),
+		)
+	if (found.length !== playerIds.length) {
+		throw new Refusal(404, "Hráč neexistuje.")
+	}
+	const names = new Map(found.map(({ id, name }) => [id, name]))
+	return entrants.map((players) =>
+		entrantLabel(players.map((id) => names.get(id)!)),
+	)
+}
