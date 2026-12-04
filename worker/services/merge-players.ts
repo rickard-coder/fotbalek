@@ -1,12 +1,13 @@
-import { and, eq, exists, inArray, type SQLWrapper, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, or, type SQLWrapper, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
-import { match, matchPlayer } from "../db/schema"
+import { entrant, match, matchPlayer } from "../db/schema"
 import { type Actor, changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { getPlayer } from "./get-player"
+import { moveEntrants, repointEntrants } from "./move-entrants"
 import { IN_PLAY, playerUsage } from "./player-usage"
 
 export const mergePlayersInput = z.object({ intoId: z.string().min(1) })
@@ -76,7 +77,9 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 	const before = await getPlayer({ db, id })
 	const into = await getPlayer({ db, id: intoId })
 	await checkMergeSource({ db, id })
-	const [moved, shared] = await db.batch([
+	const enteredBy = (playerId: string) =>
+		or(eq(entrant.playerAId, playerId), eq(entrant.playerBId, playerId))
+	const [moved, shared, entered, sharedTournament] = await db.batch([
 		db.select().from(matchPlayer).where(eq(matchPlayer.playerId, id)),
 		db
 			.select({ matchId: matchPlayer.matchId })
@@ -94,11 +97,34 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 				),
 			)
 			.limit(1),
+		db.select().from(entrant).where(enteredBy(id)).orderBy(entrant.id),
+		db
+			.select({ id: entrant.id })
+			.from(entrant)
+			.where(
+				and(
+					enteredBy(intoId),
+					inArray(
+						entrant.tournamentId,
+						db
+							.select({ tournamentId: entrant.tournamentId })
+							.from(entrant)
+							.where(enteredBy(id)),
+					),
+				),
+			)
+			.limit(1),
 	])
 	if (shared.length > 0) {
 		throw new Refusal(
 			409,
 			"Tihle hráči hráli ve stejném zápase, sloučit je nejde.",
+		)
+	}
+	if (sharedTournament.length > 0) {
+		throw new Refusal(
+			409,
+			"Tihle hráči hráli ve stejném turnaji, sloučit je nejde.",
 		)
 	}
 	const [row] = before.rows.player
@@ -108,6 +134,7 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 		rows: {
 			player: [{ ...row, hiddenAt: Date.now() }],
 			matchPlayer: moved.map((moving) => ({ ...moving, playerId: intoId })),
+			entrant: repointEntrants({ rows: entered, from: id, to: intoId }),
 		},
 	} satisfies PlayerSnapshot
 	const [[logged]] = await db
@@ -119,7 +146,10 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 				entityId: id,
 				action: "merge",
 				summary: `Sloučeni hráči „${row.name}“ a ${into.rows.player[0].name}`,
-				before: { ...before, rows: { ...before.rows, matchPlayer: moved } },
+				before: {
+					...before,
+					rows: { ...before.rows, matchPlayer: moved, entrant: entered },
+				},
 				after,
 			}),
 			...restoreSnapshot({ db, snapshot: after, from: before.version }),
@@ -129,6 +159,7 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 				from: id,
 				to: intoId,
 			}),
+			...moveEntrants({ db, rows: after.rows.entrant }),
 		])
 		.catch((error) => {
 			throw refuseConflict({ error })

@@ -9,7 +9,14 @@ import {
 	signInMember,
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
-import { change, match, matchPlayer, player, tournament } from "../db/schema"
+import {
+	change,
+	entrant,
+	match,
+	matchPlayer,
+	player,
+	tournament,
+} from "../db/schema"
 import worker from "../index"
 import { purgeDeleted } from "../jobs/purge-deleted"
 
@@ -251,6 +258,54 @@ describe("undo", () => {
 			hiddenAt: null,
 			version: 3,
 		})
+	})
+
+	it("moves tournament entries back on a split and forward again on its undo", async () => {
+		const source = await createPlayer("Turnajník")
+		const target = await createPlayer("Turnajová")
+		const rival = await createPlayer("Protivník")
+		const cup = (
+			await send("/api/tournaments", "POST", {
+				name: "Rozdělený pohár",
+				format: "knockout",
+				mode: "1v1",
+				entrants: [{ players: [source] }, { players: [rival] }],
+			})
+		).id!
+		await send("/api/matches", "POST", {
+			mode: "1v1",
+			blue: [source],
+			orange: [rival],
+			scoreBlue: 10,
+			scoreOrange: 2,
+			tournamentId: cup,
+		})
+		const { changeId } = await send(`/api/players/${source}/merge`, "POST", {
+			intoId: target,
+		})
+		const entered = () =>
+			db
+				.select({ playerAId: entrant.playerAId })
+				.from(entrant)
+				.where(eq(entrant.tournamentId, cup))
+				.orderBy(entrant.seed)
+		const merged = await entered()
+
+		const split = await undo(changeId!)
+		const splitEntries = await entered()
+		const remerged = await undo((await lastChangeOf(source)).id)
+
+		expect(merged).toEqual([{ playerAId: target }, { playerAId: rival }])
+		expect(split.status).toBe(200)
+		expect(splitEntries).toEqual([{ playerAId: source }, { playerAId: rival }])
+		expect(remerged.status).toBe(200)
+		expect(await entered()).toEqual([
+			{ playerAId: target },
+			{ playerAId: rival },
+		])
+		expect(
+			await db.select().from(tournament).where(eq(tournament.id, cup)).get(),
+		).toMatchObject({ version: 4 })
 	})
 
 	it("merges again when a split is undone", async () => {

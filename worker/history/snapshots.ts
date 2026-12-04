@@ -3,6 +3,7 @@ import type { Db } from "../db/get-db"
 import { match, matchPlayer, matchSegment, player } from "../db/schema"
 import { bumpVersion } from "./bump-version"
 import {
+	type EntrantRow,
 	restoreTournament,
 	type TournamentSnapshot,
 	tournamentSnapshot,
@@ -28,6 +29,7 @@ export type PlayerSnapshot = {
 	rows: {
 		player: [Unversioned<typeof player.$inferSelect>]
 		matchPlayer?: MatchPlayerRow[]
+		entrant?: EntrantRow[]
 	}
 }
 

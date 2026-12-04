@@ -112,6 +112,44 @@ const deletePlayer = (id: string) =>
 		cookie: admin.cookie,
 	})
 
+const sent = async (path: string, body: unknown) => {
+	const response = await apiRequest({
+		path,
+		method: "POST",
+		cookie: admin.cookie,
+		body,
+	})
+	if (!response.ok) throw new Error(await response.text())
+	return response.json<{ id: string }>()
+}
+
+const knockout = async (name: string, playerIds: string[]) =>
+	(
+		await sent("/api/tournaments", {
+			name,
+			format: "knockout",
+			mode: "1v1",
+			entrants: playerIds.map((id) => ({ players: [id] })),
+		})
+	).id
+
+const won = (tournamentId: string, winner: string, loser: string) =>
+	sent("/api/matches", {
+		mode: "1v1",
+		blue: [winner],
+		orange: [loser],
+		scoreBlue: 10,
+		scoreOrange: 4,
+		tournamentId,
+	})
+
+const entrantsOf = (tournamentId: string) =>
+	db
+		.select({ playerAId: entrant.playerAId })
+		.from(entrant)
+		.where(eq(entrant.tournamentId, tournamentId))
+		.orderBy(entrant.seed)
+
 const mergePlayers = (id: string, intoId: string) =>
 	apiRequest({
 		path: `/api/players/${id}/merge`,
@@ -357,6 +395,54 @@ describe("merge", () => {
 				{ matchId: second, side: "orange", position: 0, playerId: source.id },
 			]),
 		)
+	})
+
+	it("moves the source's tournament entries onto the target", async () => {
+		const source = await createPlayer("Kubíček")
+		const target = await createPlayer("Jakoubek")
+		const rival = await createPlayer("Sokol")
+		const cup = await knockout("Sloučený pohár", [source.id, rival.id])
+		await won(cup, source.id, rival.id)
+
+		const response = await mergePlayers(source.id, target.id)
+
+		expect(response.status).toBe(200)
+		expect(await entrantsOf(cup)).toEqual([
+			{ playerAId: target.id },
+			{ playerAId: rival.id },
+		])
+		expect(
+			await db.select().from(tournament).where(eq(tournament.id, cup)).get(),
+		).toMatchObject({ version: 2 })
+		const detail = await (
+			await apiRequest({ path: `/api/tournaments/${cup}` })
+		).json<{ entrants: { label: string }[] }>()
+		expect(detail.entrants.map(({ label }) => label)).toEqual([
+			"Jakoubek",
+			"Sokol",
+		])
+	})
+
+	it("refuses two players entered in the same tournament", async () => {
+		const [source, target, first, second] = await Promise.all(
+			["Vyřazený", "Poražený", "Postupující", "Vítězící"].map(createPlayer),
+		)
+		const cup = await knockout("Společný pohár", [
+			source!.id,
+			target!.id,
+			second!.id,
+			first!.id,
+		])
+		await won(cup, first!.id, source!.id)
+		await won(cup, second!.id, target!.id)
+		await won(cup, second!.id, first!.id)
+
+		const response = await mergePlayers(source!.id, target!.id)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Tihle hráči hráli ve stejném turnaji, sloučit je nejde.",
+		})
 	})
 
 	it("refuses merging a player into themself", async () => {

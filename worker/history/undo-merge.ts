@@ -1,5 +1,6 @@
 import { Refusal } from "../refusal"
 import { checkMergeSource, moveMatchPlayers } from "../services/merge-players"
+import { moveEntrants } from "../services/move-entrants"
 import {
 	CANNOT_UNDO,
 	currentSnapshot,
@@ -11,7 +12,11 @@ const merged = (snapshot: Snapshot | null) => {
 	if (snapshot?.entity !== "player") throw new Refusal(400, CANNOT_UNDO)
 	return {
 		...snapshot,
-		rows: { ...snapshot.rows, matchPlayer: snapshot.rows.matchPlayer ?? [] },
+		rows: {
+			...snapshot.rows,
+			matchPlayer: snapshot.rows.matchPlayer ?? [],
+			entrant: snapshot.rows.entrant ?? [],
+		},
 	}
 }
 
@@ -29,7 +34,11 @@ export const undoMerge = async ({ db, undone }: UndoHandlerParams) => {
 		action: undone.action === "merge" ? "split" : "merge",
 		before: {
 			...current,
-			rows: { ...current.rows, matchPlayer: after.rows.matchPlayer },
+			rows: {
+				...current.rows,
+				matchPlayer: after.rows.matchPlayer,
+				entrant: after.rows.entrant,
+			},
 		},
 		after: restored,
 		writes: [
@@ -42,6 +51,7 @@ export const undoMerge = async ({ db, undone }: UndoHandlerParams) => {
 						to: seatedBefore.playerId,
 					})
 				: []),
+			...moveEntrants({ db, rows: before.rows.entrant }),
 		],
 	}
 }
