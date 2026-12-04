@@ -311,6 +311,59 @@ describe("record", () => {
 })
 
 describe("edit", () => {
+	it("turns a 1v1 into a 2v2 together with a lineup that fits", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const response = await editMatch(id, {
+			mode: "2v2",
+			blue: [ids.Tereza, ids.Filip],
+			orange: [ids.Ondra, ids.Adam],
+			version: 1,
+		})
+
+		expect(response.status).toBe(200)
+		const edited = await (await getMatch(id)).json<MatchBody>()
+		expect(edited).toMatchObject({ mode: "2v2", version: 2 })
+		expect(edited.blue.map((seat) => seat.id)).toEqual([ids.Tereza, ids.Filip])
+		const [, logged] = await changesOf(id)
+		expect(logged!.summary).toBe(
+			"Upraven zápas Tereza & Filip 10:7 Ondra & Adam",
+		)
+	})
+
+	it("turns a 2v2 back into a 1v1", async () => {
+		const id = await recorded({
+			blue: [ids.Tereza!, ids.Filip!],
+			orange: [ids.Ondra!, ids.Adam!],
+		})
+
+		const response = await editMatch(id, {
+			mode: "1v1",
+			blue: [ids.Tereza],
+			orange: [ids.Ondra],
+			version: 1,
+		})
+
+		expect(response.status).toBe(200)
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			mode: "1v1",
+			blue: [{ id: ids.Tereza }],
+			orange: [{ id: ids.Ondra }],
+		})
+	})
+
+	it("refuses a mode change whose lineup does not fit it", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const response = await editMatch(id, { mode: "2v2", version: 1 })
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+		})
+		expect(await (await getMatch(id)).json()).toMatchObject({ mode: "1v1" })
+	})
+
 	it("logs a score edit with both versions", async () => {
 		const id = await recorded({
 			blue: [ids.Tereza!],

@@ -13,7 +13,15 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select"
-import { chosenIds, idsOf, type Slots } from "@/features/match-setup/slots"
+import { ModeToggle } from "@/features/match-setup/mode-toggle"
+import {
+	chosenIds,
+	idsOf,
+	type Mode,
+	resizeSlots,
+	type Slots,
+	sizeOf,
+} from "@/features/match-setup/slots"
 import { TeamSlots } from "@/features/match-setup/team-slots"
 import { usePlayers } from "@/features/match-setup/use-players"
 import { api, failure } from "@/lib/api"
@@ -44,6 +52,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const remove = useDeleteMatch({
 		onDeleted: () => navigate({ to: "/zapasy" }),
 	})
+	const [mode, setMode] = useState<Mode>(match.mode)
 	const [blue, setBlue] = useState<Slots>(match.blue)
 	const [orange, setOrange] = useState<Slots>(match.orange)
 	const [scoreBlue, setScoreBlue] = useState(match.scoreBlue)
@@ -67,6 +76,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				param: { id: match.id },
 				json: {
 					version: match.version,
+					...(mode !== match.mode ? { mode } : {}),
 					blue: idsOf(blue),
 					orange: idsOf(orange),
 					scoreBlue,
@@ -94,11 +104,12 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 
 	const check = checkFinalScore({ scoreBlue, scoreOrange })
 	const taken = chosenIds(blue, orange)
-	const lineupFull = taken.length === match.blue.length * 2
+	const lineupFull = taken.length === sizeOf(mode) * 2
 	const validDate = !Number.isNaN(fromLocalInput(playedAt))
 	const names = (slots: Slots) =>
 		slots.flatMap((seat) => (seat ? [seat.name] : []))
 	const unchanged =
+		mode === match.mode &&
 		scoreBlue === match.scoreBlue &&
 		scoreOrange === match.scoreOrange &&
 		sameIds(
@@ -115,6 +126,13 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				? ""
 				: String(Math.round(match.durationMs / 60_000))) &&
 		tournamentId === (match.tournamentId ?? NO_TOURNAMENT)
+
+	const changeMode = (next: Mode) => {
+		setMode(next)
+		setBlue(resizeSlots({ slots: blue, size: sizeOf(next) }))
+		setOrange(resizeSlots({ slots: orange, size: sizeOf(next) }))
+		setChanging(sizeOf(next) > blue.length ? "blue" : null)
+	}
 
 	const swap = () => {
 		setBlue(orange)
@@ -172,6 +190,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				v {formatMatchMeta(match)}
 				{match.edited ? " · upraveno" : ""}
 			</span>
+			<ModeToggle value={mode} onChange={changeMode} />
 			{teamRow("blue")}
 			{teamRow("orange")}
 			<div className="flex items-center justify-between gap-2">
