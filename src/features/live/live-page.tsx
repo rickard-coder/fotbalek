@@ -1,15 +1,17 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "@tanstack/react-router"
 import { Pause, Play, Trophy, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useStartLive } from "@/features/match-setup/use-start-live"
 import { ApiError, api, failure } from "@/lib/api"
+import type { LiveMatch } from "@/lib/api-types"
 import { formatClock } from "@/lib/format"
 import { leadLine } from "@/lib/lead-line"
 import { LIVE_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
+import { newestLive } from "./newest-live"
 import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
 import { useLiveClock } from "./use-live-clock"
@@ -20,6 +22,7 @@ const names = (seats: { name: string }[]) =>
 export const LivePage = () => {
 	const { id } = useParams({ from: "/zapas/zivy/$id" })
 	const me = useMe()
+	const queryClient = useQueryClient()
 	const actions = useLiveActions({ id })
 	const rematch = useStartLive()
 	const query = useQuery({
@@ -27,7 +30,10 @@ export const LivePage = () => {
 		queryFn: async () => {
 			const response = await api.api.live[":id"].$get({ param: { id } })
 			if (!response.ok) throw await failure(response)
-			return response.json()
+			return newestLive({
+				cached: queryClient.getQueryData<LiveMatch>(["live", id]),
+				incoming: await response.json(),
+			})
 		},
 		refetchInterval: (query) =>
 			query.state.data?.status === "live" ? LIVE_POLL_MS : false,

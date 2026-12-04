@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { useUndoChange } from "@/lib/use-undo-change"
+import { newestLive } from "./newest-live"
 
 type UseLiveActionsParams = { id: string }
 
@@ -13,8 +14,14 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 	const undo = useUndoChange()
 	const param = { id }
 
+	const hold = () =>
+		queryClient.cancelQueries({ queryKey: ["live", id], exact: true })
+
 	const settle = async (match: LiveMatch) => {
-		queryClient.setQueryData(["live", id], match)
+		await hold()
+		queryClient.setQueryData<LiveMatch>(["live", id], (cached) =>
+			newestLive({ cached, incoming: match }),
+		)
 		await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
 		if (match.status === "finished") {
 			await queryClient.invalidateQueries({
@@ -39,6 +46,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		onMutate: hold,
 		onSuccess: settle,
 		onError: refuse,
 	})
@@ -49,6 +57,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		onMutate: hold,
 		onSuccess: settle,
 		onError: refuse,
 	})
@@ -62,6 +71,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		onMutate: hold,
 		onSuccess: settle,
 		onError: refuse,
 	})
@@ -72,6 +82,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		onMutate: hold,
 		onSuccess: settle,
 		onError: refuse,
 	})
@@ -82,6 +93,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		onMutate: hold,
 		onSuccess: async (match) => {
 			await settle(match)
 			await navigate({ to: "/" })
