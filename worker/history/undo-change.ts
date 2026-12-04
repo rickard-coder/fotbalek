@@ -2,8 +2,8 @@ import { and, eq, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { change } from "../db/schema"
 import { Refusal } from "../refusal"
-import { checkTournamentRestore } from "../services/check-tournament-restore"
 import { planMatchRestore } from "../services/plan-match-restore"
+import { planTournamentRestore } from "../services/plan-tournament-restore"
 import {
 	CANNOT_UNDO,
 	checkSeatedPlayers,
@@ -64,10 +64,20 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 	if (!row) throw new Refusal(404, "Změna neexistuje.")
 	const undone = undoableOf(row)
 	const undo = UNDO_BY_ACTION[undone.action] ?? restoreBefore
-	const { action, before, after, writes } = await undo({ db, undone })
-	if (before.entity === "tournament" && after.entity === "tournament") {
-		await checkTournamentRestore({ db, current: before, restored: after })
-	}
+	const planned = await undo({ db, undone })
+	const { action, before } = planned
+	const after =
+		before.entity === "tournament" && planned.after.entity === "tournament"
+			? await planTournamentRestore({
+					db,
+					current: before,
+					restored: planned.after,
+				})
+			: planned.after
+	const writes =
+		after === planned.after
+			? planned.writes
+			: restoreSnapshot({ db, snapshot: after, from: before.version })
 	const tournamentPlan =
 		before.entity === "match" && after.entity === "match"
 			? await planMatchRestore({ db, current: before, restored: after })

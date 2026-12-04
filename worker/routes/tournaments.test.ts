@@ -1348,6 +1348,43 @@ describe("undoing tournament changes", () => {
 		expect(await response.json()).toEqual({ message: BRACKET_STARTED })
 	})
 
+	it("drops a restored manual order that no longer matches the top four", async () => {
+		const id = await created({
+			name: "Zastaralé obnovení",
+			format: "group_knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana", "Eva"),
+		})
+		const group = await playGroup({
+			tournamentId: id,
+			ranking: ["Adam", "Bára", "Cyril", "Dana", "Eva"],
+		})
+		const before = await detailOf(id)
+		await send(`/api/tournaments/${id}/bracket-order`, "PUT", {
+			entrantIds: ["Dana", "Cyril", "Bára", "Adam"].map((label) =>
+				entrantOf(before, label),
+			),
+		})
+		await send(
+			`/api/tournaments/${id}/entrants/${entrantOf(before, "Bára")}`,
+			"DELETE",
+		)
+		await send(`/api/matches/${group["Dana-Eva"]}`, "PATCH", {
+			scoreBlue: 3,
+			scoreOrange: 10,
+			version: 1,
+		})
+
+		const response = await undo(await tournamentChangeOf(id, "remove-entrant"))
+
+		expect(response.status).toBe(200)
+		const detail = await detailOf(id)
+		expect(detail.tournament.bracketOrder).toBeNull()
+		expect(pairsOf(detail)).toEqual([
+			["Adam", "Eva"],
+			["Bára", "Cyril"],
+		])
+	})
+
 	it("undoes an added entrant during the group stage", async () => {
 		const id = await created({
 			name: "Vrácený ve skupině",
