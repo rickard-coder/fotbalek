@@ -42,7 +42,13 @@ export const editMatch = async (params: EditMatchParams) => {
 				: durationMsOf(params.durationMinutes),
 		updatedAt: Date.now(),
 	}
-	await checkMatch({ db, ...scored, blue, orange })
+	await checkMatch({
+		db,
+		...scored,
+		blue,
+		orange,
+		keepHidden: [...seated.blue, ...seated.orange],
+	})
 	const tournamentId =
 		params.tournamentId === undefined ? row.tournamentId : params.tournamentId
 	const replaced =

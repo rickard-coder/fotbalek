@@ -159,6 +159,46 @@ describe("record", () => {
 		})
 	})
 
+	it("refuses a hidden player in a new match but keeps editing an old one", async () => {
+		const created = await apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name: "Skrytý Hráč" },
+		})
+		const { id: hidden } = await created.json<{ id: string }>()
+		const old = await recorded({ blue: [hidden], orange: [ids.Ondra!] })
+		await apiRequest({
+			path: `/api/players/${hidden}`,
+			method: "DELETE",
+			cookie: admin.cookie,
+		})
+
+		const fresh = await recordMatch({ blue: [hidden], orange: [ids.Adam!] })
+		const live = await apiRequest({
+			path: "/api/live",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { mode: "1v1", blue: [hidden], orange: [ids.Adam] },
+		})
+		const edited = await editMatch(old, { scoreOrange: 8, version: 1 })
+		const joined = await editMatch(old, {
+			blue: [ids.Filip],
+			orange: [hidden],
+			version: 2,
+		})
+		const other = await recorded({ blue: [ids.Tereza!], orange: [ids.Adam!] })
+		const seated = await editMatch(other, { blue: [hidden], version: 1 })
+
+		expect(fresh.status).toBe(409)
+		expect(await fresh.json()).toEqual({ message: "Tenhle hráč je skrytý." })
+		expect(live.status).toBe(409)
+		expect(await live.json()).toEqual({ message: "Tenhle hráč je skrytý." })
+		expect(edited.status).toBe(200)
+		expect(joined.status).toBe(200)
+		expect(seated.status).toBe(409)
+	})
+
 	it("refuses a player who does not exist", async () => {
 		const response = await recordMatch({
 			blue: [ids.Tereza!],

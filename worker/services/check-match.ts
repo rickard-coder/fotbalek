@@ -9,6 +9,7 @@ type CheckSeatsParams = {
 	mode: "1v1" | "2v2"
 	blue: string[]
 	orange: string[]
+	keepHidden?: string[]
 }
 type CheckMatchParams = CheckSeatsParams & {
 	scoreBlue: number
@@ -19,16 +20,24 @@ export const checkSeats = async ({
 	mode,
 	blue,
 	orange,
+	keepHidden = [],
 }: CheckSeatsParams) => {
 	const lineup = checkLineup({ mode, blue, orange })
 	if (!lineup.ok) throw new Refusal(400, lineup.message)
 	const playerIds = [...blue, ...orange]
 	const found = await db
-		.select({ id: player.id })
+		.select({ id: player.id, hiddenAt: player.hiddenAt })
 		.from(player)
 		.where(and(inArray(player.id, playerIds), isNull(player.deletedAt)))
 	if (found.length !== playerIds.length) {
 		throw new Refusal(404, "Hráč neexistuje.")
+	}
+	if (
+		found.some(
+			({ id, hiddenAt }) => hiddenAt !== null && !keepHidden.includes(id),
+		)
+	) {
+		throw new Refusal(409, "Tenhle hráč je skrytý.")
 	}
 }
 
