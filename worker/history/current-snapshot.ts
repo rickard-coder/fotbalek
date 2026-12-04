@@ -39,28 +39,33 @@ export const currentSnapshot = async ({ db, undone }: UndoHandlerParams) => {
 	return current
 }
 
+const seatedPlayerIds = (snapshot: Snapshot) => {
+	switch (snapshot.entity) {
+		case "match":
+			return snapshot.rows.match[0].deletedAt === null
+				? snapshot.rows.matchPlayer.map((seat) => seat.playerId)
+				: []
+		case "tournament":
+			return snapshot.rows.tournament[0].deletedAt === null
+				? snapshot.rows.entrant.flatMap(({ playerAId, playerBId }) =>
+						playerBId === null ? [playerAId] : [playerAId, playerBId],
+					)
+				: []
+		case "player":
+			return []
+	}
+}
+
 export const checkSeatedPlayers = async ({
 	db,
 	snapshot,
 }: CheckSeatedPlayersParams) => {
-	if (
-		snapshot.entity !== "match" ||
-		snapshot.rows.match[0].deletedAt !== null
-	) {
-		return
-	}
+	const seated = seatedPlayerIds(snapshot)
+	if (seated.length === 0) return
 	const deleted = await db
 		.select({ id: player.id })
 		.from(player)
-		.where(
-			and(
-				inArray(
-					player.id,
-					snapshot.rows.matchPlayer.map((seat) => seat.playerId),
-				),
-				isNotNull(player.deletedAt),
-			),
-		)
+		.where(and(inArray(player.id, seated), isNotNull(player.deletedAt)))
 		.limit(1)
 	if (deleted.length > 0) {
 		throw new Refusal(409, "Hráč z tohohle zápasu byl mezitím smazán.")

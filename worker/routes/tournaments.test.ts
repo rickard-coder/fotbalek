@@ -1073,6 +1073,39 @@ describe("undo", () => {
 	})
 })
 
+describe("restore", () => {
+	it("refuses restoring a deleted tournament whose entrant was deleted since", async () => {
+		const [gone, stays] = await Promise.all(
+			["Zmizelý", "Zbylý"].map(async (name) => {
+				const response = await send("/api/players", "POST", { name })
+				return (await response.json<{ id: string }>()).id
+			}),
+		)
+		const response = await send("/api/tournaments", "POST", {
+			name: "Ztracený pohár",
+			format: "round_robin",
+			mode: "1v1",
+			entrants: [{ players: [gone] }, { players: [stays] }],
+		})
+		const { id } = await response.json<{ id: string }>()
+		const { changeId } = await (
+			await send(`/api/tournaments/${id}`, "DELETE")
+		).json<{ changeId: string }>()
+		const deleted = await send(`/api/players/${gone}`, "DELETE")
+
+		const restored = await undo(changeId)
+
+		expect(deleted.status).toBe(200)
+		expect(restored.status).toBe(409)
+		expect(await restored.json()).toEqual({
+			message: "Hráč z tohohle zápasu byl mezitím smazán.",
+		})
+		expect((await apiRequest({ path: `/api/tournaments/${id}` })).status).toBe(
+			404,
+		)
+	})
+})
+
 describe("player guard", () => {
 	it("hides a player whose tournament is finished and blocks one still running", async () => {
 		const names = ["Konečný", "Vítězný", "Běžící"]
