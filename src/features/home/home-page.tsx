@@ -79,14 +79,14 @@ export const HomePage = () => {
 					if (value === "turnaje") navigate({ to: "/turnaje" })
 				}}
 			>
-				<TabsList className="grid h-auto w-full grid-cols-3 gap-0.5 rounded-[10px] p-[3px]">
-					<TabsTrigger value="zebricek" className="h-10">
+				<TabsList className="grid w-full grid-cols-3 gap-0.5 rounded-[10px] p-[3px] group-data-[orientation=horizontal]/tabs:h-11">
+					<TabsTrigger value="zebricek">
 						Žebříček
 					</TabsTrigger>
-					<TabsTrigger value="zapasy" className="h-10">
+					<TabsTrigger value="zapasy">
 						Zápasy
 					</TabsTrigger>
-					<TabsTrigger value="turnaje" className="h-10">
+					<TabsTrigger value="turnaje">
 						Turnaje
 					</TabsTrigger>
 				</TabsList>
