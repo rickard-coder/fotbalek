@@ -48,6 +48,19 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		onError: refuse,
 	})
 
+	const removeGoal = useMutation({
+		mutationFn: async (side: "blue" | "orange") => {
+			const response = await api.api.live[":id"]["remove-goal"].$post({
+				param,
+				json: { side },
+			})
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: settle,
+		onError: refuse,
+	})
+
 	const resume = useMutation({
 		mutationFn: async () => {
 			const response = await api.api.live[":id"].resume.$post({ param })
@@ -87,5 +100,5 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		onError: refuse,
 	})
 
-	return { goal, undoGoal, resume, pause, cancel }
+	return { goal, undoGoal, removeGoal, resume, pause, cancel }
 }

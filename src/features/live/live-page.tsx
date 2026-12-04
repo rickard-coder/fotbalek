@@ -61,9 +61,9 @@ export const LivePage = () => {
 	const busy =
 		actions.goal.isPending ||
 		actions.undoGoal.isPending ||
+		actions.removeGoal.isPending ||
 		actions.pause.isPending ||
 		actions.resume.isPending
-	const lastGoal = match.goalLog.at(-1)
 	const { lead, remaining } = leadLine(match)
 	const seatNames = (seats: typeof match.blue) => seats.map((seat) => seat.name)
 
@@ -93,9 +93,9 @@ export const LivePage = () => {
 				score={match.scoreBlue}
 				showControls={signedIn && playing}
 				canAdd={!busy}
-				canRemove={!busy && lastGoal === "blue"}
+				canRemove={!busy && match.scoreBlue > 0}
 				onAdd={() => actions.goal.mutate("blue")}
-				onRemove={() => actions.undoGoal.mutate()}
+				onRemove={() => actions.removeGoal.mutate("blue")}
 			/>
 			{playing && (
 				<div className="flex flex-col gap-2 rounded-xl border px-4 py-3">
@@ -169,9 +169,9 @@ export const LivePage = () => {
 				score={match.scoreOrange}
 				showControls={signedIn && playing}
 				canAdd={!busy}
-				canRemove={!busy && lastGoal === "orange"}
+				canRemove={!busy && match.scoreOrange > 0}
 				onAdd={() => actions.goal.mutate("orange")}
-				onRemove={() => actions.undoGoal.mutate()}
+				onRemove={() => actions.removeGoal.mutate("orange")}
 			/>
 			{signedIn && !finished && (
 				<div className="grid grid-cols-2 gap-2">
