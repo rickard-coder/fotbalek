@@ -15,7 +15,7 @@ export const admin = new Hono<{ Bindings: Env }>()
 			await createInvite({
 				db: getDb(c.env),
 				env: c.env,
-				createdBy: c.var.user.id,
+				actor: c.var.user,
 				recoveryFor: c.req.param("id"),
 			}),
 			201,

@@ -72,6 +72,27 @@ const addGuest = async (name: string) => {
 }
 
 describe("join invite", () => {
+	it("logs who created it", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Zvoucí",
+		})
+
+		await apiRequest({
+			path: "/api/invites",
+			method: "POST",
+			cookie: member.cookie,
+		})
+
+		expect(await accountChanges(member.userId)).toContainEqual(
+			expect.objectContaining({
+				action: "invite",
+				summary: "Pozvánka vytvořena: Zvoucí",
+				actorUserId: member.userId,
+			}),
+		)
+	})
+
 	it("needs a signed-in user to create one", async () => {
 		const response = await apiRequest({ path: "/api/invites", method: "POST" })
 
@@ -452,6 +473,12 @@ describe("admin", () => {
 		expect(await accountChanges(member.userId)).toEqual([
 			expect.objectContaining({ action: "join" }),
 			expect.objectContaining({ action: "remove_access" }),
+			expect.objectContaining({
+				action: "recovery_invite",
+				summary: "Obnova účtu odeslána: Lucie",
+				actorUserId: admin.userId,
+				actorName: "Admin",
+			}),
 			expect.objectContaining({
 				action: "recovery",
 				summary: "Obnova účtu: Lucie",

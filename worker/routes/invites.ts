@@ -11,7 +11,7 @@ export const invites = new Hono<{ Bindings: Env }>()
 			await createInvite({
 				db: getDb(c.env),
 				env: c.env,
-				createdBy: c.var.user.id,
+				actor: c.var.user,
 			}),
 			201,
 		),
