@@ -1,0 +1,36 @@
+import { and, eq, isNull, ne } from "drizzle-orm"
+import type { Db } from "../db/get-db"
+import { player } from "../db/schema"
+import { cleanName, nameKey } from "../domain/name-key"
+import { Refusal } from "../refusal"
+
+type CheckPlayerNameParams = { db: Db; name: string; exceptId?: string }
+
+export const nameTaken = (name: string) => `Hráč „${name}“ už existuje.`
+
+export const isVisiblePlayer = and(
+	isNull(player.hiddenAt),
+	isNull(player.deletedAt),
+)
+
+export const checkPlayerName = async ({
+	db,
+	name,
+	exceptId,
+}: CheckPlayerNameParams) => {
+	const cleaned = cleanName(name)
+	if (cleaned === "") throw new Refusal(400, "Zadej jméno hráče.")
+	const taken = await db
+		.select({ name: player.name })
+		.from(player)
+		.where(
+			and(
+				eq(player.nameKey, nameKey(cleaned)),
+				isVisiblePlayer,
+				exceptId === undefined ? undefined : ne(player.id, exceptId),
+			),
+		)
+		.get()
+	if (taken) throw new Refusal(409, nameTaken(taken.name))
+	return cleaned
+}

@@ -1,0 +1,113 @@
+import { and, eq, inArray, sql } from "drizzle-orm"
+import { z } from "zod"
+import type { Db } from "../db/get-db"
+import { matchPlayer } from "../db/schema"
+import { type Actor, changeInsert } from "../history/record-change"
+import { refuseConflict } from "../history/refuse-conflict"
+import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
+import { Refusal } from "../refusal"
+import { getPlayer } from "./get-player"
+import { IN_PLAY, playerUsage } from "./player-usage"
+
+export const mergePlayersInput = z.object({ intoId: z.string().min(1) })
+
+export type MergePlayersInput = z.infer<typeof mergePlayersInput>
+type MergePlayersParams = MergePlayersInput & {
+	db: Db
+	actor: Actor
+	id: string
+}
+type MoveMatchPlayersParams = {
+	db: Db
+	matchIds: string[]
+	from: string
+	to: string
+}
+
+export const moveMatchPlayers = ({
+	db,
+	matchIds,
+	from,
+	to,
+}: MoveMatchPlayersParams) =>
+	db
+		.update(matchPlayer)
+		.set({ playerId: to })
+		.where(
+			and(
+				eq(matchPlayer.playerId, from),
+				sql`${matchPlayer.matchId} in (select value from json_each(${JSON.stringify(matchIds)}))`,
+			),
+		)
+
+export const mergePlayers = async (params: MergePlayersParams) => {
+	const { db, actor, id, intoId } = params
+	if (id === intoId) {
+		throw new Refusal(400, "Hráče nejde sloučit se sebou samým.")
+	}
+	const before = await getPlayer({ db, id })
+	const into = await getPlayer({ db, id: intoId })
+	const usage = await playerUsage({ db, playerId: id })
+	if (usage.inPlay) throw new Refusal(409, IN_PLAY)
+	if (usage.hasAccount) {
+		throw new Refusal(409, "Hráče s účtem nejde sloučit do jiného.")
+	}
+	const [moved, shared] = await db.batch([
+		db.select().from(matchPlayer).where(eq(matchPlayer.playerId, id)),
+		db
+			.select({ matchId: matchPlayer.matchId })
+			.from(matchPlayer)
+			.where(
+				and(
+					eq(matchPlayer.playerId, intoId),
+					inArray(
+						matchPlayer.matchId,
+						db
+							.select({ matchId: matchPlayer.matchId })
+							.from(matchPlayer)
+							.where(eq(matchPlayer.playerId, id)),
+					),
+				),
+			)
+			.limit(1),
+	])
+	if (shared.length > 0) {
+		throw new Refusal(
+			409,
+			"Tihle hráči hráli ve stejném zápase, sloučit je nejde.",
+		)
+	}
+	const [row] = before.rows.player
+	const after = {
+		entity: "player",
+		version: before.version + 1,
+		rows: {
+			player: [{ ...row, hiddenAt: Date.now() }],
+			matchPlayer: moved.map((moving) => ({ ...moving, playerId: intoId })),
+		},
+	} satisfies PlayerSnapshot
+	const [[logged]] = await db
+		.batch([
+			changeInsert({
+				db,
+				actor,
+				entity: "player",
+				entityId: id,
+				action: "merge",
+				summary: `Sloučeni hráči „${row.name}“ a ${into.rows.player[0].name}`,
+				before: { ...before, rows: { ...before.rows, matchPlayer: moved } },
+				after,
+			}),
+			...restoreSnapshot({ db, snapshot: after, from: before.version }),
+			moveMatchPlayers({
+				db,
+				matchIds: moved.map((moving) => moving.matchId),
+				from: id,
+				to: intoId,
+			}),
+		])
+		.catch((error) => {
+			throw refuseConflict({ error })
+		})
+	return { changeId: logged!.id }
+}

@@ -1,0 +1,573 @@
+import { env } from "cloudflare:workers"
+import { and, eq } from "drizzle-orm"
+import { beforeAll, describe, expect, it } from "vitest"
+import {
+	apiRequest,
+	applyTestMigrations,
+	signInAdmin,
+	signInMember,
+} from "../__support__/test-app"
+import { getDb } from "../db/get-db"
+import {
+	change,
+	entrant,
+	match,
+	matchPlayer,
+	player,
+	tournament,
+} from "../db/schema"
+
+type PlayerBody = {
+	id: string
+	name: string
+	version: number
+	hasAccount: boolean
+}
+
+type InsertMatchParams = {
+	blue: string[]
+	orange: string[]
+	status?: "live" | "paused" | "finished"
+	deletedAt?: number | null
+}
+
+const IN_PLAY = "Hráč je v rozehraném zápase nebo v turnaji."
+
+const db = getDb(env)
+let admin: { cookie: string; userId: string }
+
+beforeAll(async () => {
+	await applyTestMigrations()
+	admin = await signInAdmin()
+})
+
+const createPlayer = async (name: string) => {
+	const response = await apiRequest({
+		path: "/api/players",
+		method: "POST",
+		cookie: admin.cookie,
+		body: { name },
+	})
+	if (response.status !== 201) throw new Error(await response.text())
+	return response.json<PlayerBody>()
+}
+
+const insertMatch = async ({
+	blue,
+	orange,
+	status = "finished",
+	deletedAt = null,
+}: InsertMatchParams) => {
+	const id = crypto.randomUUID()
+	const now = Date.now()
+	await db.batch([
+		db.insert(match).values({
+			id,
+			mode: blue.length === 2 ? "2v2" : "1v1",
+			status,
+			scoreBlue: status === "finished" ? 10 : 3,
+			scoreOrange: 4,
+			playedAt: now,
+			createdBy: admin.userId,
+			updatedAt: now,
+			deletedAt,
+		}),
+		db.insert(matchPlayer).values([
+			...blue.map((playerId, position) => ({
+				matchId: id,
+				side: "blue" as const,
+				position: position as 0 | 1,
+				playerId,
+			})),
+			...orange.map((playerId, position) => ({
+				matchId: id,
+				side: "orange" as const,
+				position: position as 0 | 1,
+				playerId,
+			})),
+		]),
+	])
+	return id
+}
+
+const playerRow = (id: string) =>
+	db.select().from(player).where(eq(player.id, id)).get()
+
+const changesOf = (entityId: string) =>
+	db
+		.select()
+		.from(change)
+		.where(and(eq(change.entity, "player"), eq(change.entityId, entityId)))
+		.orderBy(change.at)
+
+const listPlayers = async () => {
+	const response = await apiRequest({ path: "/api/players" })
+	return response.json<PlayerBody[]>()
+}
+
+const deletePlayer = (id: string) =>
+	apiRequest({
+		path: `/api/players/${id}`,
+		method: "DELETE",
+		cookie: admin.cookie,
+	})
+
+const mergePlayers = (id: string, intoId: string) =>
+	apiRequest({
+		path: `/api/players/${id}/merge`,
+		method: "POST",
+		cookie: admin.cookie,
+		body: { intoId },
+	})
+
+describe("create", () => {
+	it("needs a signed-in user", async () => {
+		const response = await apiRequest({
+			path: "/api/players",
+			method: "POST",
+			body: { name: "Tereza" },
+		})
+
+		expect(response.status).toBe(401)
+		expect(await response.json()).toEqual({
+			message: "Pro tuhle akci se přihlas.",
+		})
+	})
+
+	it("stores the cleaned name and logs it", async () => {
+		const created = await createPlayer("  Tereza   Nová ")
+
+		expect(created).toMatchObject({ name: "Tereza Nová", version: 1 })
+		const [logged] = await changesOf(created.id)
+		expect(logged).toMatchObject({
+			action: "create",
+			summary: "Přidán hráč Tereza Nová",
+			actorUserId: admin.userId,
+			actorName: "Admin",
+			before: null,
+			after: { entity: "player", version: 1 },
+		})
+	})
+
+	it("refuses a name that differs only in case and spaces", async () => {
+		await createPlayer(" Kuba ")
+
+		const response = await apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name: "kuba" },
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Hráč „Kuba“ už existuje.",
+		})
+	})
+
+	it("refuses an empty name", async () => {
+		const response = await apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name: "   " },
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({ message: "Zadej jméno hráče." })
+	})
+})
+
+describe("list", () => {
+	it("lists visible players in Czech order with their account flag", async () => {
+		await createPlayer("Čeněk")
+		await createPlayer("Cyril")
+		await createPlayer("David")
+		const hidden = await createPlayer("Ctibor")
+		await db
+			.update(player)
+			.set({ hiddenAt: Date.now() })
+			.where(eq(player.id, hidden.id))
+
+		const players = await listPlayers()
+		const names = players.map((listed) => listed.name)
+
+		expect(names.indexOf("Cyril")).toBeLessThan(names.indexOf("Čeněk"))
+		expect(names.indexOf("Čeněk")).toBeLessThan(names.indexOf("David"))
+		expect(names).not.toContain("Ctibor")
+		expect(players.find((listed) => listed.name === "Admin")).toMatchObject({
+			hasAccount: true,
+		})
+		expect(players.find((listed) => listed.name === "Cyril")).toMatchObject({
+			hasAccount: false,
+			version: 1,
+		})
+	})
+})
+
+describe("rename", () => {
+	it("renames, bumps the version and logs both snapshots", async () => {
+		const tereza = await createPlayer("Terka")
+
+		const response = await apiRequest({
+			path: `/api/players/${tereza.id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { name: "Tereza", version: 1 },
+		})
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			name: "Tereza",
+			version: 2,
+		})
+		const [, renamed] = await changesOf(tereza.id)
+		expect(renamed).toMatchObject({
+			action: "update",
+			summary: "Terka přejmenován na Tereza",
+			before: { entity: "player", version: 1 },
+			after: { entity: "player", version: 2 },
+		})
+	})
+
+	it("refuses a stale version and writes nothing", async () => {
+		const ondra = await createPlayer("Ondra")
+		const rename = (name: string) =>
+			apiRequest({
+				path: `/api/players/${ondra.id}`,
+				method: "PATCH",
+				cookie: admin.cookie,
+				body: { name, version: 1 },
+			})
+		await rename("Ondřej")
+
+		const response = await rename("Ondráš")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Tuhle věc mezitím někdo znovu změnil.",
+		})
+		expect(await playerRow(ondra.id)).toMatchObject({
+			name: "Ondřej",
+			version: 2,
+		})
+		expect(await changesOf(ondra.id)).toHaveLength(2)
+	})
+
+	it("lets exactly one of two renames from the same version win", async () => {
+		const adam = await createPlayer("Adam")
+		const rename = (name: string) =>
+			apiRequest({
+				path: `/api/players/${adam.id}`,
+				method: "PATCH",
+				cookie: admin.cookie,
+				body: { name, version: 1 },
+			})
+
+		const responses = await Promise.all([rename("Adámek"), rename("Áda")])
+
+		expect(responses.map((response) => response.status).sort()).toEqual([
+			200, 409,
+		])
+		expect(await playerRow(adam.id)).toMatchObject({ version: 2 })
+		expect(await changesOf(adam.id)).toHaveLength(2)
+	})
+
+	it("refuses renaming to another player's name", async () => {
+		await createPlayer("Matěj")
+		const other = await createPlayer("Mates")
+
+		const response = await apiRequest({
+			path: `/api/players/${other.id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { name: " matěj ", version: 1 },
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Hráč „Matěj“ už existuje.",
+		})
+	})
+
+	it("allows changing only the case of a name", async () => {
+		const filip = await createPlayer("filip")
+
+		const response = await apiRequest({
+			path: `/api/players/${filip.id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { name: "Filip", version: 1 },
+		})
+
+		expect(response.status).toBe(200)
+		expect(await playerRow(filip.id)).toMatchObject({ name: "Filip" })
+	})
+})
+
+describe("merge", () => {
+	it("moves every match of the source onto the target and hides the source", async () => {
+		const source = await createPlayer("Kubík")
+		const target = await createPlayer("Jakub")
+		const rival = await createPlayer("Soupeř")
+		const first = await insertMatch({ blue: [source.id], orange: [rival.id] })
+		const second = await insertMatch({ blue: [rival.id], orange: [source.id] })
+
+		const response = await mergePlayers(source.id, target.id)
+
+		expect(response.status).toBe(200)
+		const { changeId } = await response.json<{ changeId: string }>()
+		const rows = await db
+			.select()
+			.from(matchPlayer)
+			.where(eq(matchPlayer.playerId, target.id))
+		expect(rows.map((row) => row.matchId).sort()).toEqual(
+			[first, second].sort(),
+		)
+		expect(
+			await db
+				.select()
+				.from(matchPlayer)
+				.where(eq(matchPlayer.playerId, source.id)),
+		).toEqual([])
+		expect(await playerRow(source.id)).toMatchObject({
+			hiddenAt: expect.any(Number),
+			deletedAt: null,
+			version: 2,
+		})
+		const logged = await db
+			.select()
+			.from(change)
+			.where(eq(change.id, changeId))
+			.get()
+		expect(logged).toMatchObject({
+			entity: "player",
+			entityId: source.id,
+			action: "merge",
+			summary: "Sloučeni hráči „Kubík“ a Jakub",
+			before: { entity: "player", version: 1 },
+			after: { entity: "player", version: 2 },
+		})
+		const moved = (logged!.before as { rows: { matchPlayer: unknown[] } }).rows
+			.matchPlayer
+		expect(moved).toHaveLength(2)
+		expect(moved).toEqual(
+			expect.arrayContaining([
+				{ matchId: first, side: "blue", position: 0, playerId: source.id },
+				{ matchId: second, side: "orange", position: 0, playerId: source.id },
+			]),
+		)
+	})
+
+	it("refuses merging a player into themself", async () => {
+		const self = await createPlayer("Sám")
+
+		const response = await mergePlayers(self.id, self.id)
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "Hráče nejde sloučit se sebou samým.",
+		})
+	})
+
+	it("refuses two players who played in the same match", async () => {
+		const blue = await createPlayer("Modrý")
+		const orange = await createPlayer("Oranžový")
+		await insertMatch({ blue: [blue.id], orange: [orange.id] })
+
+		const response = await mergePlayers(blue.id, orange.id)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Tihle hráči hráli ve stejném zápase, sloučit je nejde.",
+		})
+	})
+
+	it("refuses a source who has an account", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Členka",
+		})
+		const guest = await createPlayer("Host")
+
+		const response = await mergePlayers(member.playerId, guest.id)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Hráče s účtem nejde sloučit do jiného.",
+		})
+	})
+
+	it("refuses a source in a live match", async () => {
+		const source = await createPlayer("Hraje Teď")
+		const target = await createPlayer("Cíl")
+		const rival = await createPlayer("Protihráč")
+		await insertMatch({ blue: [source.id], orange: [rival.id], status: "live" })
+
+		const response = await mergePlayers(source.id, target.id)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: IN_PLAY })
+	})
+})
+
+describe("delete", () => {
+	it("soft-deletes a player with no matches", async () => {
+		const nobody = await createPlayer("Nikdo")
+
+		const response = await deletePlayer(nobody.id)
+
+		expect(response.status).toBe(200)
+		const { changeId } = await response.json<{ changeId: string }>()
+		expect(await playerRow(nobody.id)).toMatchObject({
+			deletedAt: expect.any(Number),
+			hiddenAt: null,
+			version: 2,
+		})
+		expect(
+			await db.select().from(change).where(eq(change.id, changeId)).get(),
+		).toMatchObject({
+			action: "delete",
+			summary: "Smazán hráč Nikdo",
+			before: { entity: "player", version: 1 },
+			after: { entity: "player", version: 2 },
+		})
+		expect((await listPlayers()).map((listed) => listed.id)).not.toContain(
+			nobody.id,
+		)
+	})
+
+	it("soft-deletes a player whose only match was deleted", async () => {
+		const once = await createPlayer("Jednou")
+		const rival = await createPlayer("Jindy")
+		await insertMatch({
+			blue: [once.id],
+			orange: [rival.id],
+			deletedAt: Date.now(),
+		})
+
+		await deletePlayer(once.id)
+
+		expect(await playerRow(once.id)).toMatchObject({
+			deletedAt: expect.any(Number),
+			hiddenAt: null,
+		})
+	})
+
+	it("only hides a player who has played, and keeps them in the match", async () => {
+		const veteran = await createPlayer("Veterán")
+		const rival = await createPlayer("Nováček")
+		const played = await insertMatch({
+			blue: [veteran.id],
+			orange: [rival.id],
+		})
+
+		const response = await deletePlayer(veteran.id)
+
+		expect(response.status).toBe(200)
+		expect(await playerRow(veteran.id)).toMatchObject({
+			hiddenAt: expect.any(Number),
+			deletedAt: null,
+			version: 2,
+		})
+		expect(
+			await db
+				.select({ playerId: matchPlayer.playerId })
+				.from(matchPlayer)
+				.where(eq(matchPlayer.matchId, played)),
+		).toContainEqual({ playerId: veteran.id })
+		const [, hidden] = await changesOf(veteran.id)
+		expect(hidden).toMatchObject({
+			action: "hide",
+			summary: "Smazán hráč Veterán",
+		})
+		expect((await listPlayers()).map((listed) => listed.id)).not.toContain(
+			veteran.id,
+		)
+	})
+
+	it.each(["live", "paused"] as const)(
+		"refuses a player in a %s match",
+		async (status) => {
+			const busy = await createPlayer(`Zaneprázdněný ${status}`)
+			const rival = await createPlayer(`Soupeř ${status}`)
+			await insertMatch({ blue: [busy.id], orange: [rival.id], status })
+
+			const response = await deletePlayer(busy.id)
+
+			expect(response.status).toBe(409)
+			expect(await response.json()).toEqual({ message: IN_PLAY })
+			expect(await playerRow(busy.id)).toMatchObject({
+				hiddenAt: null,
+				deletedAt: null,
+				version: 1,
+			})
+		},
+	)
+
+	it("refuses a player who is an entrant of a tournament", async () => {
+		const entered = await createPlayer("Turnajový")
+		const [cup] = await db
+			.insert(tournament)
+			.values({
+				name: "Pohár",
+				format: "round_robin",
+				mode: "1v1",
+				createdBy: admin.userId,
+			})
+			.returning()
+		await db
+			.insert(entrant)
+			.values({ tournamentId: cup!.id, playerAId: entered.id, seed: 1 })
+
+		const response = await deletePlayer(entered.id)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: IN_PLAY })
+	})
+
+	it("allows a player whose tournament was deleted", async () => {
+		const former = await createPlayer("Bývalý")
+		const [cup] = await db
+			.insert(tournament)
+			.values({
+				name: "Zrušený pohár",
+				format: "round_robin",
+				mode: "1v1",
+				createdBy: admin.userId,
+				deletedAt: Date.now(),
+			})
+			.returning()
+		await db
+			.insert(entrant)
+			.values({ tournamentId: cup!.id, playerAId: former.id, seed: 1 })
+
+		const response = await deletePlayer(former.id)
+
+		expect(response.status).toBe(200)
+	})
+
+	it("refuses a player who has an account", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Účetní",
+		})
+
+		const response = await deletePlayer(member.playerId)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Hráče s účtem nejde smazat.",
+		})
+	})
+
+	it("answers 404 for a player already deleted", async () => {
+		const gone = await createPlayer("Pryč")
+		await deletePlayer(gone.id)
+
+		const response = await deletePlayer(gone.id)
+
+		expect(response.status).toBe(404)
+		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+	})
+})

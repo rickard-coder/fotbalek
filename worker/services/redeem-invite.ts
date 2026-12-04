@@ -1,10 +1,6 @@
 import { eq } from "drizzle-orm"
 import { z } from "zod"
-import {
-	choosePlayer,
-	nameTaken,
-	PLAYER_HAS_ACCOUNT,
-} from "../auth/choose-player"
+import { choosePlayer, PLAYER_HAS_ACCOUNT } from "../auth/choose-player"
 import { getAccount } from "../auth/find-account"
 import { findInvite, HAS_ADMIN } from "../auth/find-invite"
 import { spendInvite } from "../auth/spend-invite"
@@ -12,7 +8,9 @@ import type { Db } from "../db/get-db"
 import { user } from "../db/schema"
 import type { Env } from "../env"
 import { changeInsert } from "../history/record-change"
+import { sqliteMessageOf } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
+import { nameTaken } from "./check-player-name"
 
 export const redeemInviteInput = z.object({
 	token: z.string().min(1),
@@ -28,12 +26,6 @@ type RecoverAccountParams = { db: Db; inviteId: string; userId: string }
 type ConflictRefusalParams = { error: unknown; name: string }
 
 const NEW_ACCOUNT_SUMMARY = { setup: "Nový správce", join: "Nový účet" }
-
-const sqliteMessageOf = (error: unknown) => {
-	const source =
-		error instanceof Error && error.cause instanceof Error ? error.cause : error
-	return source instanceof Error ? source.message : ""
-}
 
 const conflictRefusal = ({ error, name }: ConflictRefusalParams) => {
 	const message = sqliteMessageOf(error)

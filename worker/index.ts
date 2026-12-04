@@ -6,6 +6,7 @@ import { Refusal } from "./refusal"
 import { admin } from "./routes/admin"
 import { invites } from "./routes/invites"
 import { me } from "./routes/me"
+import { players } from "./routes/players"
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -26,6 +27,7 @@ const routes = app
 	.route("/api/me", me)
 	.route("/api/invites", invites)
 	.route("/api/admin", admin)
+	.route("/api/players", players)
 
 export type AppType = typeof routes
 
