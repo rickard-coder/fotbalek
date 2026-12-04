@@ -1,32 +1,22 @@
+import { sql } from "drizzle-orm"
 import type { Db } from "../db/get-db"
-import { player } from "../db/schema"
+import { change, player } from "../db/schema"
+import { computeRatings, type FinishedMatch } from "../domain/elo"
 import { initialsOf } from "../domain/initials"
 import { leaderboard } from "../domain/player-stats"
 import { loadFinishedMatches } from "./load-finished-matches"
 
 type LoadRankingParams = { db: Db }
-type RankPlayersParams = Awaited<ReturnType<typeof loadRanking>>
-type ListLeaderboardParams = { db: Db }
-
-export const loadRanking = async ({ db }: LoadRankingParams) => {
-	const [players, matches] = await Promise.all([
-		db
-			.select({
-				id: player.id,
-				name: player.name,
-				hiddenAt: player.hiddenAt,
-				deletedAt: player.deletedAt,
-			})
-			.from(player),
-		loadFinishedMatches({ db }),
-	])
-	const visible = players.filter(
-		(found) => found.hiddenAt === null && found.deletedAt === null,
-	)
-	return { players, visible, matches }
+type RankPlayersParams = {
+	visible: { id: string; name: string }[]
+	matches: FinishedMatch[]
 }
+type ListLeaderboardParams = { db: Db }
+type Ranking = Awaited<ReturnType<typeof readRanking>>
 
-export const rankPlayers = ({ visible, matches }: RankPlayersParams) => {
+let cached: { version: number; ranking: Ranking } | undefined
+
+const rankPlayers = ({ visible, matches }: RankPlayersParams) => {
 	const names = new Map(visible.map((found) => [found.id, found.name]))
 	return leaderboard({ players: visible, matches }).map((row, index) => {
 		const name = names.get(row.playerId)!
@@ -44,5 +34,46 @@ export const rankPlayers = ({ visible, matches }: RankPlayersParams) => {
 	})
 }
 
+const readRanking = async ({ db }: LoadRankingParams) => {
+	const [players, matches] = await Promise.all([
+		db
+			.select({
+				id: player.id,
+				name: player.name,
+				hiddenAt: player.hiddenAt,
+				deletedAt: player.deletedAt,
+			})
+			.from(player),
+		loadFinishedMatches({ db }),
+	])
+	const visible = players.filter(
+		(found) => found.hiddenAt === null && found.deletedAt === null,
+	)
+	return {
+		players,
+		visible,
+		matches,
+		...computeRatings({ matches }),
+		rows: rankPlayers({ visible, matches }),
+	}
+}
+
+// Every write that can move the ranking logs a change row, so the newest one versions it.
+const dataVersion = async ({ db }: LoadRankingParams) =>
+	(
+		await db
+			.select({ version: sql<number | null>`max(rowid)` })
+			.from(change)
+			.get()
+	)?.version ?? 0
+
+export const loadRanking = async ({ db }: LoadRankingParams) => {
+	const version = await dataVersion({ db })
+	if (cached?.version === version) return cached.ranking
+	const ranking = await readRanking({ db })
+	cached = { version, ranking }
+	return ranking
+}
+
 export const listLeaderboard = async ({ db }: ListLeaderboardParams) =>
-	rankPlayers(await loadRanking({ db }))
+	(await loadRanking({ db })).rows
