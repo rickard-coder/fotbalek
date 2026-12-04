@@ -1,0 +1,67 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card"
+import { authClient } from "@/lib/auth-client"
+import { useMe } from "@/lib/use-me"
+import { InviteColleagueCard } from "./invite-colleague-card"
+import { PasskeysCard } from "./passkeys-card"
+
+export const AccountPage = () => {
+	const me = useMe()
+	const navigate = useNavigate()
+	const queryClient = useQueryClient()
+
+	const signOut = async () => {
+		const result = await authClient.signOut()
+		if (result.error) {
+			toast.error("Odhlášení se nepovedlo.")
+			return
+		}
+		await queryClient.invalidateQueries()
+		await navigate({ to: "/" })
+	}
+
+	if (!me.data) {
+		return (
+			<p className="py-10 text-center text-sm text-muted-foreground">
+				{me.isPending ? "Načítám…" : "Pro tuhle stránku se přihlas."}
+			</p>
+		)
+	}
+
+	return (
+		<>
+			<h1 className="text-lg font-semibold">Já</h1>
+			<Card>
+				<CardHeader>
+					<CardTitle>{me.data.name}</CardTitle>
+					<CardDescription>
+						{me.data.role === "admin" ? "Správce" : "Člen"}
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<Link
+						to="/hraci/$id"
+						params={{ id: me.data.playerId }}
+						className="text-sm font-medium underline"
+					>
+						Můj profil
+					</Link>
+				</CardContent>
+			</Card>
+			<PasskeysCard playerName={me.data.name} />
+			<InviteColleagueCard />
+			<Button variant="outline" onClick={signOut}>
+				Odhlásit
+			</Button>
+		</>
+	)
+}

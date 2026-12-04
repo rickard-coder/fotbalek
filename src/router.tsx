@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-router"
 import { AppLayout } from "@/components/app-layout"
 import { ComingSoon } from "@/components/coming-soon"
+import { AccountPage } from "@/features/auth/account-page"
+import { InvitePage } from "@/features/auth/invite-page"
 import { HistoryPage } from "@/features/history/history-page"
 import { HomePage } from "@/features/home/home-page"
 import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page"
@@ -14,6 +16,7 @@ import { NewMatchPage } from "@/features/match-setup/new-match-page"
 import { EditMatchPage } from "@/features/matches/edit-match-page"
 import { MatchesPage } from "@/features/matches/matches-page"
 import { RecordResultPage } from "@/features/matches/record-result-page"
+import { PlayersPage } from "@/features/players/players-page"
 import { ProfilePage } from "@/features/players/profile-page"
 
 const rootRoute = createRootRoute({
@@ -78,15 +81,27 @@ const recordResultRoute = createRoute({
 })
 const tournamentsRoute = createRoute({ ...comingSoon, path: "/turnaje" })
 const tournamentRoute = createRoute({ ...comingSoon, path: "/turnaje/$id" })
-const playersRoute = createRoute({ ...comingSoon, path: "/hraci" })
+const playersRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/hraci",
+	component: PlayersPage,
+})
 const historyRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/historie",
 	component: HistoryPage,
 })
-const accountRoute = createRoute({ ...comingSoon, path: "/ucet" })
+const accountRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/ucet",
+	component: AccountPage,
+})
 const adminRoute = createRoute({ ...comingSoon, path: "/sprava" })
-const inviteRoute = createRoute({ ...comingSoon, path: "/pozvanka/$token" })
+const inviteRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/pozvanka/$token",
+	component: InvitePage,
+})
 
 const routeTree = rootRoute.addChildren([
 	homeRoute,
