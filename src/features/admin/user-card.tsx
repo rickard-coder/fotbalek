@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input"
 import { api, failure } from "@/lib/api"
 import type { AdminUser } from "@/lib/api-types"
 import { copyText } from "@/lib/copy-text"
-import { plural } from "@/lib/plural"
+import { passkeyLabel } from "./passkey-label"
 
 type UserCardProps = { user: AdminUser; isMe: boolean }
 
@@ -65,15 +65,7 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 					{removed ? (
 						<Badge variant="destructive">Přístup odebrán</Badge>
 					) : (
-						<Badge variant="secondary">
-							{user.passkeyCount}{" "}
-							{plural({
-								count: user.passkeyCount,
-								one: "passkey",
-								few: "passkeys",
-								many: "passkeys",
-							})}
-						</Badge>
+						<Badge variant="secondary">{passkeyLabel(user.passkeyCount)}</Badge>
 					)}
 				</div>
 			</CardHeader>
