@@ -69,6 +69,8 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	)
 	const [deleting, setDeleting] = useState(false)
 
+	const chosenTournament = tournamentId === NO_TOURNAMENT ? null : tournamentId
+
 	const save = useMutation({
 		mutationFn: async () => {
 			const duration = Number.parseInt(minutes, 10)
@@ -83,9 +85,8 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 					scoreOrange,
 					playedAt: fromLocalInput(playedAt),
 					durationMinutes: duration > 0 ? duration : null,
-					...(tournamentId !== NO_TOURNAMENT &&
-					tournamentId !== match.tournamentId
-						? { tournamentId }
+					...(chosenTournament !== match.tournamentId
+						? { tournamentId: chosenTournament }
 						: {}),
 				},
 			})
@@ -238,11 +239,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 			</div>
 			<div className="flex flex-col gap-1.5">
 				<Label htmlFor="tournament">Turnaj</Label>
-				<Select
-					value={tournamentId}
-					onValueChange={setTournamentId}
-					disabled={match.tournamentId !== null}
-				>
+				<Select value={tournamentId} onValueChange={setTournamentId}>
 					<SelectTrigger id="tournament" className="w-full">
 						<SelectValue />
 					</SelectTrigger>

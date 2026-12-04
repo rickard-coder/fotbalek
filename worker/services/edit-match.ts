@@ -15,6 +15,7 @@ import { lineupOf, seatsOf } from "./seats-of"
 
 export const editMatchInput = recordMatchInput.partial().extend({
 	durationMinutes: z.number().int().positive().nullable().optional(),
+	tournamentId: z.string().min(1).nullable().optional(),
 	version: z.number().int(),
 })
 
@@ -42,11 +43,13 @@ export const editMatch = async (params: EditMatchParams) => {
 		updatedAt: Date.now(),
 	}
 	await checkMatch({ db, ...scored, blue, orange })
+	const tournamentId =
+		params.tournamentId === undefined ? row.tournamentId : params.tournamentId
 	const replaced =
-		(params.tournamentId ?? row.tournamentId) !== row.tournamentId ||
+		tournamentId !== row.tournamentId ||
 		(params.blueEntrantId ?? row.blueEntrantId) !== row.blueEntrantId ||
 		(params.orangeEntrantId ?? row.orangeEntrantId) !== row.orangeEntrantId ||
-		(row.tournamentId !== null &&
+		(tournamentId !== null &&
 			!(
 				sameMembers({ left: blue, right: seated.blue }) &&
 				sameMembers({ left: orange, right: seated.orange })
@@ -56,7 +59,7 @@ export const editMatch = async (params: EditMatchParams) => {
 		...(replaced
 			? await placeInTournament({
 					db,
-					tournamentId: params.tournamentId ?? row.tournamentId ?? undefined,
+					tournamentId: tournamentId ?? undefined,
 					blue,
 					orange,
 					blueEntrantId: params.blueEntrantId,

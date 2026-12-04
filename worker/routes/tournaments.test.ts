@@ -1011,6 +1011,59 @@ describe("matches in a tournament", () => {
 		expect((await detailOf(id)).groupProgress).toEqual({ played: 1, total: 3 })
 	})
 
+	it("takes a group match out of its tournament", async () => {
+		const id = await created({
+			name: "Odebraný zápas",
+			format: "round_robin",
+			entrants: singles("Eva", "Filip", "Hana"),
+		})
+		const match = await played({
+			tournamentId: id,
+			blue: ["Eva"],
+			orange: ["Filip"],
+		})
+
+		const response = await send(`/api/matches/${match}`, "PATCH", {
+			tournamentId: null,
+			version: 1,
+		})
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(match)).toMatchObject({
+			tournamentId: null,
+			stage: null,
+			bracketRound: null,
+			bracketSlot: null,
+			blueEntrantId: null,
+			orangeEntrantId: null,
+		})
+		expect((await detailOf(id)).groupProgress).toEqual({ played: 0, total: 3 })
+	})
+
+	it("refuses taking out a semi-final the final stands on", async () => {
+		const id = await created({
+			name: "Neodebratelné",
+			format: "knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		const semi = await played({
+			tournamentId: id,
+			blue: ["Adam"],
+			orange: ["Dana"],
+		})
+		await played({ tournamentId: id, blue: ["Bára"], orange: ["Cyril"] })
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Bára"] })
+
+		const response = await send(`/api/matches/${semi}`, "PATCH", {
+			tournamentId: null,
+			version: 1,
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: BRACKET_STANDS })
+		expect(await matchRow(semi)).toMatchObject({ tournamentId: id })
+	})
+
 	it("refuses to assign a match no pending pairing fits", async () => {
 		const id = await created({
 			name: "Nepasuje",
