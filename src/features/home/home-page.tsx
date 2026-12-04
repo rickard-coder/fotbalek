@@ -1,10 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { ChevronRight, PenLine, Plus } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { LeaderboardList } from "@/features/leaderboard/leaderboard-list"
 import { api, failure } from "@/lib/api"
 import { plural } from "@/lib/plural"
@@ -15,7 +14,6 @@ import { PausedList } from "./paused-list"
 
 export const HomePage = () => {
 	const me = useMe()
-	const navigate = useNavigate()
 	const queryClient = useQueryClient()
 	const liveIds = useRef<string | null>(null)
 	const live = useQuery({
@@ -72,25 +70,7 @@ export const HomePage = () => {
 				<p className="text-sm text-destructive">{home.error.message}</p>
 			)}
 			{live.data?.running && <LiveCard match={live.data.running} />}
-			<Tabs
-				value="zebricek"
-				onValueChange={(value) => {
-					if (value === "zapasy") navigate({ to: "/zapasy" })
-					if (value === "turnaje") navigate({ to: "/turnaje" })
-				}}
-			>
-				<TabsList className="grid w-full grid-cols-3 gap-0.5 rounded-[10px] p-[3px] group-data-[orientation=horizontal]/tabs:h-11">
-					<TabsTrigger value="zebricek" className="dark:data-[state=active]:bg-background">
-						Žebříček
-					</TabsTrigger>
-					<TabsTrigger value="zapasy" className="dark:data-[state=active]:bg-background">
-						Zápasy
-					</TabsTrigger>
-					<TabsTrigger value="turnaje" className="dark:data-[state=active]:bg-background">
-						Turnaje
-					</TabsTrigger>
-				</TabsList>
-			</Tabs>
+			{live.data && <PausedList matches={live.data.paused} />}
 			<Card className="gap-0 overflow-hidden py-0 shadow-xs">
 				<div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
 					<h2 className="text-[15px] font-semibold tracking-tight">Žebříček</h2>
@@ -120,7 +100,6 @@ export const HomePage = () => {
 					<ChevronRight className="size-3.5" aria-hidden="true" />
 				</Link>
 			</Card>
-			{live.data && <PausedList matches={live.data.paused} />}
 		</>
 	)
 }
