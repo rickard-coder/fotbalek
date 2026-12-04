@@ -78,6 +78,7 @@ export const ScorePanel = ({
 							"h-12 text-base text-white hover:opacity-90",
 							blue ? "bg-team-blue" : "bg-team-orange",
 						)}
+						aria-label={`Přidat gól: ${label}`}
 						disabled={!canAdd}
 						onClick={onAdd}
 					>
