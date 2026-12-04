@@ -1,0 +1,97 @@
+import { z } from "zod"
+import type { Db } from "../db/get-db"
+import { match, matchPlayer } from "../db/schema"
+import { describeMatch } from "../history/describe-match"
+import { type Actor, changeInsert } from "../history/record-change"
+import type { MatchSnapshot } from "../history/snapshots"
+import { checkMatch, checkTournament } from "./check-match"
+import { seatsOf } from "./seats-of"
+
+export const recordMatchInput = z.object({
+	mode: z.enum(["1v1", "2v2"]),
+	blue: z.array(z.string().min(1)),
+	orange: z.array(z.string().min(1)),
+	scoreBlue: z.number().int(),
+	scoreOrange: z.number().int(),
+	playedAt: z.number().int().optional(),
+	durationMinutes: z.number().int().positive().optional(),
+	tournamentId: z.string().min(1).optional(),
+	blueEntrantId: z.string().min(1).optional(),
+	orangeEntrantId: z.string().min(1).optional(),
+})
+
+export type RecordMatchInput = z.infer<typeof recordMatchInput>
+type RecordMatchParams = RecordMatchInput & { db: Db; actor: Actor }
+
+const MINUTE_MS = 60_000
+
+export const durationMsOf = (minutes: number | null) =>
+	minutes === null ? null : minutes * MINUTE_MS
+
+export const recordMatch = async (params: RecordMatchParams) => {
+	const { db, actor, mode, blue, orange, scoreBlue, scoreOrange } = params
+	await checkMatch({ db, mode, blue, orange, scoreBlue, scoreOrange })
+	const tournamentId = params.tournamentId ?? null
+	const blueEntrantId = params.blueEntrantId ?? null
+	const orangeEntrantId = params.orangeEntrantId ?? null
+	await checkTournament({
+		db,
+		tournamentId,
+		entrantIds: [blueEntrantId, orangeEntrantId],
+	})
+	const now = Date.now()
+	const id = crypto.randomUUID()
+	const after = {
+		entity: "match",
+		version: 1,
+		rows: {
+			match: [
+				{
+					id,
+					mode,
+					status: "finished",
+					scoreBlue,
+					scoreOrange,
+					goalLog: [],
+					lastScoreAt: null,
+					playedAt: params.playedAt ?? now,
+					durationMs: durationMsOf(params.durationMinutes ?? null),
+					tournamentId,
+					stage: null,
+					bracketRound: null,
+					bracketSlot: null,
+					blueEntrantId,
+					orangeEntrantId,
+					createdBy: actor.id,
+					createdAt: now,
+					updatedAt: now,
+					deletedAt: null,
+				},
+			],
+			matchPlayer: seatsOf({ matchId: id, blue, orange }),
+			matchSegment: [],
+		},
+	} satisfies MatchSnapshot
+	const description = await describeMatch({
+		db,
+		blue,
+		orange,
+		scoreBlue,
+		scoreOrange,
+	})
+	await db.batch([
+		db.insert(match).values({ ...after.rows.match[0], version: after.version }),
+		db.insert(matchPlayer).values(after.rows.matchPlayer),
+		changeInsert({
+			db,
+			actor,
+			entity: "match",
+			entityId: id,
+			action: "create",
+			summary: `Zapsán zápas ${description}`,
+			before: null,
+			after,
+		}),
+	])
+	return { id }
+}

@@ -1,0 +1,97 @@
+import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm"
+import { z } from "zod"
+import type { Db } from "../db/get-db"
+import { change, match, matchPlayer, player } from "../db/schema"
+import { Refusal } from "../refusal"
+import { MATCH_MISSING } from "./get-finished-match"
+
+export const listMatchesInput = z.object({
+	mode: z.enum(["1v1", "2v2"]).optional(),
+	tournamentId: z.string().min(1).optional(),
+	before: z.coerce.number().int().positive().optional(),
+})
+
+export type ListMatchesInput = z.infer<typeof listMatchesInput>
+type ListMatchesParams = ListMatchesInput & { db: Db }
+type GetMatchParams = { db: Db; id: string }
+type WithPlayersParams = { db: Db; rows: (typeof match.$inferSelect)[] }
+
+const PAGE_SIZE = 50
+
+const isListed = and(eq(match.status, "finished"), isNull(match.deletedAt))
+
+const withPlayers = async ({ db, rows }: WithPlayersParams) => {
+	if (rows.length === 0) return []
+	const matchIds = rows.map((row) => row.id)
+	const [seats, updates] = await db.batch([
+		db
+			.select({
+				matchId: matchPlayer.matchId,
+				side: matchPlayer.side,
+				id: player.id,
+				name: player.name,
+			})
+			.from(matchPlayer)
+			.innerJoin(player, eq(player.id, matchPlayer.playerId))
+			.where(inArray(matchPlayer.matchId, matchIds))
+			.orderBy(matchPlayer.position),
+		db
+			.selectDistinct({ matchId: change.entityId })
+			.from(change)
+			.where(
+				and(
+					eq(change.entity, "match"),
+					eq(change.action, "update"),
+					inArray(change.entityId, matchIds),
+				),
+			),
+	])
+	const edited = new Set(updates.map((update) => update.matchId))
+	const sideOf = (matchId: string, side: "blue" | "orange") =>
+		seats
+			.filter((seat) => seat.matchId === matchId && seat.side === side)
+			.map(({ id, name }) => ({ id, name }))
+	return rows.map((row) => ({
+		id: row.id,
+		mode: row.mode,
+		scoreBlue: row.scoreBlue,
+		scoreOrange: row.scoreOrange,
+		playedAt: row.playedAt,
+		durationMs: row.durationMs,
+		tournamentId: row.tournamentId,
+		version: row.version,
+		blue: sideOf(row.id, "blue"),
+		orange: sideOf(row.id, "orange"),
+		edited: edited.has(row.id),
+	}))
+}
+
+export const listMatches = async (params: ListMatchesParams) => {
+	const { db, mode, tournamentId, before } = params
+	const rows = await db
+		.select()
+		.from(match)
+		.where(
+			and(
+				isListed,
+				mode === undefined ? undefined : eq(match.mode, mode),
+				tournamentId === undefined
+					? undefined
+					: eq(match.tournamentId, tournamentId),
+				before === undefined ? undefined : lt(match.playedAt, before),
+			),
+		)
+		.orderBy(desc(match.playedAt))
+		.limit(PAGE_SIZE)
+	return withPlayers({ db, rows })
+}
+
+export const getMatch = async ({ db, id }: GetMatchParams) => {
+	const rows = await db
+		.select()
+		.from(match)
+		.where(and(eq(match.id, id), isListed))
+	const [found] = await withPlayers({ db, rows })
+	if (!found) throw new Refusal(404, MATCH_MISSING)
+	return found
+}

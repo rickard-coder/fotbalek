@@ -1,0 +1,482 @@
+import { env } from "cloudflare:workers"
+import { and, eq } from "drizzle-orm"
+import { beforeAll, describe, expect, it } from "vitest"
+import {
+	apiRequest,
+	applyTestMigrations,
+	signInAdmin,
+} from "../__support__/test-app"
+import { getDb } from "../db/get-db"
+import {
+	change,
+	entrant,
+	match,
+	matchPlayer,
+	matchSegment,
+	tournament,
+} from "../db/schema"
+
+type Seat = { id: string; name: string }
+
+type MatchBody = {
+	id: string
+	mode: "1v1" | "2v2"
+	scoreBlue: number
+	scoreOrange: number
+	playedAt: number
+	durationMs: number | null
+	version: number
+	blue: Seat[]
+	orange: Seat[]
+	edited: boolean
+}
+
+type RecordParams = {
+	blue: string[]
+	orange: string[]
+	scoreBlue?: number
+	scoreOrange?: number
+	playedAt?: number
+	durationMinutes?: number
+	tournamentId?: string
+	blueEntrantId?: string
+	orangeEntrantId?: string
+	cookie?: string
+}
+
+const db = getDb(env)
+let admin: { cookie: string; userId: string }
+const ids: Record<string, string> = {}
+
+beforeAll(async () => {
+	await applyTestMigrations()
+	admin = await signInAdmin()
+	for (const name of ["Tereza Nová", "Ondra", "Filip Malý", "Adam"]) {
+		const response = await apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name },
+		})
+		const { id } = await response.json<{ id: string }>()
+		ids[name.split(" ")[0]!] = id
+	}
+})
+
+const recordMatch = ({
+	blue,
+	orange,
+	scoreBlue = 10,
+	scoreOrange = 7,
+	cookie = admin.cookie,
+	...rest
+}: RecordParams) =>
+	apiRequest({
+		path: "/api/matches",
+		method: "POST",
+		cookie,
+		body: {
+			mode: blue.length === 2 ? "2v2" : "1v1",
+			blue,
+			orange,
+			scoreBlue,
+			scoreOrange,
+			...rest,
+		},
+	})
+
+const recorded = async (params: RecordParams) => {
+	const response = await recordMatch(params)
+	if (response.status !== 201) throw new Error(await response.text())
+	const { id } = await response.json<{ id: string }>()
+	return id
+}
+
+const getMatch = (id: string) => apiRequest({ path: `/api/matches/${id}` })
+
+const listMatches = async (query = "") => {
+	const response = await apiRequest({ path: `/api/matches${query}` })
+	return response.json<MatchBody[]>()
+}
+
+const editMatch = (id: string, body: Record<string, unknown>) =>
+	apiRequest({
+		path: `/api/matches/${id}`,
+		method: "PATCH",
+		cookie: admin.cookie,
+		body,
+	})
+
+const changesOf = (id: string) =>
+	db
+		.select()
+		.from(change)
+		.where(and(eq(change.entity, "match"), eq(change.entityId, id)))
+		.orderBy(change.at)
+
+describe("record", () => {
+	it("needs a signed-in user", async () => {
+		const response = await recordMatch({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+			cookie: "",
+		})
+
+		expect(response.status).toBe(401)
+	})
+
+	it("refuses 10:10 with the to-10 message", async () => {
+		const response = await recordMatch({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+			scoreBlue: 10,
+			scoreOrange: 10,
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "Oba týmy nemůžou mít 10.",
+		})
+	})
+
+	it("refuses a 2v2 lineup of three players", async () => {
+		const response = await apiRequest({
+			path: "/api/matches",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				mode: "2v2",
+				blue: [ids.Tereza, ids.Ondra],
+				orange: [ids.Filip],
+				scoreBlue: 10,
+				scoreOrange: 7,
+			},
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+		})
+	})
+
+	it("refuses a player who does not exist", async () => {
+		const response = await recordMatch({
+			blue: [ids.Tereza!],
+			orange: ["nobody"],
+		})
+
+		expect(response.status).toBe(404)
+		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+	})
+
+	it("refuses a body that is not a match", async () => {
+		const response = await apiRequest({
+			path: "/api/matches",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { mode: "3v3" },
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+	})
+
+	it("stores a finished match without segments and logs it by first names", async () => {
+		const before = Date.now()
+
+		const response = await recordMatch({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+		})
+
+		expect(response.status).toBe(201)
+		const { id } = await response.json<{ id: string }>()
+		const row = await db.select().from(match).where(eq(match.id, id)).get()
+		expect(row).toMatchObject({
+			status: "finished",
+			scoreBlue: 10,
+			scoreOrange: 7,
+			durationMs: null,
+			createdBy: admin.userId,
+			version: 1,
+		})
+		expect(row!.playedAt).toBeGreaterThanOrEqual(before)
+		expect(
+			await db.select().from(matchSegment).where(eq(matchSegment.matchId, id)),
+		).toEqual([])
+		expect(await changesOf(id)).toMatchObject([
+			{
+				action: "create",
+				summary: "Zapsán zápas Tereza 10:7 Ondra",
+				before: null,
+				after: { entity: "match", version: 1 },
+			},
+		])
+	})
+
+	it("joins a 2v2 team's first names with &", async () => {
+		const id = await recorded({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+
+		const [logged] = await changesOf(id)
+		expect(logged!.summary).toBe(
+			"Zapsán zápas Tereza & Ondra 10:7 Filip & Adam",
+		)
+		expect(
+			await db
+				.select({
+					side: matchPlayer.side,
+					position: matchPlayer.position,
+					playerId: matchPlayer.playerId,
+				})
+				.from(matchPlayer)
+				.where(eq(matchPlayer.matchId, id))
+				.orderBy(matchPlayer.side, matchPlayer.position),
+		).toEqual([
+			{ side: "blue", position: 0, playerId: ids.Tereza },
+			{ side: "blue", position: 1, playerId: ids.Ondra },
+			{ side: "orange", position: 0, playerId: ids.Filip },
+			{ side: "orange", position: 1, playerId: ids.Adam },
+		])
+	})
+
+	it("turns a typed length in minutes into milliseconds", async () => {
+		const timed = await recorded({
+			blue: [ids.Filip!],
+			orange: [ids.Adam!],
+			durationMinutes: 6,
+		})
+		const untimed = await recorded({ blue: [ids.Filip!], orange: [ids.Adam!] })
+
+		expect(await (await getMatch(timed)).json()).toMatchObject({
+			durationMs: 360_000,
+		})
+		expect(await (await getMatch(untimed)).json()).toMatchObject({
+			durationMs: null,
+		})
+	})
+
+	it("stores a tournament's entrants and refuses one it does not have", async () => {
+		const [cup] = await db
+			.insert(tournament)
+			.values({
+				name: "Pohár",
+				format: "round_robin",
+				mode: "1v1",
+				createdBy: admin.userId,
+			})
+			.returning()
+		const [blueEntrant, orangeEntrant] = await db
+			.insert(entrant)
+			.values([
+				{ tournamentId: cup!.id, playerAId: ids.Filip!, seed: 1 },
+				{ tournamentId: cup!.id, playerAId: ids.Adam!, seed: 2 },
+			])
+			.returning()
+
+		const stored = await recorded({
+			blue: [ids.Filip!],
+			orange: [ids.Adam!],
+			tournamentId: cup!.id,
+			blueEntrantId: blueEntrant!.id,
+			orangeEntrantId: orangeEntrant!.id,
+		})
+		const refused = await recordMatch({
+			blue: [ids.Filip!],
+			orange: [ids.Adam!],
+			tournamentId: cup!.id,
+			blueEntrantId: "someone-else",
+		})
+
+		expect(await (await getMatch(stored)).json()).toMatchObject({
+			tournamentId: cup!.id,
+		})
+		expect(refused.status).toBe(404)
+		expect(await refused.json()).toEqual({ message: "Turnaj neexistuje." })
+	})
+
+	it("keeps a given playedAt", async () => {
+		const id = await recorded({
+			blue: [ids.Filip!],
+			orange: [ids.Adam!],
+			playedAt: 1_700_000_000_000,
+		})
+
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			playedAt: 1_700_000_000_000,
+		})
+	})
+})
+
+describe("edit", () => {
+	it("logs a score edit with both versions", async () => {
+		const id = await recorded({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+			scoreOrange: 6,
+		})
+
+		const response = await editMatch(id, { scoreOrange: 7, version: 1 })
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toEqual({ id, version: 2 })
+		const [, edited] = await changesOf(id)
+		expect(edited).toMatchObject({
+			action: "update",
+			summary: "Upraven zápas Tereza 10:7 Ondra",
+			before: {
+				version: 1,
+				rows: { match: [{ scoreOrange: 6 }] },
+			},
+			after: {
+				version: 2,
+				rows: { match: [{ scoreOrange: 7 }] },
+			},
+		})
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			scoreOrange: 7,
+			version: 2,
+			edited: true,
+		})
+	})
+
+	it("refuses a stale version", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await editMatch(id, { scoreOrange: 8, version: 1 })
+
+		const response = await editMatch(id, { scoreOrange: 9, version: 1 })
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Tuhle věc mezitím někdo znovu změnil.",
+		})
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			scoreOrange: 8,
+			version: 2,
+		})
+	})
+
+	it("checks the edited score against the to-10 rule", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const response = await editMatch(id, { scoreOrange: 10, version: 1 })
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "Oba týmy nemůžou mít 10.",
+		})
+	})
+
+	it("changes the lineup, the length and clears it again", async () => {
+		const id = await recorded({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+			durationMinutes: 5,
+		})
+
+		await editMatch(id, {
+			blue: [ids.Ondra],
+			orange: [ids.Filip],
+			durationMinutes: 7,
+			version: 1,
+		})
+		const edited = await (await getMatch(id)).json<MatchBody>()
+		await editMatch(id, { durationMinutes: null, version: 2 })
+		const cleared = await (await getMatch(id)).json<MatchBody>()
+
+		expect(edited).toMatchObject({
+			blue: [{ id: ids.Ondra, name: "Ondra" }],
+			orange: [{ id: ids.Filip, name: "Filip Malý" }],
+			durationMs: 420_000,
+		})
+		expect(cleared.durationMs).toBeNull()
+	})
+
+	it("answers 404 for a match that does not exist", async () => {
+		const response = await editMatch("missing", { scoreOrange: 1, version: 1 })
+
+		expect(response.status).toBe(404)
+		expect(await response.json()).toEqual({ message: "Zápas neexistuje." })
+	})
+})
+
+describe("delete", () => {
+	it("removes the match from the list and logs it", async () => {
+		const id = await recorded({
+			blue: [ids.Adam!],
+			orange: [ids.Tereza!],
+			scoreBlue: 4,
+			scoreOrange: 10,
+		})
+
+		const response = await apiRequest({
+			path: `/api/matches/${id}`,
+			method: "DELETE",
+			cookie: admin.cookie,
+		})
+
+		expect(response.status).toBe(200)
+		const { changeId } = await response.json<{ changeId: string }>()
+		expect(
+			await db.select().from(change).where(eq(change.id, changeId)).get(),
+		).toMatchObject({
+			entity: "match",
+			entityId: id,
+			action: "delete",
+			summary: "Smazán zápas Adam 4:10 Tereza",
+			before: { version: 1 },
+			after: { version: 2 },
+		})
+		expect((await listMatches()).map((listed) => listed.id)).not.toContain(id)
+		expect((await getMatch(id)).status).toBe(404)
+		expect(
+			await db.select().from(match).where(eq(match.id, id)).get(),
+		).toMatchObject({ deletedAt: expect.any(Number), version: 2 })
+	})
+})
+
+describe("list", () => {
+	it("lists finished matches newest first, by mode and page", async () => {
+		const older = await recorded({
+			blue: [ids.Adam!],
+			orange: [ids.Filip!],
+			playedAt: 1_000,
+		})
+		const newer = await recorded({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+			playedAt: 2_000,
+		})
+		await db.insert(match).values({
+			id: "live-1",
+			mode: "1v1",
+			status: "live",
+			playedAt: 3_000,
+			createdBy: admin.userId,
+			updatedAt: 3_000,
+		})
+
+		const all = await listMatches()
+		const page = await listMatches("?before=2000")
+		const doubles = await listMatches("?mode=2v2")
+
+		const playedAts = all.map((listed) => listed.playedAt)
+		expect(playedAts).toEqual(playedAts.toSorted((a, b) => b - a))
+		expect(all.map((listed) => listed.id)).not.toContain("live-1")
+		expect(page.map((listed) => listed.id)).toEqual([older])
+		expect(doubles.every((listed) => listed.mode === "2v2")).toBe(true)
+		expect(doubles.find((listed) => listed.id === newer)).toMatchObject({
+			blue: [
+				{ id: ids.Tereza, name: "Tereza Nová" },
+				{ id: ids.Ondra, name: "Ondra" },
+			],
+			orange: [
+				{ id: ids.Filip, name: "Filip Malý" },
+				{ id: ids.Adam, name: "Adam" },
+			],
+			edited: false,
+		})
+	})
+})

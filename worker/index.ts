@@ -5,6 +5,7 @@ import type { Env } from "./env"
 import { Refusal } from "./refusal"
 import { admin } from "./routes/admin"
 import { invites } from "./routes/invites"
+import { matches } from "./routes/matches"
 import { me } from "./routes/me"
 import { players } from "./routes/players"
 
@@ -28,6 +29,7 @@ const routes = app
 	.route("/api/invites", invites)
 	.route("/api/admin", admin)
 	.route("/api/players", players)
+	.route("/api/matches", matches)
 
 export type AppType = typeof routes
 
