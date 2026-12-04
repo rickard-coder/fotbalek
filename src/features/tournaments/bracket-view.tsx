@@ -1,0 +1,146 @@
+import { useState } from "react"
+import type { TournamentDetail } from "@/lib/api-types"
+import { cn } from "@/lib/utils"
+import { roundsOf, shortSlotName, slotName } from "./bracket-rounds"
+import { seedsOfBracket, swapSeeds } from "./bracket-seeds"
+
+type Slot = TournamentDetail["bracket"][number]
+
+type BracketViewProps = {
+	bracket: TournamentDetail["bracket"]
+	entrants: TournamentDetail["entrants"]
+	editable: boolean
+	onReorder: (entrantIds: string[]) => void
+}
+
+export const BracketView = ({
+	bracket,
+	entrants,
+	editable,
+	onReorder,
+}: BracketViewProps) => {
+	const [picked, setPicked] = useState<string | null>(null)
+	const rounds = roundsOf({ bracket })
+	const labels = new Map(entrants.map(({ id, label }) => [id, label]))
+	const seeds = seedsOfBracket({ firstRound: rounds[0]?.slots ?? [] })
+
+	if (rounds.length === 0) {
+		return <p className="text-sm text-muted-foreground">Pavouk zatím není.</p>
+	}
+
+	const choose = (entrantId: string) => {
+		if (picked === null) return setPicked(entrantId)
+		if (picked !== entrantId) {
+			onReorder(swapSeeds({ seeds, first: picked, second: entrantId }))
+		}
+		setPicked(null)
+	}
+
+	const nameOf = (slot: Slot, side: "a" | "b") => {
+		const id = slot[side]
+		if (id)
+			return {
+				id,
+				text: labels.get(id) ?? "?",
+				seed: slot.round === 1 ? seeds.indexOf(id) + 1 : 0,
+			}
+		if (slot.round === 1) return { id: null, text: "volný los", seed: 0 }
+		const previous = rounds[slot.round - 2]
+		const feeder = slot.slot * 2 + (side === "a" ? 0 : 1)
+		return {
+			id: null,
+			text: `Vítěz ${shortSlotName({ round: slot.round - 1, rounds: rounds.length, slot: feeder, slotCount: previous.slots.length })}`,
+			seed: 0,
+		}
+	}
+
+	return (
+		<div className="flex flex-col gap-2">
+			<div className="-mx-1 overflow-x-auto px-1 pb-1">
+				<div className="flex min-w-max gap-5">
+					{rounds.map(({ round, slots }) => (
+						<div
+							key={round}
+							className="flex w-44 flex-col justify-around gap-4"
+						>
+							{slots.map((slot) => (
+								<div key={slot.slot} className="flex flex-col gap-1">
+									<span className="text-[11px] font-medium text-muted-foreground uppercase">
+										{slotName({
+											round,
+											rounds: rounds.length,
+											slot: slot.slot,
+											slotCount: slots.length,
+										})}
+									</span>
+									<div
+										className={cn(
+											"rounded-lg border",
+											round === rounds.length && "border-primary",
+										)}
+									>
+										{(["a", "b"] as const).map((side) => {
+											const entry = nameOf(slot, side)
+											const won = entry.id !== null && slot.winner === entry.id
+											const content = (
+												<>
+													{entry.seed > 0 && (
+														<span className="font-mono text-muted-foreground">
+															{entry.seed}
+														</span>
+													)}
+													<span
+														className={cn(
+															"min-w-0 truncate",
+															entry.id === null
+																? "text-muted-foreground"
+																: won
+																	? "font-semibold"
+																	: "font-medium",
+														)}
+													>
+														{entry.text}
+													</span>
+												</>
+											)
+											const className = cn(
+												"flex w-full items-center gap-2 px-2.5 py-2 text-left",
+												side === "b" && "border-t border-muted",
+												entry.id !== null && entry.id === picked && "bg-muted",
+											)
+											return editable && round === 1 && entry.id ? (
+												<button
+													key={side}
+													type="button"
+													aria-pressed={entry.id === picked}
+													className={className}
+													onClick={() => choose(entry.id)}
+												>
+													{content}
+												</button>
+											) : (
+												<div key={side} className={className}>
+													{content}
+												</div>
+											)
+										})}
+									</div>
+									{slot.walkover && (
+										<span className="text-[11px] text-muted-foreground">
+											skreč
+										</span>
+									)}
+								</div>
+							))}
+						</div>
+					))}
+				</div>
+			</div>
+			{editable && (
+				<p className="text-xs text-muted-foreground">
+					Klepni na dva hráče v prvním kole a prohodí se.
+				</p>
+			)}
+		</div>
+	)
+}

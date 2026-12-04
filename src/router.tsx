@@ -18,6 +18,9 @@ import { MatchesPage } from "@/features/matches/matches-page"
 import { RecordResultPage } from "@/features/matches/record-result-page"
 import { PlayersPage } from "@/features/players/players-page"
 import { ProfilePage } from "@/features/players/profile-page"
+import { CreateTournamentForm } from "@/features/tournaments/create-tournament-form"
+import { TournamentPage } from "@/features/tournaments/tournament-page"
+import { TournamentsPage } from "@/features/tournaments/tournaments-page"
 
 const rootRoute = createRootRoute({
 	component: AppLayout,
@@ -79,8 +82,21 @@ const recordResultRoute = createRoute({
 	path: "/zapas/vysledek",
 	component: RecordResultPage,
 })
-const tournamentsRoute = createRoute({ ...comingSoon, path: "/turnaje" })
-const tournamentRoute = createRoute({ ...comingSoon, path: "/turnaje/$id" })
+const tournamentsRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/turnaje",
+	component: TournamentsPage,
+})
+const newTournamentRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/turnaje/novy",
+	component: CreateTournamentForm,
+})
+const tournamentRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/turnaje/$id",
+	component: TournamentPage,
+})
 const playersRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/hraci",
@@ -113,6 +129,7 @@ const routeTree = rootRoute.addChildren([
 	liveMatchRoute,
 	recordResultRoute,
 	tournamentsRoute,
+	newTournamentRoute,
 	tournamentRoute,
 	playersRoute,
 	historyRoute,

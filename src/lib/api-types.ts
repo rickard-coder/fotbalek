@@ -25,3 +25,7 @@ export type TournamentListItem = InferResponseType<
 	200
 >[number]
 export type Seat = LiveMatch["blue"][number]
+export type TournamentDetail = InferResponseType<
+	(typeof api.api.tournaments)[":id"]["$get"],
+	200
+>
