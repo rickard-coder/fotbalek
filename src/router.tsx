@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router"
 import { AppLayout } from "@/components/app-layout"
 import { ComingSoon } from "@/components/coming-soon"
+import { HistoryPage } from "@/features/history/history-page"
 import { HomePage } from "@/features/home/home-page"
 import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page"
 import { LivePage } from "@/features/live/live-page"
@@ -78,7 +79,11 @@ const recordResultRoute = createRoute({
 const tournamentsRoute = createRoute({ ...comingSoon, path: "/turnaje" })
 const tournamentRoute = createRoute({ ...comingSoon, path: "/turnaje/$id" })
 const playersRoute = createRoute({ ...comingSoon, path: "/hraci" })
-const historyRoute = createRoute({ ...comingSoon, path: "/historie" })
+const historyRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/historie",
+	component: HistoryPage,
+})
 const accountRoute = createRoute({ ...comingSoon, path: "/ucet" })
 const adminRoute = createRoute({ ...comingSoon, path: "/sprava" })
 const inviteRoute = createRoute({ ...comingSoon, path: "/pozvanka/$token" })
