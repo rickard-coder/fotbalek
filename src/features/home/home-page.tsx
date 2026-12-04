@@ -80,13 +80,13 @@ export const HomePage = () => {
 				}}
 			>
 				<TabsList className="grid w-full grid-cols-3 gap-0.5 rounded-[10px] p-[3px] group-data-[orientation=horizontal]/tabs:h-11">
-					<TabsTrigger value="zebricek">
+					<TabsTrigger value="zebricek" className="dark:data-[state=active]:bg-background">
 						Žebříček
 					</TabsTrigger>
-					<TabsTrigger value="zapasy">
+					<TabsTrigger value="zapasy" className="dark:data-[state=active]:bg-background">
 						Zápasy
 					</TabsTrigger>
-					<TabsTrigger value="turnaje">
+					<TabsTrigger value="turnaje" className="dark:data-[state=active]:bg-background">
 						Turnaje
 					</TabsTrigger>
 				</TabsList>
