@@ -6,6 +6,9 @@ import {
 } from "@tanstack/react-router"
 import { AppLayout } from "@/components/app-layout"
 import { ComingSoon } from "@/components/coming-soon"
+import { HomePage } from "@/features/home/home-page"
+import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page"
+import { ProfilePage } from "@/features/players/profile-page"
 
 const rootRoute = createRootRoute({
 	component: AppLayout,
@@ -22,44 +25,61 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
-	component: ComingSoon,
+	component: HomePage,
 })
 
 const leaderboardRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/zebricek",
-	component: ComingSoon,
+	component: LeaderboardPage,
 })
 
 const profileRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/hraci/$id",
-	component: ComingSoon,
+	component: ProfilePage,
 })
 
-const comingSoon = <const Path extends string>(path: Path) =>
-	createRoute({
-		getParentRoute: () => rootRoute,
-		path,
-		component: ComingSoon,
-	})
+const comingSoon = {
+	getParentRoute: () => rootRoute,
+	component: ComingSoon,
+}
+
+const matchesRoute = createRoute({ ...comingSoon, path: "/zapasy" })
+const editMatchRoute = createRoute({
+	...comingSoon,
+	path: "/zapasy/$id/upravit",
+})
+const newMatchRoute = createRoute({ ...comingSoon, path: "/zapas/novy" })
+const liveMatchRoute = createRoute({ ...comingSoon, path: "/zapas/zivy/$id" })
+const recordResultRoute = createRoute({
+	...comingSoon,
+	path: "/zapas/vysledek",
+})
+const tournamentsRoute = createRoute({ ...comingSoon, path: "/turnaje" })
+const tournamentRoute = createRoute({ ...comingSoon, path: "/turnaje/$id" })
+const playersRoute = createRoute({ ...comingSoon, path: "/hraci" })
+const historyRoute = createRoute({ ...comingSoon, path: "/historie" })
+const accountRoute = createRoute({ ...comingSoon, path: "/ucet" })
+const adminRoute = createRoute({ ...comingSoon, path: "/sprava" })
+const inviteRoute = createRoute({ ...comingSoon, path: "/pozvanka/$token" })
 
 const routeTree = rootRoute.addChildren([
 	homeRoute,
 	leaderboardRoute,
 	profileRoute,
-	comingSoon("/zapasy"),
-	comingSoon("/zapasy/$id/upravit"),
-	comingSoon("/zapas/novy"),
-	comingSoon("/zapas/zivy/$id"),
-	comingSoon("/zapas/vysledek"),
-	comingSoon("/turnaje"),
-	comingSoon("/turnaje/$id"),
-	comingSoon("/hraci"),
-	comingSoon("/historie"),
-	comingSoon("/ucet"),
-	comingSoon("/sprava"),
-	comingSoon("/pozvanka/$token"),
+	matchesRoute,
+	editMatchRoute,
+	newMatchRoute,
+	liveMatchRoute,
+	recordResultRoute,
+	tournamentsRoute,
+	tournamentRoute,
+	playersRoute,
+	historyRoute,
+	accountRoute,
+	adminRoute,
+	inviteRoute,
 ])
 
 export const router = createRouter({ routeTree })

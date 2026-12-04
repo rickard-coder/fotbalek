@@ -1,0 +1,102 @@
+import { useQuery } from "@tanstack/react-query"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { ChevronRight, PenLine, Plus } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { LeaderboardList } from "@/features/leaderboard/leaderboard-list"
+import { api, failure } from "@/lib/api"
+import { plural } from "@/lib/plural"
+import { useMe } from "@/lib/use-me"
+import { LiveCard } from "./live-card"
+import { PausedList } from "./paused-list"
+
+export const HomePage = () => {
+	const me = useMe()
+	const navigate = useNavigate()
+	const home = useQuery({
+		queryKey: ["home"],
+		queryFn: async () => {
+			const response = await api.api.home.$get()
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		refetchInterval: 3000,
+	})
+
+	const data = home.data
+
+	return (
+		<>
+			{me.data && (
+				<div className="grid grid-cols-2 gap-2">
+					<Button asChild className="h-11">
+						<Link to="/zapas/novy">
+							<Plus />
+							Nový zápas
+						</Link>
+					</Button>
+					<Button asChild variant="outline" className="h-11">
+						<Link to="/zapas/vysledek">
+							<PenLine />
+							Zapsat výsledek
+						</Link>
+					</Button>
+				</div>
+			)}
+			{home.isError && (
+				<p className="text-sm text-destructive">{home.error.message}</p>
+			)}
+			{data?.live.running && <LiveCard match={data.live.running} />}
+			<Tabs
+				value="zebricek"
+				onValueChange={(value) => {
+					if (value === "zapasy") navigate({ to: "/zapasy" })
+					if (value === "turnaje") navigate({ to: "/turnaje" })
+				}}
+			>
+				<TabsList className="grid h-auto w-full grid-cols-3 gap-0.5 rounded-[10px] p-[3px]">
+					<TabsTrigger value="zebricek" className="h-10">
+						Žebříček
+					</TabsTrigger>
+					<TabsTrigger value="zapasy" className="h-10">
+						Zápasy
+					</TabsTrigger>
+					<TabsTrigger value="turnaje" className="h-10">
+						Turnaje
+					</TabsTrigger>
+				</TabsList>
+			</Tabs>
+			<Card className="gap-0 overflow-hidden py-0 shadow-xs">
+				<div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
+					<h2 className="text-[15px] font-semibold tracking-tight">Žebříček</h2>
+					{data && (
+						<span className="text-xs text-muted-foreground">
+							podle ELO · {data.playerCount}{" "}
+							{plural({
+								count: data.playerCount,
+								one: "hráč",
+								few: "hráči",
+								many: "hráčů",
+							})}
+						</span>
+					)}
+				</div>
+				{data?.leaderboard.length === 0 && (
+					<p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
+						Zatím nikdo neodehrál zápas.
+					</p>
+				)}
+				{data && <LeaderboardList rows={data.leaderboard} />}
+				<Link
+					to="/zebricek"
+					className="flex h-11 items-center justify-center gap-1 border-t text-[13px] font-medium"
+				>
+					Celý žebříček
+					<ChevronRight className="size-3.5" aria-hidden="true" />
+				</Link>
+			</Card>
+			{data && <PausedList matches={data.live.paused} />}
+		</>
+	)
+}

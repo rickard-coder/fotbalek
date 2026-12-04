@@ -1,0 +1,54 @@
+import { FormChip } from "@/features/leaderboard/form-chip"
+import type { PlayerProfile } from "@/lib/api-types"
+import { dayLabel, formatScore } from "@/lib/format"
+
+type RecentMatchesProps = {
+	playerId: string
+	matches: PlayerProfile["recent"]
+}
+
+const names = (seats: { name: string }[]) =>
+	seats.map((seat) => seat.name).join(" & ")
+
+export const RecentMatches = ({ playerId, matches }: RecentMatchesProps) => {
+	const now = Date.now()
+
+	return (
+		<section className="flex flex-col">
+			<h2 className="mb-1.5 text-[15px] font-semibold">Poslední zápasy</h2>
+			{matches.length === 0 && (
+				<p className="border-t py-4 text-sm text-muted-foreground">
+					Zatím žádný zápas.
+				</p>
+			)}
+			{matches.map((match) => {
+				const mine = match.blue.some((seat) => seat.id === playerId)
+					? match.blue
+					: match.orange
+				const theirs = mine === match.blue ? match.orange : match.blue
+				const mates = mine.filter((seat) => seat.id !== playerId)
+				const own = mine === match.blue ? match.scoreBlue : match.scoreOrange
+				const other = mine === match.blue ? match.scoreOrange : match.scoreBlue
+				const detail = `${mates.length ? `s ${names(mates)} ` : ""}proti ${names(theirs)}`
+
+				return (
+					<div
+						key={match.id}
+						className="flex h-11 items-center gap-2.5 border-t"
+					>
+						<FormChip result={match.won ? "V" : "P"} size="md" />
+						<span className="w-12 font-mono font-semibold">
+							{formatScore(own, other)}
+						</span>
+						<span className="min-w-0 flex-1 truncate text-[13px] text-foreground/80">
+							{detail}
+						</span>
+						<span className="text-xs text-muted-foreground">
+							{dayLabel({ ts: match.playedAt, now }).toLocaleLowerCase("cs")}
+						</span>
+					</div>
+				)
+			})}
+		</section>
+	)
+}

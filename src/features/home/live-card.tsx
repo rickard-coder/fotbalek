@@ -1,0 +1,62 @@
+import { Link } from "@tanstack/react-router"
+import { ChevronRight } from "lucide-react"
+import type { LiveMatch } from "@/lib/api-types"
+import { cn } from "@/lib/utils"
+import { teamNames } from "./team-names"
+
+type TeamLineProps = {
+	color: string
+	names: string
+	score: number
+	leading: boolean
+}
+
+const TeamLine = ({ color, names, score, leading }: TeamLineProps) => (
+	<div className="flex items-center justify-between py-[3px]">
+		<span className="flex min-w-0 items-center gap-2 font-medium">
+			<span className={cn("size-2 shrink-0 rounded-[2px]", color)} />
+			<span className="truncate">{names}</span>
+		</span>
+		<span
+			className={cn(
+				"font-mono text-lg font-semibold",
+				!leading && "text-muted-foreground",
+			)}
+		>
+			{score}
+		</span>
+	</div>
+)
+
+type LiveCardProps = { match: LiveMatch }
+
+export const LiveCard = ({ match }: LiveCardProps) => (
+	<Link
+		to="/zapas/zivy/$id"
+		params={{ id: match.id }}
+		className="block rounded-xl border px-3.5 py-3 shadow-xs"
+	>
+		<div className="mb-1.5 flex items-center justify-between">
+			<span className="inline-flex items-center gap-1.5 text-xs font-medium text-live-foreground">
+				<span className="size-[7px] rounded-full bg-live" />
+				Probíhá · {match.mode === "1v1" ? "1 na 1" : "2 na 2"} · do 10
+			</span>
+			<span className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground">
+				Otevřít
+				<ChevronRight className="size-3.5" aria-hidden="true" />
+			</span>
+		</div>
+		<TeamLine
+			color="bg-team-blue"
+			names={teamNames(match.blue)}
+			score={match.scoreBlue}
+			leading={match.scoreBlue >= match.scoreOrange}
+		/>
+		<TeamLine
+			color="bg-team-orange"
+			names={teamNames(match.orange)}
+			score={match.scoreOrange}
+			leading={match.scoreOrange >= match.scoreBlue}
+		/>
+	</Link>
+)
