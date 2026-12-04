@@ -1,12 +1,14 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ChevronRight, PenLine, Plus } from "lucide-react"
+import { useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { LeaderboardList } from "@/features/leaderboard/leaderboard-list"
 import { api, failure } from "@/lib/api"
 import { plural } from "@/lib/plural"
+import { LIVE_POLL_MS, SLOW_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
 import { LiveCard } from "./live-card"
 import { PausedList } from "./paused-list"
@@ -14,6 +16,17 @@ import { PausedList } from "./paused-list"
 export const HomePage = () => {
 	const me = useMe()
 	const navigate = useNavigate()
+	const queryClient = useQueryClient()
+	const liveIds = useRef<string | null>(null)
+	const live = useQuery({
+		queryKey: ["live"],
+		queryFn: async () => {
+			const response = await api.api.live.$get()
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		refetchInterval: LIVE_POLL_MS,
+	})
 	const home = useQuery({
 		queryKey: ["home"],
 		queryFn: async () => {
@@ -21,10 +34,21 @@ export const HomePage = () => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
-		refetchInterval: 3000,
+		refetchInterval: SLOW_POLL_MS,
 	})
 
 	const data = home.data
+	const unfinished = live.data
+		? [live.data.running, ...live.data.paused].map((match) => match?.id).join()
+		: null
+
+	useEffect(() => {
+		if (unfinished === null) return
+		if (liveIds.current !== null && liveIds.current !== unfinished) {
+			queryClient.invalidateQueries({ queryKey: ["home"] })
+		}
+		liveIds.current = unfinished
+	}, [unfinished, queryClient])
 
 	return (
 		<>
@@ -47,7 +71,7 @@ export const HomePage = () => {
 			{home.isError && (
 				<p className="text-sm text-destructive">{home.error.message}</p>
 			)}
-			{data?.live.running && <LiveCard match={data.live.running} />}
+			{live.data?.running && <LiveCard match={live.data.running} />}
 			<Tabs
 				value="zebricek"
 				onValueChange={(value) => {
@@ -96,7 +120,7 @@ export const HomePage = () => {
 					<ChevronRight className="size-3.5" aria-hidden="true" />
 				</Link>
 			</Card>
-			{data && <PausedList matches={data.live.paused} />}
+			{live.data && <PausedList matches={live.data.paused} />}
 		</>
 	)
 }

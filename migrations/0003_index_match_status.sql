@@ -1,0 +1,1 @@
+CREATE INDEX `match_status_idx` ON `match` (`status`);

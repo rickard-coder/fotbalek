@@ -6,6 +6,7 @@ import { useStartLive } from "@/features/match-setup/use-start-live"
 import { ApiError, api, failure } from "@/lib/api"
 import { formatClock } from "@/lib/format"
 import { leadLine } from "@/lib/lead-line"
+import { LIVE_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
@@ -28,7 +29,8 @@ export const LivePage = () => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
-		refetchInterval: 3000,
+		refetchInterval: (query) =>
+			query.state.data?.status === "live" ? LIVE_POLL_MS : false,
 		retry: false,
 	})
 	const match = query.data

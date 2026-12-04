@@ -133,11 +133,24 @@ type LeaderboardParams = {
 
 export const leaderboard = ({ players, matches }: LeaderboardParams) => {
 	const { ratings, deltas } = computeRatings({ matches })
+	const byPlayer = new Map<string, FinishedMatch[]>()
+	for (const match of inPlayOrder(matches)) {
+		for (const playerId of [...match.blue, ...match.orange]) {
+			const games = byPlayer.get(playerId) ?? []
+			games.push(match)
+			byPlayer.set(playerId, games)
+		}
+	}
 	return players
 		.map((player) => ({
 			player,
 			rating: ratings.get(player.id) ?? START_RATING,
-			stats: playerStats({ playerId: player.id, matches, ratings, deltas }),
+			stats: playerStats({
+				playerId: player.id,
+				matches: byPlayer.get(player.id) ?? [],
+				ratings,
+				deltas,
+			}),
 		}))
 		.filter(({ stats }) => stats.played > 0)
 		.toSorted(

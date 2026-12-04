@@ -47,7 +47,6 @@ type ProfileBody = {
 }
 
 type HomeBody = {
-	live: { running: { id: string } | null; paused: { id: string }[] }
 	leaderboard: Row[]
 	playerCount: number
 }
@@ -190,20 +189,11 @@ describe("leaderboard", () => {
 		})
 	})
 
-	it("is the top 5 on the home page, next to the live matches", async () => {
-		const live = await send("/api/live", "POST", {
-			mode: "1v1",
-			blue: [ids.Adam],
-			orange: [ids.Bára],
-		})
-
+	it("is the top 5 on the home page, which leaves live matches to /api/live", async () => {
 		const home = await get<HomeBody>("/api/home")
 
 		const rows = await get<Row[]>("/api/leaderboard")
-		expect(home.leaderboard).toEqual(rows.slice(0, 5))
-		expect(home.playerCount).toBe(7)
-		expect(home.live.running?.id).toBe(live.id)
-		await send(`/api/live/${live.id}/cancel`, "POST")
+		expect(home).toEqual({ leaderboard: rows.slice(0, 5), playerCount: 7 })
 	})
 })
 

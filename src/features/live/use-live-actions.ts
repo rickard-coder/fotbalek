@@ -15,7 +15,12 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 
 	const settle = async (match: LiveMatch) => {
 		queryClient.setQueryData(["live", id], match)
-		await queryClient.invalidateQueries({ queryKey: ["home"] })
+		await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
+		if (match.status === "finished") {
+			await queryClient.invalidateQueries({
+				predicate: (query) => query.queryKey[0] !== "live",
+			})
+		}
 	}
 
 	const refuse = async (error: Error) => {
@@ -92,7 +97,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		},
 		onSuccess: async ({ changeId }) => {
 			await navigate({ to: "/" })
-			await queryClient.invalidateQueries({ queryKey: ["home"] })
+			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
 			toast("Zápas zrušen.", {
 				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
 			})

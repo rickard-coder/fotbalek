@@ -24,7 +24,7 @@ export const PausedList = ({ matches }: PausedListProps) => {
 			return response.json()
 		},
 		onSuccess: async (match) => {
-			await queryClient.invalidateQueries({ queryKey: ["home"] })
+			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
 			await navigate({ to: "/zapas/zivy/$id", params: { id: match.id } })
 		},
 		onError: (error) => toast.error(error.message),

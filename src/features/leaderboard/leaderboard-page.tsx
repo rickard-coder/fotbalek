@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Card } from "@/components/ui/card"
 import { api, failure } from "@/lib/api"
+import { SLOW_POLL_MS } from "@/lib/polling"
 import { LeaderboardList } from "./leaderboard-list"
 
 export const LeaderboardPage = () => {
@@ -11,6 +12,7 @@ export const LeaderboardPage = () => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		refetchInterval: SLOW_POLL_MS,
 	})
 
 	return (

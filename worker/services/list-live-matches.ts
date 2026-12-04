@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, ne, type SQL } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { match, matchPlayer, matchSegment, player } from "../db/schema"
 import { playingTimeMs } from "../domain/playing-time"
@@ -11,6 +11,7 @@ type GetLiveMatchParams = { db: Db; id: string }
 
 const loadLive = async ({ db, which }: LoadLiveParams) => {
 	const shown = and(isNull(match.deletedAt), which)
+	const shownIds = db.select({ id: match.id }).from(match).where(shown)
 	const [rows, seats, segments] = await db.batch([
 		db.select().from(match).where(shown).orderBy(desc(match.updatedAt)),
 		db
@@ -21,9 +22,8 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 				name: player.name,
 			})
 			.from(matchPlayer)
-			.innerJoin(match, eq(match.id, matchPlayer.matchId))
 			.innerJoin(player, eq(player.id, matchPlayer.playerId))
-			.where(shown)
+			.where(inArray(matchPlayer.matchId, shownIds))
 			.orderBy(matchPlayer.position),
 		db
 			.select({
@@ -32,8 +32,7 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 				endedAt: matchSegment.endedAt,
 			})
 			.from(matchSegment)
-			.innerJoin(match, eq(match.id, matchSegment.matchId))
-			.where(shown),
+			.where(inArray(matchSegment.matchId, shownIds)),
 	])
 	const now = Date.now()
 	const sideOf = (matchId: string, side: "blue" | "orange") =>
@@ -62,7 +61,10 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 }
 
 export const listLiveMatches = async ({ db }: ListLiveMatchesParams) => {
-	const unfinished = await loadLive({ db, which: ne(match.status, "finished") })
+	const unfinished = await loadLive({
+		db,
+		which: inArray(match.status, ["live", "paused"]),
+	})
 	return {
 		running: unfinished.find((live) => live.status === "live") ?? null,
 		paused: unfinished.filter((live) => live.status === "paused"),
