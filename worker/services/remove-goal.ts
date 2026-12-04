@@ -1,0 +1,45 @@
+import { and, eq, gt, isNull, sql } from "drizzle-orm"
+import type { Db } from "../db/get-db"
+import { match } from "../db/schema"
+import { STALE_VERSION } from "../history/refuse-conflict"
+import { Refusal } from "../refusal"
+import { getLiveRow } from "./check-live-status"
+import { getLiveMatch } from "./list-live-matches"
+import { type ScoreGoalInput, shiftScore } from "./score-goal"
+
+type RemoveGoalParams = ScoreGoalInput & { db: Db; id: string }
+
+export const removeGoal = async (params: RemoveGoalParams) => {
+	const { db, id, side } = params
+	const score = side === "blue" ? match.scoreBlue : match.scoreOrange
+	const lastOfSide = sql`(select max(key) from json_each(${match.goalLog}) where value = ${side})`
+	const now = Date.now()
+	const [removed] = await db
+		.update(match)
+		.set({
+			...shiftScore({ side, by: -1 }),
+			goalLog: sql`json_remove(${match.goalLog}, '$[' || ${lastOfSide} || ']')`,
+			lastScoreAt: now,
+			updatedAt: now,
+			version: sql`${match.version} + 1`,
+		})
+		.where(
+			and(
+				eq(match.id, id),
+				eq(match.status, "live"),
+				isNull(match.deletedAt),
+				gt(score, 0),
+				sql`${lastOfSide} is not null`,
+			),
+		)
+		.returning({ id: match.id })
+	if (!removed) {
+		const row = await getLiveRow({ db, id, allowed: ["live"] })
+		const scored = side === "blue" ? row.scoreBlue : row.scoreOrange
+		throw new Refusal(
+			409,
+			scored === 0 ? "Tenhle tým nemá žádný gól." : STALE_VERSION,
+		)
+	}
+	return getLiveMatch({ db, id })
+}

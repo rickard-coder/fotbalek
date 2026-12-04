@@ -411,6 +411,65 @@ describe("undo goal", () => {
 	})
 })
 
+describe("remove goal", () => {
+	it("takes a goal back from the side that did not score last", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "blue")
+		await goal(id, "orange")
+		await goal(id, "blue")
+
+		const response = await act(id, "remove-goal", { side: "orange" })
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			id,
+			status: "live",
+			scoreBlue: 2,
+			scoreOrange: 0,
+			goalLog: ["blue", "blue"],
+		})
+	})
+
+	it("removes the last goal of that side", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		for (const side of ["blue", "orange", "blue", "orange"] as const) {
+			await goal(id, side)
+		}
+
+		const response = await act(id, "remove-goal", { side: "blue" })
+
+		expect(await response.json()).toMatchObject({
+			scoreBlue: 1,
+			scoreOrange: 2,
+			goalLog: ["blue", "orange", "orange"],
+		})
+	})
+
+	it("refuses a side that has no goal", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "blue")
+
+		const response = await act(id, "remove-goal", { side: "orange" })
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Tenhle tým nemá žádný gól.",
+		})
+		expect(await matchRow(id)).toMatchObject({ scoreBlue: 1, scoreOrange: 0 })
+	})
+
+	it("refuses a paused match", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "blue")
+		await act(id, "pause")
+
+		const response = await act(id, "remove-goal", { side: "blue" })
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: "Zápas je přerušený." })
+	})
+})
+
 describe("pause and resume", () => {
 	it("closes the segment on pause and opens a new one on resume", async () => {
 		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
@@ -480,11 +539,13 @@ describe("pause and resume", () => {
 
 		await goal(id, "blue")
 		await act(id, "undo-goal")
+		await goal(id, "orange")
+		await act(id, "remove-goal", { side: "orange" })
 		await act(id, "pause")
 		await act(id, "resume")
 
 		expect(await changesOf(id)).toEqual([])
-		expect(await matchRow(id)).toMatchObject({ version: 5 })
+		expect(await matchRow(id)).toMatchObject({ version: 7 })
 	})
 })
 

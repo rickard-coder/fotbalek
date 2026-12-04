@@ -15,11 +15,12 @@ export const scoreGoalInput = z.object({ side: z.enum(["blue", "orange"]) })
 export type ScoreGoalInput = z.infer<typeof scoreGoalInput>
 type ScoreGoalParams = ScoreGoalInput & { db: Db; actor: Actor; id: string }
 type RefuseGoalParams = { db: Db; actor: Actor; id: string }
+type ShiftScoreParams = { side: ScoreGoalInput["side"]; by: 1 | -1 }
 
-const scoredSide = (side: ScoreGoalInput["side"]) =>
+export const shiftScore = ({ side, by }: ShiftScoreParams) =>
 	side === "blue"
-		? { scoreBlue: sql`${match.scoreBlue} + 1` }
-		: { scoreOrange: sql`${match.scoreOrange} + 1` }
+		? { scoreBlue: sql`${match.scoreBlue} + ${by}` }
+		: { scoreOrange: sql`${match.scoreOrange} + ${by}` }
 
 const refuseGoal = async ({ db, actor, id }: RefuseGoalParams) => {
 	checkLiveStatus({
@@ -35,7 +36,7 @@ export const scoreGoal = async (params: ScoreGoalParams) => {
 	const [scored] = await db
 		.update(match)
 		.set({
-			...scoredSide(side),
+			...shiftScore({ side, by: 1 }),
 			goalLog: sql`json_insert(${match.goalLog}, '$[#]', ${side})`,
 			lastScoreAt: now,
 			updatedAt: now,

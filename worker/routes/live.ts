@@ -5,6 +5,7 @@ import type { Env } from "../env"
 import { cancelMatch } from "../services/cancel-match"
 import { getLiveMatch, listLiveMatches } from "../services/list-live-matches"
 import { pauseMatch } from "../services/pause-match"
+import { removeGoal } from "../services/remove-goal"
 import { resumeMatch } from "../services/resume-match"
 import { scoreGoal, scoreGoalInput } from "../services/score-goal"
 import {
@@ -42,6 +43,19 @@ export const live = new Hono<{ Bindings: Env }>()
 				await scoreGoal({
 					db: getDb(c.env),
 					actor: c.var.user,
+					id: c.req.param("id"),
+					...c.req.valid("json"),
+				}),
+			),
+	)
+	.post(
+		"/:id/remove-goal",
+		requireUser,
+		validated({ target: "json", schema: scoreGoalInput }),
+		async (c) =>
+			c.json(
+				await removeGoal({
+					db: getDb(c.env),
 					id: c.req.param("id"),
 					...c.req.valid("json"),
 				}),
