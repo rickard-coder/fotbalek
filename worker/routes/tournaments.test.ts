@@ -20,6 +20,8 @@ type Slot = {
 	winner: string | null
 	matchId: string | null
 	walkover: boolean
+	scoreA: number | null
+	scoreB: number | null
 }
 
 type Detail = {
@@ -618,6 +620,53 @@ describe("group stage", () => {
 })
 
 describe("bracket", () => {
+	it("shows each slot's score oriented to its a and b sides", async () => {
+		const id = await created({
+			name: "Skóre v pavouku",
+			format: "knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		const semi = await played({
+			tournamentId: id,
+			blue: ["Dana"],
+			orange: ["Adam"],
+			scoreBlue: 6,
+			scoreOrange: 10,
+		})
+		await send(
+			`/api/tournaments/${id}/entrants/${entrantOf(await detailOf(id), "Cyril")}`,
+			"DELETE",
+		)
+
+		const { bracket, entrants } = await detailOf(id)
+
+		const adam = entrants.find(({ label }) => label === "Adam")!.id
+		expect(bracket).toEqual([
+			expect.objectContaining({
+				round: 1,
+				slot: 0,
+				a: adam,
+				matchId: semi,
+				scoreA: 10,
+				scoreB: 6,
+			}),
+			expect.objectContaining({
+				round: 1,
+				slot: 1,
+				walkover: true,
+				scoreA: null,
+				scoreB: null,
+			}),
+			expect.objectContaining({
+				round: 2,
+				slot: 0,
+				matchId: null,
+				scoreA: null,
+				scoreB: null,
+			}),
+		])
+	})
+
 	it("gives a walkover when an entrant leaves after the bracket started", async () => {
 		const id = await created({
 			name: "Skreč",

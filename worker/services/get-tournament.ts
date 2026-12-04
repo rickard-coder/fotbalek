@@ -1,12 +1,25 @@
 import type { Db } from "../db/get-db"
+import type { BracketSlot } from "../domain/bracket"
 import { loadTournament } from "./load-tournament"
 
 type GetTournamentParams = { db: Db; id: string }
+type Score = { blueEntrantId: string; scoreBlue: number; scoreOrange: number }
+type SlotScoresParams = { slot: BracketSlot; played: Score | undefined }
+
+const slotScores = ({ slot, played }: SlotScoresParams) => {
+	if (!played) return { scoreA: null, scoreB: null }
+	const aPlayedBlue = played.blueEntrantId === slot.a
+	return {
+		scoreA: aPlayedBlue ? played.scoreBlue : played.scoreOrange,
+		scoreB: aPlayedBlue ? played.scoreOrange : played.scoreBlue,
+	}
+}
 
 export const getTournament = async ({ db, id }: GetTournamentParams) => {
 	const { snapshot, entrants, progress } = await loadTournament({ db, id })
 	const [row] = snapshot.rows.tournament
 	const labels = new Map(entrants.map((listed) => [listed.id, listed.label]))
+	const results = new Map(progress.results.map((played) => [played.id, played]))
 	const sideOf = (entrantId: string) => ({
 		entrantId,
 		label: labels.get(entrantId) ?? "",
@@ -60,7 +73,13 @@ export const getTournament = async ({ db, id }: GetTournamentParams) => {
 				}),
 			),
 		},
-		bracket: progress.bracket,
+		bracket: progress.bracket.map((slot) => ({
+			...slot,
+			...slotScores({
+				slot,
+				played: slot.matchId === null ? undefined : results.get(slot.matchId),
+			}),
+		})),
 		groupProgress: progress.groupProgress,
 	}
 }
