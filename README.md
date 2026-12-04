@@ -24,7 +24,7 @@ Vitest and the Workers test pool need a real Node on `PATH` (Node 24).
 | --- | --- |
 | `dev` | Vite dev server with the Worker running in workerd |
 | `build` | typecheck, then build the client and the Worker into `dist/` |
-| `test` | Vitest inside the Workers runtime (workerd) |
+| `test` | Vitest inside the Workers runtime; D1 starts empty per test file and is shared by the tests in it |
 | `typecheck` | `tsc -b` over the app, the Worker and the config files |
 | `lint` / `format` | Biome check, read-only / with `--write` |
 | `db:generate` | drizzle-kit: new SQL migration in `migrations/` from the schema |
