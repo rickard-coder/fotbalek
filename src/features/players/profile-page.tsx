@@ -38,7 +38,7 @@ export const ProfilePage = () => {
 		},
 	})
 	const data = profile.data
-	const streak = data ? winStreakLabel(data.form) : null
+	const streak = data ? winStreakLabel(data.streak) : null
 
 	return (
 		<>

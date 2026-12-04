@@ -1,20 +1,6 @@
-import { plural } from "@/lib/plural"
+type Streak = { result: "V" | "P"; count: number } | null
 
-export const winStreakLabel = (form: ("V" | "P")[]) => {
-	let streak = 0
-	for (
-		let index = form.length - 1;
-		index >= 0 && form[index] === "V";
-		index--
-	) {
-		streak++
-	}
-	if (streak < 2) return null
-	const noun = plural({
-		count: streak,
-		one: "výhra",
-		few: "výhry",
-		many: "výher",
-	})
-	return `série ${streak} ${noun}`
-}
+export const winStreakLabel = (streak: Streak) =>
+	streak?.result === "V" && streak.count >= 2
+		? `série ${streak.count} výher`
+		: null
