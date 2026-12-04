@@ -36,6 +36,10 @@ export const EditTournamentSheet = ({
 	const [name, setName] = useState(tournament.name)
 	const [format, setFormat] = useState(tournament.format)
 	const [confirmingDelete, setConfirmingDelete] = useState(false)
+	const [removing, setRemoving] = useState<{
+		id: string
+		label: string
+	} | null>(null)
 	const trimmed = name.trim()
 	const changed = trimmed !== tournament.name || format !== tournament.format
 	const active = entrants.filter(
@@ -124,6 +128,34 @@ export const EditTournamentSheet = ({
 				>
 					Smazat turnaj
 				</Button>
+				<AlertDialog
+					open={removing !== null}
+					onOpenChange={(next) => !next && setRemoving(null)}
+				>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>
+								Odebrat {removing?.label} z turnaje?
+							</AlertDialogTitle>
+							<AlertDialogDescription>
+								{tournament.bracketStarted
+									? "Pavouk už začal, takže zápasy, které mu zbývají, se hrají skrečem."
+									: "Jeho neodehrané zápasy zmizí, odehrané zůstanou v tabulce."}
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+						<AlertDialogFooter>
+							<AlertDialogCancel>Zrušit</AlertDialogCancel>
+							<AlertDialogAction
+								onClick={() =>
+									removing &&
+									actions.removeEntrant.mutate({ entrantId: removing.id })
+								}
+							>
+								Odebrat
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
 				<AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
 					<AlertDialogContent>
 						<AlertDialogHeader>
