@@ -702,9 +702,29 @@ describe("a match stuck at 10", () => {
 		expect(logged).toMatchObject({
 			action: "create",
 			actorUserId: admin.userId,
+			actorName: "Fotbálek (automaticky)",
 			summary: "Zapsán zápas Tereza 10:4 Ondra",
 		})
 		expect((await listLive()).running?.id).not.toBe(id)
+	})
+
+	it("is still read when finishing it fails, and is left for the cron", async () => {
+		const id = await stuck("live")
+		await env.DB.prepare(
+			"CREATE TRIGGER block_finish BEFORE UPDATE OF status ON match WHEN NEW.status = 'finished' BEGIN SELECT RAISE(ABORT, 'finish blocked'); END",
+		).run()
+
+		try {
+			const one = await apiRequest({ path: `/api/live/${id}` })
+			const all = await apiRequest({ path: "/api/live" })
+
+			expect(one.status).toBe(200)
+			expect(await one.json()).toMatchObject({ status: "live", scoreBlue: 10 })
+			expect(all.status).toBe(200)
+			expect(await changesOf(id)).toEqual([])
+		} finally {
+			await env.DB.prepare("DROP TRIGGER block_finish").run()
+		}
 	})
 
 	it("is finished by the cron when nobody looks at it", async () => {
