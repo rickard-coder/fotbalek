@@ -49,3 +49,23 @@ it("keeps every match's players and segments when the match table is rebuilt", a
 		await db.select().from(matchSegment).where(eq(matchSegment.matchId, "m1")),
 	).toHaveLength(1)
 })
+
+it("still cascades DROP TABLE with foreign keys off, which migration 0002 relies on", async () => {
+	await env.DB.batch([
+		env.DB.prepare("PRAGMA foreign_keys=OFF"),
+		env.DB.prepare("CREATE TABLE cascade_parent (id text PRIMARY KEY)"),
+		env.DB.prepare(
+			"CREATE TABLE cascade_child (parent_id text REFERENCES cascade_parent(id) ON DELETE cascade)",
+		),
+		env.DB.prepare("INSERT INTO cascade_parent VALUES ('p')"),
+		env.DB.prepare("INSERT INTO cascade_child VALUES ('p')"),
+		env.DB.prepare("DROP TABLE cascade_parent"),
+		env.DB.prepare("PRAGMA foreign_keys=ON"),
+	])
+
+	const left = await env.DB.prepare(
+		"SELECT count(*) AS rows FROM cascade_child",
+	).first<{ rows: number }>()
+
+	expect(left).toEqual({ rows: 0 })
+})
