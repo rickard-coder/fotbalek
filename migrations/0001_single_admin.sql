@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `user_single_admin_unique` ON `user` (`role`) WHERE "user"."role" = 'admin';

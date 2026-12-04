@@ -6,7 +6,7 @@ import {
 	PLAYER_HAS_ACCOUNT,
 } from "../auth/choose-player"
 import { getAccount } from "../auth/find-account"
-import { findInvite } from "../auth/find-invite"
+import { findInvite, HAS_ADMIN } from "../auth/find-invite"
 import { spendInvite } from "../auth/spend-invite"
 import type { Db } from "../db/get-db"
 import { user } from "../db/schema"
@@ -42,6 +42,9 @@ const conflictRefusal = ({ error, name }: ConflictRefusalParams) => {
 	}
 	if (message.includes("UNIQUE constraint failed: player.name_key")) {
 		return new Refusal(409, nameTaken(name))
+	}
+	if (message.includes("UNIQUE constraint failed: user.role")) {
+		return new Refusal(409, HAS_ADMIN)
 	}
 	return error
 }

@@ -204,7 +204,12 @@ export const user = sqliteTable(
 			.default("member"),
 		accessRemovedAt: authTimestamp("access_removed_at"),
 	},
-	(t) => [uniqueIndex("user_player_id_unique").on(t.playerId)],
+	(t) => [
+		uniqueIndex("user_player_id_unique").on(t.playerId),
+		uniqueIndex("user_single_admin_unique")
+			.on(t.role)
+			.where(sql`${t.role} = 'admin'`),
+	],
 )
 
 export const session = sqliteTable(

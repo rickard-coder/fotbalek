@@ -9,11 +9,11 @@ type FindInviteParams = { db: Db; env: Env; token: string }
 
 export const INVITE_USED = "Pozvánka už byla použita."
 
+export const HAS_ADMIN = "Fotbálek už má správce."
+
 export const findInvite = async ({ db, env, token }: FindInviteParams) => {
 	if (await isSetupToken({ env, token })) {
-		if ((await db.$count(user)) > 0) {
-			throw new Refusal(409, "Fotbálek už má správce.")
-		}
+		if ((await db.$count(user)) > 0) throw new Refusal(409, HAS_ADMIN)
 		return { kind: "setup" as const }
 	}
 	const found = await db
