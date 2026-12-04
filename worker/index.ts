@@ -1,9 +1,31 @@
 import { Hono } from "hono"
+import { HTTPException } from "hono/http-exception"
+import { createAuth } from "./auth/create-auth"
 import type { Env } from "./env"
+import { Refusal } from "./refusal"
+import { admin } from "./routes/admin"
+import { invites } from "./routes/invites"
+import { me } from "./routes/me"
 
 const app = new Hono<{ Bindings: Env }>()
 
-const routes = app.get("/api/health", (c) => c.json({ ok: true }))
+app.onError((error, c) => {
+	if (error instanceof Refusal) {
+		return c.json({ message: error.message }, error.status)
+	}
+	if (error instanceof HTTPException) return error.getResponse()
+	console.error(error)
+	return c.json({ message: "Něco se pokazilo." }, 500)
+})
+
+const routes = app
+	.on(["GET", "POST"], "/api/auth/*", (c) =>
+		createAuth(c.env).handler(c.req.raw),
+	)
+	.get("/api/health", (c) => c.json({ ok: true }))
+	.route("/api/me", me)
+	.route("/api/invites", invites)
+	.route("/api/admin", admin)
 
 export type AppType = typeof routes
 

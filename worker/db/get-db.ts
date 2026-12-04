@@ -3,3 +3,5 @@ import type { Env } from "../env"
 import * as schema from "./schema"
 
 export const getDb = (env: Env) => drizzle(env.DB, { schema })
+
+export type Db = ReturnType<typeof getDb>
