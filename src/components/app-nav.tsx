@@ -29,12 +29,17 @@ export const AppNav = ({ placement }: AppNavProps) => {
 					to={to}
 					activeOptions={{ exact: to === "/" }}
 					className={cn(
-						"flex items-center text-muted-foreground transition-colors hover:text-foreground",
+						"flex items-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
 						bottom
 							? "flex-col gap-[3px] py-1.5 text-[11px] font-medium"
 							: "gap-2 rounded-md px-3 py-2 text-sm font-medium",
 					)}
-					activeProps={{ className: "!text-foreground font-semibold" }}
+					activeProps={{
+						className: cn(
+							"!text-foreground font-semibold",
+							!bottom && "bg-muted",
+						),
+					}}
 				>
 					<Icon className={bottom ? "size-5" : "size-4"} aria-hidden="true" />
 					{label}
