@@ -8,14 +8,14 @@ const players = [
 ] as PlayerListItem[]
 
 describe("pickerOptions", () => {
-	it("offers adding a new name first when nobody matches exactly", () => {
+	it("puts the add item after every match", () => {
 		const options = pickerOptions({
 			players,
 			typed: "Fil",
 			takenIds: [],
 			canAddPlayer: true,
 		})
-		expect(options.map(({ kind }) => kind)).toEqual(["add", "player"])
+		expect(options.map(({ kind }) => kind)).toEqual(["player", "add"])
 	})
 
 	it("offers no add item for an existing name or when adding is off", () => {
@@ -45,6 +45,40 @@ describe("pickerOptions", () => {
 			canAddPlayer: false,
 		})
 		expect(first.disabled).toBe(true)
+	})
+})
+
+describe("typing, ArrowDown, Enter", () => {
+	it("lands on the first match, never on the add item", () => {
+		const options = pickerOptions({
+			players,
+			typed: "fi",
+			takenIds: [],
+			canAddPlayer: true,
+		})
+		const active = stepActive({ options, active: -1, direction: 1 })
+		expect(options[active].kind).toBe("player")
+	})
+
+	it("reaches the add item only past all matches", () => {
+		const options = pickerOptions({
+			players,
+			typed: "fi",
+			takenIds: [],
+			canAddPlayer: true,
+		})
+		const second = stepActive({ options, active: 0, direction: 1 })
+		expect(options[second].kind).toBe("add")
+	})
+
+	it("ArrowUp from nothing goes to the last option", () => {
+		expect(
+			stepActive({
+				options: [{ disabled: false }, { disabled: false }],
+				active: -1,
+				direction: -1,
+			}),
+		).toBe(1)
 	})
 })
 

@@ -24,12 +24,12 @@ export const pickerOptions = ({
 			? [{ kind: "add", name, disabled: false }]
 			: []
 	return [
-		...add,
 		...filterPlayers({ players, typed }).map((player) => ({
 			kind: "player" as const,
 			player,
 			disabled: takenIds.includes(player.id),
 		})),
+		...add,
 	]
 }
 
@@ -45,8 +45,9 @@ export const stepActive = ({
 	direction,
 }: StepActiveParams) => {
 	const count = options.length
+	const from = active < 0 && direction === -1 ? count : active
 	for (let step = 1; step <= count; step++) {
-		const index = (((active + direction * step) % count) + count) % count
+		const index = (((from + direction * step) % count) + count) % count
 		if (!options[index].disabled) return index
 	}
 	return -1
