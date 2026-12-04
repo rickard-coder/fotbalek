@@ -57,6 +57,7 @@ export const AddPlayerDialog = ({
 						<Label htmlFor="new-player-name">Jméno</Label>
 						<Input
 							id="new-player-name"
+							maxLength={40}
 							value={name}
 							autoComplete="off"
 							onChange={(event) => setName(event.target.value)}

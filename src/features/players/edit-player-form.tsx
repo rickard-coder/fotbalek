@@ -105,6 +105,7 @@ export const EditPlayerForm = ({
 				<Label htmlFor="player-name">Jméno</Label>
 				<Input
 					id="player-name"
+					maxLength={40}
 					className="h-11"
 					value={name}
 					autoComplete="off"

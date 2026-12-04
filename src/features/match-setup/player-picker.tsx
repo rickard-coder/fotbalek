@@ -115,6 +115,7 @@ export const PlayerPicker = ({
 				aria-expanded={open}
 				aria-controls={listId}
 				aria-autocomplete="list"
+				maxLength={40}
 				aria-activedescendant={
 					open && active >= 0 ? optionId(active) : undefined
 				}

@@ -69,6 +69,7 @@ export const EditTournamentSheet = ({
 						<Label htmlFor="edit-tournament-name">Název</Label>
 						<Input
 							id="edit-tournament-name"
+							maxLength={60}
 							value={name}
 							autoComplete="off"
 							onChange={(event) => setName(event.target.value)}

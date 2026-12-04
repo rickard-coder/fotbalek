@@ -97,6 +97,7 @@ export const CreateTournamentForm = () => {
 				<Label htmlFor="tournament-name">Název</Label>
 				<Input
 					id="tournament-name"
+					maxLength={60}
 					placeholder="např. Lednový pohár"
 					value={name}
 					autoComplete="off"
