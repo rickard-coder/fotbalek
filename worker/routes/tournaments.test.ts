@@ -701,6 +701,62 @@ describe("bracket", () => {
 	})
 })
 
+describe("stale bracket order", () => {
+	it("clears a manual order once an edit changes who is in the top four", async () => {
+		const id = await created({
+			name: "Zastaralý pavouk",
+			format: "group_knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana", "Eva"),
+		})
+		const group = await playGroup({
+			tournamentId: id,
+			ranking: ["Adam", "Bára", "Cyril", "Dana", "Eva"],
+		})
+		const before = await detailOf(id)
+		const order = ["Dana", "Cyril", "Bára", "Adam"].map((label) =>
+			entrantOf(before, label),
+		)
+		await send(`/api/tournaments/${id}/bracket-order`, "PUT", {
+			entrantIds: order,
+		})
+
+		const harmless = await send(`/api/matches/${group["Adam-Bára"]}`, "PATCH", {
+			scoreOrange: 9,
+			version: 1,
+		})
+		const kept = await detailOf(id)
+		const flipped = await send(`/api/matches/${group["Dana-Eva"]}`, "PATCH", {
+			scoreBlue: 3,
+			scoreOrange: 10,
+			version: 1,
+		})
+
+		expect(harmless.status).toBe(200)
+		expect(kept.tournament).toMatchObject({ bracketOrder: order, version: 2 })
+		expect(flipped.status).toBe(200)
+		const detail = await detailOf(id)
+		expect(detail.tournament).toMatchObject({ bracketOrder: null, version: 3 })
+		expect(pairsOf(detail)).toEqual([
+			["Adam", "Eva"],
+			["Bára", "Cyril"],
+		])
+		const logged = await db
+			.select({ summary: change.summary })
+			.from(change)
+			.where(
+				and(
+					eq(change.entity, "match"),
+					eq(change.entityId, group["Dana-Eva"]!),
+					eq(change.action, "update"),
+				),
+			)
+			.get()
+		expect(logged!.summary).toBe(
+			"Upraven zápas Dana 3:10 Eva; turnaj Zastaralý pavouk: zrušeno ruční pořadí pavouka",
+		)
+	})
+})
+
 describe("bracket result guard", () => {
 	it("refuses flipping or deleting a semi-final after the final was played", async () => {
 		const id = await created({

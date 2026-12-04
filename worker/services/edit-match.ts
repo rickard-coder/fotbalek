@@ -7,9 +7,9 @@ import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { type MatchSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { checkMatch } from "./check-match"
-import { checkTournamentEdit } from "./check-tournament-edit"
 import { getFinishedMatch } from "./get-finished-match"
 import { placeInTournament } from "./place-in-tournament"
+import { planTournamentEdit } from "./plan-tournament-edit"
 import { durationMsOf, recordMatchInput } from "./record-match"
 import { lineupOf, seatsOf } from "./seats-of"
 
@@ -65,7 +65,11 @@ export const editMatch = async (params: EditMatchParams) => {
 				})
 			: {}),
 	}
-	await checkTournamentEdit({ db, before: row, after: edited })
+	const tournamentPlan = await planTournamentEdit({
+		db,
+		before: row,
+		after: edited,
+	})
 	const after = {
 		entity: "match",
 		version: version + 1,
@@ -84,11 +88,12 @@ export const editMatch = async (params: EditMatchParams) => {
 				entity: "match",
 				entityId: id,
 				action: "update",
-				summary: `Upraven zápas ${description}`,
+				summary: `Upraven zápas ${description}${tournamentPlan.note}`,
 				before,
 				after,
 			}),
 			...restoreSnapshot({ db, snapshot: after, from: version }),
+			...tournamentPlan.writes,
 		])
 		.catch((error) => {
 			throw refuseConflict({ error })

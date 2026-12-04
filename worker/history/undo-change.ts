@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { change } from "../db/schema"
 import { Refusal } from "../refusal"
-import { checkMatchRestore } from "../services/check-match-restore"
+import { planMatchRestore } from "../services/plan-match-restore"
 import {
 	CANNOT_UNDO,
 	checkSeatedPlayers,
@@ -64,9 +64,10 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 	const undone = undoableOf(row)
 	const undo = UNDO_BY_ACTION[undone.action] ?? restoreBefore
 	const { action, before, after, writes } = await undo({ db, undone })
-	if (before.entity === "match" && after.entity === "match") {
-		await checkMatchRestore({ db, current: before, restored: after })
-	}
+	const tournamentPlan =
+		before.entity === "match" && after.entity === "match"
+			? await planMatchRestore({ db, current: before, restored: after })
+			: { writes: [], note: "" }
 	const [[reverse]] = await db
 		.batch([
 			changeInsert({
@@ -75,7 +76,7 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 				entity: undone.entity,
 				entityId: undone.entityId,
 				action,
-				summary: `Vráceno: ${undone.summary}`,
+				summary: `Vráceno: ${undone.summary}${tournamentPlan.note}`,
 				before,
 				after,
 			}),
@@ -84,6 +85,7 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 				.set({ revertedAt: Date.now(), revertedBy: actor.id })
 				.where(and(eq(change.id, undone.id), isNull(change.revertedAt))),
 			...writes,
+			...tournamentPlan.writes,
 		])
 		.catch((error) => {
 			throw refuseConflict({

@@ -3,9 +3,11 @@ import type { Db } from "../db/get-db"
 import { match, matchPlayer } from "../db/schema"
 import { describeMatch } from "../history/describe-match"
 import { type Actor, changeInsert } from "../history/record-change"
+import { refuseConflict } from "../history/refuse-conflict"
 import type { MatchSnapshot } from "../history/snapshots"
 import { checkMatch } from "./check-match"
 import { placeInTournament } from "./place-in-tournament"
+import { planTournamentEdit } from "./plan-tournament-edit"
 import { seatsOf } from "./seats-of"
 
 export const recordMatchInput = z.object({
@@ -75,19 +77,31 @@ export const recordMatch = async (params: RecordMatchParams) => {
 		scoreBlue,
 		scoreOrange,
 	})
-	await db.batch([
-		db.insert(match).values({ ...after.rows.match[0], version: after.version }),
-		db.insert(matchPlayer).values(after.rows.matchPlayer),
-		changeInsert({
-			db,
-			actor,
-			entity: "match",
-			entityId: id,
-			action: "create",
-			summary: `Zapsán zápas ${description}`,
-			before: null,
-			after,
-		}),
-	])
+	const tournamentPlan = await planTournamentEdit({
+		db,
+		before: null,
+		after: after.rows.match[0],
+	})
+	await db
+		.batch([
+			db
+				.insert(match)
+				.values({ ...after.rows.match[0], version: after.version }),
+			db.insert(matchPlayer).values(after.rows.matchPlayer),
+			changeInsert({
+				db,
+				actor,
+				entity: "match",
+				entityId: id,
+				action: "create",
+				summary: `Zapsán zápas ${description}${tournamentPlan.note}`,
+				before: null,
+				after,
+			}),
+			...tournamentPlan.writes,
+		])
+		.catch((error) => {
+			throw refuseConflict({ error })
+		})
 	return { id }
 }
