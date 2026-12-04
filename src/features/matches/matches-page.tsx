@@ -1,0 +1,125 @@
+import { useInfiniteQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import { History } from "lucide-react"
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { api, failure } from "@/lib/api"
+import { groupByDay } from "@/lib/group-by-day"
+import { useMe } from "@/lib/use-me"
+import { cn } from "@/lib/utils"
+import { MatchRow } from "./match-row"
+import { useTournaments } from "./use-tournaments"
+
+const FILTERS = [
+	{ value: "all", label: "Vše" },
+	{ value: "1v1", label: "1 na 1" },
+	{ value: "2v2", label: "2 na 2" },
+	{ value: "tournament", label: "Turnaj" },
+] as const
+
+type Filter = (typeof FILTERS)[number]["value"]
+
+export const MatchesPage = () => {
+	const me = useMe()
+	const tournaments = useTournaments()
+	const [filter, setFilter] = useState<Filter>("all")
+	const mode = filter === "1v1" || filter === "2v2" ? filter : undefined
+
+	const list = useInfiniteQuery({
+		queryKey: ["matches", mode ?? "all"],
+		initialPageParam: undefined as number | undefined,
+		queryFn: async ({ pageParam }) => {
+			const response = await api.api.matches.$get({
+				query: {
+					...(mode ? { mode } : {}),
+					...(pageParam ? { before: pageParam } : {}),
+				},
+			})
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		getNextPageParam: (last) =>
+			last.length === 50 ? last.at(-1)?.playedAt : undefined,
+	})
+
+	const tournamentNames = new Map(
+		(tournaments.data ?? []).map((listed) => [listed.id, listed.name]),
+	)
+	const matches = (list.data?.pages.flat() ?? []).filter(
+		(match) => filter !== "tournament" || match.tournamentId !== null,
+	)
+	const groups = groupByDay({
+		items: matches,
+		tsOf: (match) => match.playedAt,
+		now: Date.now(),
+	})
+
+	return (
+		<>
+			<div className="flex items-center justify-between">
+				<h1 className="text-lg font-semibold">Zápasy</h1>
+				<Link
+					to="/historie"
+					className="inline-flex items-center gap-1.5 text-[13px] font-medium"
+				>
+					<History className="size-4" aria-hidden="true" />
+					Historie změn
+				</Link>
+			</div>
+			<div className="flex flex-wrap gap-1.5">
+				{FILTERS.map(({ value, label }) => (
+					<button
+						key={value}
+						type="button"
+						aria-pressed={filter === value}
+						onClick={() => setFilter(value)}
+						className={cn(
+							"h-9 rounded-full border px-3.5 text-[13px] font-medium",
+							filter === value &&
+								"border-primary bg-primary text-primary-foreground",
+						)}
+					>
+						{label}
+					</button>
+				))}
+			</div>
+			{list.isError && (
+				<p className="text-sm text-destructive">{list.error.message}</p>
+			)}
+			{list.data && matches.length === 0 && (
+				<p className="py-6 text-center text-sm text-muted-foreground">
+					Zatím žádný zápas.
+				</p>
+			)}
+			{groups.map((group) => (
+				<section key={group.label} className="flex flex-col">
+					<h2 className="mb-1 text-[13px] font-semibold text-muted-foreground">
+						{group.label}
+					</h2>
+					{group.items.map((match) => (
+						<MatchRow
+							key={match.id}
+							match={match}
+							tournamentName={
+								match.tournamentId
+									? (tournamentNames.get(match.tournamentId) ?? "Turnaj")
+									: null
+							}
+							signedIn={Boolean(me.data)}
+						/>
+					))}
+				</section>
+			))}
+			{list.hasNextPage && (
+				<Button
+					variant="outline"
+					className="h-11"
+					disabled={list.isFetchingNextPage}
+					onClick={() => list.fetchNextPage()}
+				>
+					Načíst starší
+				</Button>
+			)}
+		</>
+	)
+}

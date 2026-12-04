@@ -1,0 +1,22 @@
+const clock = new Intl.DateTimeFormat("cs-CZ", {
+	timeZone: "Europe/Prague",
+	hour: "numeric",
+	minute: "2-digit",
+})
+
+type FormatMatchMetaParams = {
+	mode: "1v1" | "2v2"
+	playedAt: number
+	durationMs: number | null
+}
+
+export const formatMatchMeta = ({
+	mode,
+	playedAt,
+	durationMs,
+}: FormatMatchMetaParams) =>
+	[
+		clock.format(playedAt),
+		mode === "1v1" ? "1 na 1" : "2 na 2",
+		...(durationMs === null ? [] : [`${Math.round(durationMs / 60_000)} min`]),
+	].join(" · ")

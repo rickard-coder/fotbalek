@@ -10,6 +10,8 @@ import { HomePage } from "@/features/home/home-page"
 import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page"
 import { LivePage } from "@/features/live/live-page"
 import { NewMatchPage } from "@/features/match-setup/new-match-page"
+import { EditMatchPage } from "@/features/matches/edit-match-page"
+import { MatchesPage } from "@/features/matches/matches-page"
 import { RecordResultPage } from "@/features/matches/record-result-page"
 import { ProfilePage } from "@/features/players/profile-page"
 
@@ -48,10 +50,15 @@ const comingSoon = {
 	component: ComingSoon,
 }
 
-const matchesRoute = createRoute({ ...comingSoon, path: "/zapasy" })
+const matchesRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/zapasy",
+	component: MatchesPage,
+})
 const editMatchRoute = createRoute({
-	...comingSoon,
+	getParentRoute: () => rootRoute,
 	path: "/zapasy/$id/upravit",
+	component: EditMatchPage,
 })
 const newMatchRoute = createRoute({
 	getParentRoute: () => rootRoute,

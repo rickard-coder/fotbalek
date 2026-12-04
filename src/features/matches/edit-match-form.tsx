@@ -1,0 +1,276 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
+import { ArrowLeftRight, Pencil, Trash2 } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select"
+import { chosenIds, idsOf, type Slots } from "@/features/match-setup/slots"
+import { TeamSlots } from "@/features/match-setup/team-slots"
+import { usePlayers } from "@/features/match-setup/use-players"
+import { api, failure } from "@/lib/api"
+import type { MatchItem } from "@/lib/api-types"
+import { dayLabel } from "@/lib/format"
+import { fromLocalInput, toLocalInput } from "@/lib/local-datetime"
+import { matchSummary } from "@/lib/match-summary"
+import { winLine } from "@/lib/win-line"
+import { checkFinalScore } from "../../../worker/domain/game-rules"
+import { DeleteMatchDialog } from "./delete-match-dialog"
+import { formatMatchMeta } from "./format-match-meta"
+import { ScoreStepper } from "./score-stepper"
+import { useDeleteMatch } from "./use-delete-match"
+import { useTournaments } from "./use-tournaments"
+
+type EditMatchFormProps = { match: MatchItem }
+
+const NO_TOURNAMENT = "none"
+
+const sameIds = (left: string[], right: string[]) =>
+	left.length === right.length && left.every((id, i) => id === right[i])
+
+export const EditMatchForm = ({ match }: EditMatchFormProps) => {
+	const navigate = useNavigate()
+	const queryClient = useQueryClient()
+	const players = usePlayers()
+	const tournaments = useTournaments()
+	const remove = useDeleteMatch({
+		onDeleted: () => navigate({ to: "/zapasy" }),
+	})
+	const [blue, setBlue] = useState<Slots>(match.blue)
+	const [orange, setOrange] = useState<Slots>(match.orange)
+	const [scoreBlue, setScoreBlue] = useState(match.scoreBlue)
+	const [scoreOrange, setScoreOrange] = useState(match.scoreOrange)
+	const [changing, setChanging] = useState<"blue" | "orange" | null>(null)
+	const [playedAt, setPlayedAt] = useState(toLocalInput(match.playedAt))
+	const [minutes, setMinutes] = useState(
+		match.durationMs === null
+			? ""
+			: String(Math.round(match.durationMs / 60_000)),
+	)
+	const [tournamentId, setTournamentId] = useState(
+		match.tournamentId ?? NO_TOURNAMENT,
+	)
+	const [deleting, setDeleting] = useState(false)
+
+	const save = useMutation({
+		mutationFn: async () => {
+			const duration = Number.parseInt(minutes, 10)
+			const response = await api.api.matches[":id"].$patch({
+				param: { id: match.id },
+				json: {
+					version: match.version,
+					blue: idsOf(blue),
+					orange: idsOf(orange),
+					scoreBlue,
+					scoreOrange,
+					playedAt: fromLocalInput(playedAt),
+					durationMinutes: duration > 0 ? duration : null,
+					...(tournamentId !== NO_TOURNAMENT &&
+					tournamentId !== match.tournamentId
+						? { tournamentId }
+						: {}),
+				},
+			})
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: async () => {
+			await queryClient.invalidateQueries()
+			toast.success("Uloženo. Žebříček a ELO jsou přepočítané.")
+		},
+		onError: async (error) => {
+			toast.error(error.message)
+			await queryClient.invalidateQueries({ queryKey: ["match", match.id] })
+		},
+	})
+
+	const check = checkFinalScore({ scoreBlue, scoreOrange })
+	const taken = chosenIds(blue, orange)
+	const lineupFull = taken.length === match.blue.length * 2
+	const validDate = !Number.isNaN(fromLocalInput(playedAt))
+	const names = (slots: Slots) =>
+		slots.flatMap((seat) => (seat ? [seat.name] : []))
+	const unchanged =
+		scoreBlue === match.scoreBlue &&
+		scoreOrange === match.scoreOrange &&
+		sameIds(
+			idsOf(blue),
+			match.blue.map((seat) => seat.id),
+		) &&
+		sameIds(
+			idsOf(orange),
+			match.orange.map((seat) => seat.id),
+		) &&
+		playedAt === toLocalInput(match.playedAt) &&
+		minutes ===
+			(match.durationMs === null
+				? ""
+				: String(Math.round(match.durationMs / 60_000))) &&
+		tournamentId === (match.tournamentId ?? NO_TOURNAMENT)
+
+	const swap = () => {
+		setBlue(orange)
+		setOrange(blue)
+		setScoreBlue(scoreOrange)
+		setScoreOrange(scoreBlue)
+		setChanging(null)
+	}
+
+	const teamRow = (side: "blue" | "orange") => {
+		const slots = side === "blue" ? blue : orange
+		const setSlots = side === "blue" ? setBlue : setOrange
+		return (
+			<div className="flex flex-col gap-2 rounded-xl border p-3.5">
+				<div className="flex items-center justify-between gap-2">
+					<span className="truncate text-sm text-muted-foreground">
+						{names(slots).join(", ") || "Vyber hráče"}
+					</span>
+					<Button
+						variant="ghost"
+						size="sm"
+						aria-label={`Změnit hráče: ${side === "blue" ? "Modří" : "Oranžoví"}`}
+						onClick={() => setChanging(changing === side ? null : side)}
+					>
+						<Pencil />
+					</Button>
+				</div>
+				{changing === side && (
+					<TeamSlots
+						side={side}
+						slots={slots}
+						players={players.data ?? []}
+						takenIds={taken}
+						canAddPlayer={false}
+						onChange={setSlots}
+					/>
+				)}
+				<ScoreStepper
+					side={side}
+					score={side === "blue" ? scoreBlue : scoreOrange}
+					onChange={side === "blue" ? setScoreBlue : setScoreOrange}
+				/>
+			</div>
+		)
+	}
+
+	return (
+		<>
+			<h1 className="text-lg font-semibold">Upravit zápas</h1>
+			<span className="text-[13px] text-muted-foreground">
+				Odehráno{" "}
+				{dayLabel({ ts: match.playedAt, now: Date.now() }).toLocaleLowerCase(
+					"cs",
+				)}{" "}
+				v {formatMatchMeta(match)}
+				{match.edited ? " · upraveno" : ""}
+			</span>
+			{teamRow("blue")}
+			{teamRow("orange")}
+			<div className="flex items-center justify-between gap-2">
+				<span
+					className={
+						check.ok ? "text-sm text-foreground/80" : "text-sm text-destructive"
+					}
+				>
+					{check.ok
+						? winLine({
+								blue: names(blue),
+								orange: names(orange),
+								scoreBlue,
+								scoreOrange,
+							})
+						: check.message}
+				</span>
+				<Button variant="outline" size="sm" onClick={swap}>
+					<ArrowLeftRight />
+					Prohodit týmy
+				</Button>
+			</div>
+			<div className="grid grid-cols-2 gap-3">
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="played-at">Kdy se hrálo</Label>
+					<Input
+						id="played-at"
+						type="datetime-local"
+						value={playedAt}
+						onChange={(event) => setPlayedAt(event.target.value)}
+					/>
+				</div>
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="duration">Délka (min)</Label>
+					<Input
+						id="duration"
+						type="number"
+						inputMode="numeric"
+						min={1}
+						placeholder="nepovinné"
+						value={minutes}
+						onChange={(event) => setMinutes(event.target.value)}
+					/>
+				</div>
+			</div>
+			<div className="flex flex-col gap-1.5">
+				<Label htmlFor="tournament">Turnaj</Label>
+				<Select
+					value={tournamentId}
+					onValueChange={setTournamentId}
+					disabled={match.tournamentId !== null}
+				>
+					<SelectTrigger id="tournament" className="w-full">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value={NO_TOURNAMENT}>Bez turnaje</SelectItem>
+						{(tournaments.data ?? []).map((listed) => (
+							<SelectItem key={listed.id} value={listed.id}>
+								{listed.name}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			</div>
+			<div className="flex flex-col gap-2 pt-2">
+				<Button
+					className="h-11"
+					disabled={
+						!check.ok ||
+						!lineupFull ||
+						!validDate ||
+						unchanged ||
+						save.isPending
+					}
+					onClick={() => save.mutate()}
+				>
+					Uložit změny
+				</Button>
+				<Button
+					variant="ghost"
+					className="h-11 text-destructive"
+					onClick={() => setDeleting(true)}
+				>
+					<Trash2 />
+					Smazat zápas
+				</Button>
+			</div>
+			<DeleteMatchDialog
+				open={deleting}
+				summary={matchSummary({
+					blue: names(match.blue),
+					orange: names(match.orange),
+					scoreBlue: match.scoreBlue,
+					scoreOrange: match.scoreOrange,
+				})}
+				onOpenChange={setDeleting}
+				onConfirm={() => remove.mutate(match.id)}
+			/>
+		</>
+	)
+}
