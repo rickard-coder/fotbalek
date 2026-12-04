@@ -86,6 +86,27 @@ describe("playerStats", () => {
 		).toEqual(["P", "V", "P", "P", "V"])
 	})
 
+	it("counts the current run of equal results without a cap", () => {
+		const results = [false, ...Array<boolean>(9).fill(true)]
+		const runOf = (outcomes: boolean[]) =>
+			statsOf({
+				playerId: "a",
+				matches: outcomes.map((won, index) =>
+					duel({
+						id: `m${index}`,
+						playedAt: index,
+						blue: ["a"],
+						orange: ["b"],
+						blueWins: won,
+					}),
+				),
+			}).streak
+
+		expect(runOf(results)).toEqual({ result: "V", count: 9 })
+		expect(runOf([true, false, false])).toEqual({ result: "P", count: 2 })
+		expect(runOf([])).toBeNull()
+	})
+
 	it("keeps the rating after each of the last 12 games in eloHistory", () => {
 		const opponents = ["b", "c", "d"]
 		const matches = Array.from({ length: 14 }, (_, index) =>

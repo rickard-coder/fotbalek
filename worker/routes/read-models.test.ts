@@ -210,6 +210,7 @@ describe("profile", () => {
 			shortestMs: 5 * MINUTE_MS,
 			longestMs: 7 * MINUTE_MS,
 		})
+		expect(profile).toHaveProperty("streak.count", expect.any(Number))
 	})
 
 	it("carries the rank, the rounded ratings and the last three matches", async () => {

@@ -73,6 +73,16 @@ const toughestOpponent = (games: Game[]) => {
 		: null
 }
 
+const resultOf = (game: Game) => (game.won ? ("V" as const) : ("P" as const))
+
+const streakOf = (games: Game[]) => {
+	const last = games.at(-1)
+	if (!last) return null
+	const result = resultOf(last)
+	const broken = games.findLastIndex((game) => resultOf(game) !== result)
+	return { result, count: games.length - 1 - broken }
+}
+
 type EloHistoryParams = { playerId: string; games: Game[] } & Ratings
 
 const eloHistory = ({ playerId, games, ratings, deltas }: EloHistoryParams) => {
@@ -114,9 +124,8 @@ export const playerStats = ({
 		goalsFor: sum(games.map((game) => game.goalsFor)),
 		goalsAgainst: sum(games.map((game) => game.goalsAgainst)),
 		winRate: games.length > 0 ? won / games.length : 0,
-		form: games
-			.slice(-FORM_LENGTH)
-			.map((game) => (game.won ? ("V" as const) : ("P" as const))),
+		form: games.slice(-FORM_LENGTH).map(resultOf),
+		streak: streakOf(games),
 		eloHistory: eloHistory({ playerId, games, ratings, deltas }),
 		bestTeammate: bestTeammate(games),
 		toughestOpponent: toughestOpponent(games),
