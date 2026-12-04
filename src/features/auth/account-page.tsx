@@ -59,6 +59,11 @@ export const AccountPage = () => {
 			</Card>
 			<PasskeysCard playerName={me.data.name} />
 			<InviteColleagueCard />
+			{me.data.role === "admin" && (
+				<Button variant="outline" asChild>
+					<Link to="/sprava">Správa účtů</Link>
+				</Button>
+			)}
 			<Button variant="outline" onClick={signOut}>
 				Odhlásit
 			</Button>

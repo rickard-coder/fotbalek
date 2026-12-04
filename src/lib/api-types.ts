@@ -29,3 +29,7 @@ export type TournamentDetail = InferResponseType<
 	(typeof api.api.tournaments)[":id"]["$get"],
 	200
 >
+export type AdminUser = InferResponseType<
+	typeof api.api.admin.users.$get,
+	200
+>[number]

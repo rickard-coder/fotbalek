@@ -5,7 +5,7 @@ import {
 	Link,
 } from "@tanstack/react-router"
 import { AppLayout } from "@/components/app-layout"
-import { ComingSoon } from "@/components/coming-soon"
+import { UsersPage } from "@/features/admin/users-page"
 import { AccountPage } from "@/features/auth/account-page"
 import { InvitePage } from "@/features/auth/invite-page"
 import { HistoryPage } from "@/features/history/history-page"
@@ -51,11 +51,6 @@ const profileRoute = createRoute({
 	path: "/hraci/$id",
 	component: ProfilePage,
 })
-
-const comingSoon = {
-	getParentRoute: () => rootRoute,
-	component: ComingSoon,
-}
 
 const matchesRoute = createRoute({
 	getParentRoute: () => rootRoute,
@@ -112,7 +107,11 @@ const accountRoute = createRoute({
 	path: "/ucet",
 	component: AccountPage,
 })
-const adminRoute = createRoute({ ...comingSoon, path: "/sprava" })
+const adminRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/sprava",
+	component: UsersPage,
+})
 const inviteRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/pozvanka/$token",
