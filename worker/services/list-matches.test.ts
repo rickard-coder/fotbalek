@@ -26,14 +26,8 @@ beforeAll(async () => {
 		createdBy: "u1",
 		updatedAt: 1,
 	}))
-	for (let start = 0; start < rows.length; start += 50) {
-		await db.batch(
-			rows
-				.slice(start, start + 50)
-				.map((row) => db.insert(match).values(row)) as [
-				ReturnType<typeof db.insert>,
-			],
-		)
+	for (const row of rows) {
+		await db.insert(match).values(row)
 	}
 })
 
