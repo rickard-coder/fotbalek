@@ -127,18 +127,18 @@ export const bracketSeeds = ({
 	groupStandings,
 	bracketOrder,
 }: BracketSeedsParams) => {
+	if (format === "round_robin") {
+		return []
+	}
+	if (bracketOrder) {
+		return bracketOrder
+	}
 	if (format === "knockout") {
 		return entrants.toSorted((x, y) => x.seed - y.seed).map(({ id }) => id)
 	}
-	if (format === "group_knockout") {
-		return (
-			bracketOrder ??
-			groupStandings
-				.slice(0, GROUP_BRACKET_SIZE)
-				.map(({ entrantId }) => entrantId)
-		)
-	}
-	return []
+	return groupStandings
+		.slice(0, GROUP_BRACKET_SIZE)
+		.map(({ entrantId }) => entrantId)
 }
 
 type CanEditBracketResultParams = {

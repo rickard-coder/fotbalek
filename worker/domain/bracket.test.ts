@@ -219,6 +219,17 @@ describe("bracketSeeds", () => {
 		).toEqual(["a", "b", "c"])
 	})
 
+	it("takes a knockout's bracket order when one was set by hand", () => {
+		expect(
+			bracketSeeds({
+				format: "knockout",
+				entrants,
+				groupStandings: [],
+				bracketOrder: ["c", "a", "b"],
+			}),
+		).toEqual(["c", "a", "b"])
+	})
+
 	it("takes the top 4 of the group standings", () => {
 		expect(
 			bracketSeeds({
