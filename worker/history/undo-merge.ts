@@ -1,3 +1,6 @@
+import { type SQLWrapper, sql } from "drizzle-orm"
+import type { Db } from "../db/get-db"
+import { entrant, matchPlayer } from "../db/schema"
 import { Refusal } from "../refusal"
 import { checkMergeSource, moveMatchPlayers } from "../services/merge-players"
 import { moveEntrants } from "../services/move-entrants"
@@ -6,7 +9,63 @@ import {
 	currentSnapshot,
 	type UndoHandlerParams,
 } from "./current-snapshot"
-import { restoreSnapshot, type Snapshot } from "./snapshots"
+import { STALE_VERSION } from "./refuse-conflict"
+import {
+	type MatchPlayerRow,
+	restoreSnapshot,
+	type Snapshot,
+} from "./snapshots"
+import type { EntrantRow } from "./tournament-snapshot"
+
+type CheckMovedRowsParams = {
+	db: Db
+	seats: MatchPlayerRow[]
+	entrants: EntrantRow[]
+}
+
+const listed = (column: SQLWrapper, ids: string[]) =>
+	sql`${column} in (select value from json_each(${JSON.stringify(ids)}))`
+
+const seatKey = ({ matchId, side, position, playerId }: MatchPlayerRow) =>
+	[matchId, side, position, playerId].join()
+
+const entrantKey = ({ id, playerAId, playerBId }: EntrantRow) =>
+	[id, playerAId, playerBId].join()
+
+const checkMovedRows = async ({
+	db,
+	seats,
+	entrants,
+}: CheckMovedRowsParams) => {
+	const [seated, entered] = await db.batch([
+		db
+			.select()
+			.from(matchPlayer)
+			.where(
+				listed(
+					matchPlayer.matchId,
+					seats.map((seat) => seat.matchId),
+				),
+			),
+		db
+			.select()
+			.from(entrant)
+			.where(
+				listed(
+					entrant.id,
+					entrants.map((row) => row.id),
+				),
+			),
+	])
+	const seatedNow = new Set(seated.map(seatKey))
+	const enteredNow = new Set(entered.map(entrantKey))
+	if (
+		!seats.every((seat) => seatedNow.has(seatKey(seat))) ||
+		!entrants.every((row) => enteredNow.has(entrantKey(row)))
+	) {
+		throw new Refusal(409, STALE_VERSION)
+	}
+}
 
 const merged = (snapshot: Snapshot | null) => {
 	if (snapshot?.entity !== "player") throw new Refusal(400, CANNOT_UNDO)
@@ -24,6 +83,11 @@ export const undoMerge = async ({ db, undone }: UndoHandlerParams) => {
 	const current = merged(await currentSnapshot({ db, undone }))
 	const before = merged(undone.before)
 	const after = merged(undone.after)
+	await checkMovedRows({
+		db,
+		seats: after.rows.matchPlayer,
+		entrants: after.rows.entrant,
+	})
 	if (undone.action === "split") {
 		await checkMergeSource({ db, id: undone.entityId })
 	}

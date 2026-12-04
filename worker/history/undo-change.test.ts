@@ -308,6 +308,40 @@ describe("undo", () => {
 		).toMatchObject({ version: 4 })
 	})
 
+	it("refuses splitting the first of two chained merges until the second is split", async () => {
+		const kuba = await createPlayer("Kubíček Řetěz")
+		const jakub = await createPlayer("Jakub Řetěz")
+		const novak = await createPlayer("Jakub Novák Řetěz")
+		const played = await recordMatch(kuba, await createPlayer("Soupeř Řetěz"))
+		const first = await send(`/api/players/${kuba}/merge`, "POST", {
+			intoId: jakub,
+		})
+		const second = await send(`/api/players/${jakub}/merge`, "POST", {
+			intoId: novak,
+		})
+		const seatOf = async () =>
+			(await db
+				.select({ playerId: matchPlayer.playerId })
+				.from(matchPlayer)
+				.where(
+					and(eq(matchPlayer.matchId, played), eq(matchPlayer.side, "blue")),
+				)
+				.get())!.playerId
+
+		const refused = await undo(first.changeId!)
+		const refusedSeat = await seatOf()
+		const secondSplit = await undo(second.changeId!)
+		const firstSplit = await undo(first.changeId!)
+
+		expect(refused.status).toBe(409)
+		expect(await refused.json()).toEqual({ message: STALE })
+		expect(refusedSeat).toBe(novak)
+		expect(secondSplit.status).toBe(200)
+		expect(firstSplit.status).toBe(200)
+		expect(await seatOf()).toBe(kuba)
+		expect(await playerRow(kuba)).toMatchObject({ hiddenAt: null })
+	})
+
 	it("merges again when a split is undone", async () => {
 		const source = await createPlayer("Pepík")
 		const target = await createPlayer("Josef")
