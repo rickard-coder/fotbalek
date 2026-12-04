@@ -72,8 +72,21 @@ export const planTournamentEdit = async ({
 				matchId: before.id,
 				newWinner: sameSlot && kept ? winnerOf(kept) : null,
 			})
+		const automatic = (standings: typeof edited.standings) =>
+			bracketSeeds({
+				format: row.format,
+				entrants,
+				groupStandings: standings,
+				bracketOrder: null,
+			})
 		const keepsSeeds =
-			!progress.bracketStarted || progress.seeds.join() === edited.seeds.join()
+			!progress.bracketStarted ||
+			(row.bracketOrder === null
+				? progress.seeds.join() === edited.seeds.join()
+				: sameMembers({
+						left: automatic(progress.standings),
+						right: automatic(edited.standings),
+					}))
 		if (!keepsBracket || !keepsSeeds) throw new Refusal(409, BRACKET_STANDS)
 		const staleOrder =
 			row.format === "group_knockout" &&
@@ -81,12 +94,7 @@ export const planTournamentEdit = async ({
 			!progress.bracketStarted &&
 			!sameMembers({
 				left: row.bracketOrder,
-				right: bracketSeeds({
-					format: row.format,
-					entrants,
-					groupStandings: edited.standings,
-					bracketOrder: null,
-				}),
+				right: automatic(edited.standings),
 			})
 		return staleOrder
 			? [{ id: row.id, name: row.name, from: snapshot.version }]

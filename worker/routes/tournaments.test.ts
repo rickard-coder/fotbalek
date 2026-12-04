@@ -871,6 +871,34 @@ describe("bracket result guard", () => {
 		expect((await detailOf(id)).tournament.finished).toBe(true)
 	})
 
+	it("refuses a group result that would change a manual bracket's top four", async () => {
+		const id = await created({
+			name: "Ruční přeskupení",
+			format: "group_knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana", "Eva"),
+		})
+		const group = await playGroup({
+			tournamentId: id,
+			ranking: ["Adam", "Bára", "Cyril", "Dana", "Eva"],
+		})
+		const before = await detailOf(id)
+		await send(`/api/tournaments/${id}/bracket-order`, "PUT", {
+			entrantIds: ["Dana", "Cyril", "Bára", "Adam"].map((label) =>
+				entrantOf(before, label),
+			),
+		})
+		await played({ tournamentId: id, blue: ["Dana"], orange: ["Adam"] })
+
+		const response = await send(`/api/matches/${group["Dana-Eva"]}`, "PATCH", {
+			scoreBlue: 3,
+			scoreOrange: 10,
+			version: 1,
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: BRACKET_STANDS })
+	})
+
 	it("refuses a group result that would reseed a started bracket", async () => {
 		const id = await created({
 			name: "Přeskupení",
