@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { api, failure } from "@/lib/api"
 import { groupByDay } from "@/lib/group-by-day"
+import { nextCursor, type PageCursor } from "@/lib/page-cursor"
 import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
 import { MatchRow } from "./match-row"
@@ -28,20 +29,25 @@ export const MatchesPage = () => {
 
 	const list = useInfiniteQuery({
 		queryKey: ["matches", filter],
-		initialPageParam: undefined as number | undefined,
+		initialPageParam: undefined as PageCursor | undefined,
 		queryFn: async ({ pageParam }) => {
 			const response = await api.api.matches.$get({
 				query: {
 					...(mode ? { mode } : {}),
 					...(inTournament ? { tournament: "any" } : {}),
-					...(pageParam ? { before: pageParam } : {}),
+					...(pageParam ?? {}),
 				},
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
 		getNextPageParam: (last) =>
-			last.length === 50 ? last.at(-1)?.playedAt : undefined,
+			nextCursor({
+				page: last,
+				size: 50,
+				timeOf: (item) => item.playedAt,
+				idOf: (item) => item.id,
+			}),
 	})
 
 	const tournamentNames = new Map(
