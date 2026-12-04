@@ -3,11 +3,20 @@ import { Link } from "@tanstack/react-router"
 import { LogIn, Moon, Sun } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { authClient } from "@/lib/auth-client"
 import { initialsOf } from "@/lib/initials"
 import { useTheme } from "@/lib/theme"
 import { useMe } from "@/lib/use-me"
 import { AppNav } from "./app-nav"
+
+const NO_PASSKEY = "Nemáš účet nebo passkey? Potřebuješ pozvánku od kolegy."
 
 export const AppHeader = () => {
 	const { theme, toggle } = useTheme()
@@ -15,9 +24,9 @@ export const AppHeader = () => {
 	const queryClient = useQueryClient()
 
 	const signIn = async () => {
-		const result = await authClient.signIn.passkey()
-		if (result?.error) {
-			toast.error("Přihlášení se nepovedlo.")
+		const result = await authClient.signIn.passkey().catch(() => null)
+		if (!result || result.error) {
+			toast.error(NO_PASSKEY)
 			return
 		}
 		await queryClient.invalidateQueries({ queryKey: ["me"] })
@@ -77,10 +86,24 @@ export const AppHeader = () => {
 					</Link>
 				) : (
 					me.isSuccess && (
-						<Button variant="outline" onClick={signIn}>
-							<LogIn />
-							Přihlásit
-						</Button>
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button variant="outline">
+									<LogIn />
+									Přihlásit
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="end" className="w-64">
+								<DropdownMenuItem onSelect={signIn}>
+									<LogIn />
+									Přihlásit passkeyem
+								</DropdownMenuItem>
+								<DropdownMenuSeparator />
+								<p className="px-2 py-1.5 text-xs text-muted-foreground">
+									Nemáš účet? Otevři pozvánku, kterou ti poslal kolega.
+								</p>
+							</DropdownMenuContent>
+						</DropdownMenu>
 					)
 				)}
 			</div>
