@@ -3,9 +3,13 @@ import { requireAdmin } from "../auth/require-user"
 import { getDb } from "../db/get-db"
 import type { Env } from "../env"
 import { createInvite } from "../services/create-invite"
+import { listAccounts } from "../services/list-accounts"
 import { removeAccess } from "../services/remove-access"
 
 export const admin = new Hono<{ Bindings: Env }>()
+	.get("/users", requireAdmin, async (c) =>
+		c.json(await listAccounts({ db: getDb(c.env) })),
+	)
 	.post("/users/:id/recovery-invite", requireAdmin, async (c) =>
 		c.json(
 			await createInvite({

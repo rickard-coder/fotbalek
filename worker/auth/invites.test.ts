@@ -472,6 +472,118 @@ describe("admin", () => {
 	})
 })
 
+describe("admin accounts list", () => {
+	type ListedAccount = {
+		id: string
+		name: string
+		playerId: string
+		role: string
+		accessRemovedAt: number | null
+		passkeyCount: number
+	}
+
+	const listAccounts = async (cookie: string) => {
+		const response = await apiRequest({ path: "/api/admin/users", cookie })
+		expect(response.status).toBe(200)
+		return response.json<ListedAccount[]>()
+	}
+
+	it("is refused to a member", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Zdeněk",
+		})
+
+		const response = await apiRequest({
+			path: "/api/admin/users",
+			cookie: member.cookie,
+		})
+
+		expect(response.status).toBe(403)
+	})
+
+	it("lists every account in Czech name order", async () => {
+		const hugo = await signInMember({ adminCookie: admin.cookie, name: "Hugo" })
+		const chrudos = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Chrudoš",
+		})
+		const adminAccount = await db
+			.select()
+			.from(user)
+			.where(eq(user.id, admin.userId))
+			.get()
+
+		const accounts = await listAccounts(admin.cookie)
+
+		expect(accounts).toContainEqual({
+			id: admin.userId,
+			name: "Admin",
+			playerId: adminAccount!.playerId,
+			role: "admin",
+			accessRemovedAt: null,
+			passkeyCount: 0,
+		})
+		expect(accounts).toContainEqual({
+			id: hugo.userId,
+			name: "Hugo",
+			playerId: hugo.playerId,
+			role: "member",
+			accessRemovedAt: null,
+			passkeyCount: 0,
+		})
+		const ids = accounts.map((account) => account.id)
+		expect(ids.indexOf(hugo.userId)).toBeLessThan(ids.indexOf(chrudos.userId))
+		const names = accounts.map((account) => account.name)
+		expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b, "cs")))
+		expect(accounts).toHaveLength(await db.$count(user))
+	})
+
+	it("counts each account's passkeys", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Ivo",
+		})
+		for (const credentialID of ["first", "second"]) {
+			await db.insert(passkey).values({
+				id: crypto.randomUUID(),
+				publicKey: "public-key",
+				userId: member.userId,
+				credentialID,
+				counter: 0,
+				deviceType: "multiDevice",
+				backedUp: true,
+			})
+		}
+
+		const accounts = await listAccounts(admin.cookie)
+
+		expect(accounts.find((a) => a.id === member.userId)).toMatchObject({
+			passkeyCount: 2,
+		})
+	})
+
+	it("shows when an account's access was removed", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Ivana",
+		})
+		await removeAccess(member.userId)
+		const removed = await db
+			.select()
+			.from(user)
+			.where(eq(user.id, member.userId))
+			.get()
+
+		const accounts = await listAccounts(admin.cookie)
+
+		expect(accounts.find((a) => a.id === member.userId)).toMatchObject({
+			accessRemovedAt: removed!.accessRemovedAt!.getTime(),
+			passkeyCount: 0,
+		})
+	})
+})
+
 describe("session", () => {
 	it("answers no user without a session", async () => {
 		const response = await apiRequest({ path: "/api/me" })
