@@ -1,10 +1,15 @@
-import { and, eq, gt, isNull } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { z } from "zod"
-import { choosePlayer } from "../auth/choose-player"
+import {
+	choosePlayer,
+	nameTaken,
+	PLAYER_HAS_ACCOUNT,
+} from "../auth/choose-player"
 import { getAccount } from "../auth/find-account"
-import { findInvite, INVITE_USED } from "../auth/find-invite"
+import { findInvite } from "../auth/find-invite"
+import { spendInvite } from "../auth/spend-invite"
 import type { Db } from "../db/get-db"
-import { invite, user } from "../db/schema"
+import { user } from "../db/schema"
 import type { Env } from "../env"
 import { changeInsert } from "../history/record-change"
 import { Refusal } from "../refusal"
@@ -19,25 +24,26 @@ export type RedeemInviteParams = z.infer<typeof redeemInviteInput> & {
 	db: Db
 	env: Env
 }
-type ClaimInviteParams = { db: Db; inviteId: string }
-type RecoverAccountParams = ClaimInviteParams & { userId: string }
+type RecoverAccountParams = { db: Db; inviteId: string; userId: string }
+type ConflictRefusalParams = { error: unknown; name: string }
 
 const NEW_ACCOUNT_SUMMARY = { setup: "Nový správce", join: "Nový účet" }
 
-const claimInvite = async ({ db, inviteId }: ClaimInviteParams) => {
-	const now = Date.now()
-	const claimed = await db
-		.update(invite)
-		.set({ usedAt: now })
-		.where(
-			and(
-				eq(invite.id, inviteId),
-				isNull(invite.usedAt),
-				gt(invite.expiresAt, now),
-			),
-		)
-		.returning({ id: invite.id })
-	if (claimed.length === 0) throw new Refusal(410, INVITE_USED)
+const sqliteMessageOf = (error: unknown) => {
+	const source =
+		error instanceof Error && error.cause instanceof Error ? error.cause : error
+	return source instanceof Error ? source.message : ""
+}
+
+const conflictRefusal = ({ error, name }: ConflictRefusalParams) => {
+	const message = sqliteMessageOf(error)
+	if (message.includes("UNIQUE constraint failed: user.player_id")) {
+		return new Refusal(409, PLAYER_HAS_ACCOUNT)
+	}
+	if (message.includes("UNIQUE constraint failed: player.name_key")) {
+		return new Refusal(409, nameTaken(name))
+	}
+	return error
 }
 
 const recoverAccount = async ({
@@ -46,20 +52,27 @@ const recoverAccount = async ({
 	userId,
 }: RecoverAccountParams) => {
 	const account = await getAccount({ db, userId })
-	await claimInvite({ db, inviteId })
-	await db.batch([
-		db.update(user).set({ accessRemovedAt: null }).where(eq(user.id, userId)),
-		changeInsert({
-			db,
-			actor: account,
-			entity: "account",
-			entityId: userId,
-			action: "recovery",
-			summary: `Obnova účtu: ${account.name}`,
-			before: null,
-			after: null,
-		}),
-	])
+	await spendInvite({
+		db,
+		inviteId,
+		write: () =>
+			db.batch([
+				db
+					.update(user)
+					.set({ accessRemovedAt: null })
+					.where(eq(user.id, userId)),
+				changeInsert({
+					db,
+					actor: account,
+					entity: "account",
+					entityId: userId,
+					action: "recovery",
+					summary: `Obnova účtu: ${account.name}`,
+					before: null,
+					after: null,
+				}),
+			]),
+	})
 	return getAccount({ db, userId })
 }
 
@@ -75,7 +88,6 @@ export const redeemInvite = async ({
 		return recoverAccount({ db, inviteId: found.id, userId: found.userId! })
 	}
 	const chosen = await choosePlayer({ db, playerId, newPlayerName })
-	if (found.kind === "join") await claimInvite({ db, inviteId: found.id })
 	const userId = crypto.randomUUID()
 	const accountWrites = [
 		db.insert(user).values({
@@ -96,8 +108,14 @@ export const redeemInvite = async ({
 			after: null,
 		}),
 	] as const
-	await db.batch(
-		chosen.insert ? [chosen.insert, ...accountWrites] : accountWrites,
-	)
+	const write = () =>
+		db.batch(chosen.insert ? [chosen.insert, ...accountWrites] : accountWrites)
+	try {
+		await (found.kind === "join"
+			? spendInvite({ db, inviteId: found.id, write })
+			: write())
+	} catch (error) {
+		throw conflictRefusal({ error, name: chosen.name })
+	}
 	return getAccount({ db, userId })
 }

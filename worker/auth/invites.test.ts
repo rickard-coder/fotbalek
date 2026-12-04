@@ -214,6 +214,52 @@ describe("join invite", () => {
 		expect(await db.$count(player, eq(player.nameKey, "pepa"))).toBe(1)
 	})
 
+	it("gives a raced guest to one invite and keeps the other unused", async () => {
+		const guest = await addGuest("Dan")
+		const tokens = [
+			await createJoinInvite(admin.cookie),
+			await createJoinInvite(admin.cookie),
+		]
+
+		const responses = await Promise.all(
+			tokens.map((token) => redeem({ token, playerId: guest.id })),
+		)
+
+		expect(responses.map((r) => r.status).toSorted()).toEqual([200, 409])
+		const lost = responses.findIndex((r) => r.status === 409)
+		expect(await responses[lost]!.json()).toMatchObject({
+			message: "Tento hráč už má účet.",
+		})
+		const retried = await redeem({
+			token: tokens[lost]!,
+			newPlayerName: "Dan Druhý",
+		})
+		expect(retried.status).toBe(200)
+	})
+
+	it("refuses a new name raced by another invite", async () => {
+		const tokens = [
+			await createJoinInvite(admin.cookie),
+			await createJoinInvite(admin.cookie),
+		]
+
+		const responses = await Promise.all([
+			redeem({ token: tokens[0]!, newPlayerName: "Eliška" }),
+			redeem({ token: tokens[1]!, newPlayerName: " eliška " }),
+		])
+
+		expect(responses.map((r) => r.status).toSorted()).toEqual([200, 409])
+		const lost = responses.findIndex((r) => r.status === 409)
+		expect(await responses[lost]!.json()).toMatchObject({
+			message: expect.stringMatching(/^Hráč „[Ee]liška“ už existuje\.$/),
+		})
+		const retried = await redeem({
+			token: tokens[lost]!,
+			newPlayerName: "Eliška Druhá",
+		})
+		expect(retried.status).toBe(200)
+	})
+
 	it("refuses an unknown token", async () => {
 		const response = await redeem({ token: "nope", newPlayerName: "Nikdo" })
 

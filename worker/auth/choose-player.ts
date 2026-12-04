@@ -12,6 +12,10 @@ type ChoosePlayerParams = {
 type PickPlayerParams = { db: Db; playerId: string }
 type NewPlayerParams = { db: Db; name: string }
 
+export const PLAYER_HAS_ACCOUNT = "Tento hráč už má účet."
+
+export const nameTaken = (name: string) => `Hráč „${name}“ už existuje.`
+
 const isVisible = and(isNull(player.hiddenAt), isNull(player.deletedAt))
 
 const pickPlayer = async ({ db, playerId }: PickPlayerParams) => {
@@ -22,9 +26,7 @@ const pickPlayer = async ({ db, playerId }: PickPlayerParams) => {
 		.where(and(eq(player.id, playerId), isVisible))
 		.get()
 	if (!picked) throw new Refusal(404, "Hráč neexistuje.")
-	if (picked.accountId !== null) {
-		throw new Refusal(409, "Tento hráč už má účet.")
-	}
+	if (picked.accountId !== null) throw new Refusal(409, PLAYER_HAS_ACCOUNT)
 	return { id: picked.id, name: picked.name, insert: null }
 }
 
@@ -37,7 +39,7 @@ const newPlayer = async ({ db, name }: NewPlayerParams) => {
 		.from(player)
 		.where(and(eq(player.nameKey, key), isVisible))
 		.get()
-	if (taken) throw new Refusal(409, `Hráč „${taken.name}“ už existuje.`)
+	if (taken) throw new Refusal(409, nameTaken(taken.name))
 	const id = crypto.randomUUID()
 	return {
 		id,
