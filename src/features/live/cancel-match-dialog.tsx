@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 type CancelMatchDialogProps = {
 	disabled: boolean
 	label?: string
+	ariaLabel?: string
 	compact?: boolean
 	onConfirm: () => void
 }
@@ -21,6 +22,7 @@ type CancelMatchDialogProps = {
 export const CancelMatchDialog = ({
 	disabled,
 	label = "Zrušit zápas",
+	ariaLabel,
 	compact = false,
 	onConfirm,
 }: CancelMatchDialogProps) => (
@@ -28,6 +30,7 @@ export const CancelMatchDialog = ({
 		<AlertDialogTrigger asChild>
 			<Button
 				variant="ghost"
+				aria-label={ariaLabel}
 				size={compact ? "sm" : "default"}
 				className={compact ? "text-destructive" : "h-11 text-destructive"}
 				disabled={disabled}

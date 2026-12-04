@@ -49,6 +49,8 @@ export const PausedList = ({ matches }: PausedListProps) => {
 	})
 
 	if (matches.length === 0) return null
+	const nameOf = (match: LiveMatch) =>
+		`${teamNames(match.blue)} vs ${teamNames(match.orange)}`
 
 	return (
 		<section className="flex flex-col">
@@ -70,12 +72,14 @@ export const PausedList = ({ matches }: PausedListProps) => {
 							<CancelMatchDialog
 								compact
 								label="Zrušit"
+								ariaLabel={`Zrušit: ${nameOf(match)}`}
 								disabled={cancel.isPending}
 								onConfirm={() => cancel.mutate(match.id)}
 							/>
 							<Button
 								variant="outline"
 								size="sm"
+								aria-label={`Pokračovat: ${nameOf(match)}`}
 								disabled={resume.isPending}
 								onClick={() => resume.mutate(match.id)}
 							>
