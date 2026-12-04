@@ -5,6 +5,7 @@ import { type Actor, changeInsert } from "../history/record-change"
 import type { TournamentSnapshot } from "../history/tournament-snapshot"
 import { Refusal } from "../refusal"
 import { checkEntrantPlayers, TOO_FEW_ENTRANTS } from "./check-entrant-players"
+import { checkTournamentName } from "./check-tournament-name"
 
 export const createTournamentInput = z.object({
 	name: z.string().trim().min(1),
@@ -17,7 +18,8 @@ export type CreateTournamentInput = z.infer<typeof createTournamentInput>
 type CreateTournamentParams = CreateTournamentInput & { db: Db; actor: Actor }
 
 export const createTournament = async (params: CreateTournamentParams) => {
-	const { db, actor, name, format, mode, entrants } = params
+	const { db, actor, format, mode, entrants } = params
+	const name = checkTournamentName(params.name)
 	if (entrants.length < 2) throw new Refusal(400, TOO_FEW_ENTRANTS)
 	await checkEntrantPlayers({
 		db,

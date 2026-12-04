@@ -158,6 +158,43 @@ const mergePlayers = (id: string, intoId: string) =>
 		body: { intoId },
 	})
 
+describe("name length", () => {
+	const named = (name: string) =>
+		apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name },
+		})
+
+	it("takes 40 characters after cleaning and refuses 41", async () => {
+		const fits = await named(`  ${"Š".repeat(40)}  `)
+		const tooLong = await named("Ž".repeat(41))
+
+		expect(fits.status).toBe(201)
+		expect(tooLong.status).toBe(400)
+		expect(await tooLong.json()).toEqual({
+			message: "Jméno může mít nejvýš 40 znaků.",
+		})
+	})
+
+	it("refuses renaming to more than 40 characters", async () => {
+		const short = await createPlayer("Krátký")
+
+		const response = await apiRequest({
+			path: `/api/players/${short.id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { name: "D".repeat(41), version: 1 },
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "Jméno může mít nejvýš 40 znaků.",
+		})
+	})
+})
+
 describe("create", () => {
 	it("needs a signed-in user", async () => {
 		const response = await apiRequest({

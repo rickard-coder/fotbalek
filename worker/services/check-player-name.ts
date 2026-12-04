@@ -6,6 +6,8 @@ import { Refusal } from "../refusal"
 
 type CheckPlayerNameParams = { db: Db; name: string; exceptId?: string }
 
+const NAME_LIMIT = 40
+
 export const nameTaken = (name: string) => `Hráč „${name}“ už existuje.`
 
 export const isVisiblePlayer = and(
@@ -20,6 +22,9 @@ export const checkPlayerName = async ({
 }: CheckPlayerNameParams) => {
 	const cleaned = cleanName(name)
 	if (cleaned === "") throw new Refusal(400, "Zadej jméno hráče.")
+	if ([...cleaned].length > NAME_LIMIT) {
+		throw new Refusal(400, `Jméno může mít nejvýš ${NAME_LIMIT} znaků.`)
+	}
 	const taken = await db
 		.select({ name: player.name })
 		.from(player)

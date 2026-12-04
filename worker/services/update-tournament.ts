@@ -4,6 +4,7 @@ import { tournament } from "../db/schema"
 import type { Actor } from "../history/record-change"
 import { STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
+import { checkTournamentName } from "./check-tournament-name"
 import { loadTournament } from "./load-tournament"
 import { saveTournament } from "./save-tournament"
 
@@ -33,7 +34,8 @@ export const updateTournament = async (params: UpdateTournamentParams) => {
 	const { snapshot, matches } = await loadTournament({ db, id })
 	if (snapshot.version !== version) throw new Refusal(409, STALE_VERSION)
 	const [row] = snapshot.rows.tournament
-	const name = params.name ?? row.name
+	const name =
+		params.name === undefined ? row.name : checkTournamentName(params.name)
 	const format = params.format ?? row.format
 	const renamed = name !== row.name
 	const reformatted = format !== row.format

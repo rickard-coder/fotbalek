@@ -327,6 +327,32 @@ describe("create", () => {
 		})
 	})
 
+	it("refuses a name longer than 60 characters, also on rename", async () => {
+		const tooLong = await createTournament({
+			name: "Pohár ".repeat(11),
+			format: "round_robin",
+			entrants: singles("Adam", "Bára"),
+		})
+		const id = await created({
+			name: `  ${"P".repeat(60)}  `,
+			format: "round_robin",
+			entrants: singles("Adam", "Bára"),
+		})
+		const renamed = await send(`/api/tournaments/${id}`, "PATCH", {
+			name: "Q".repeat(61),
+			version: 1,
+		})
+
+		expect(tooLong.status).toBe(400)
+		expect(await tooLong.json()).toEqual({
+			message: "Název může mít nejvýš 60 znaků.",
+		})
+		expect(renamed.status).toBe(400)
+		expect(await renamed.json()).toEqual({
+			message: "Název může mít nejvýš 60 znaků.",
+		})
+	})
+
 	it("seeds entrants in the given order, labels pairs and logs it", async () => {
 		const id = await created({
 			name: "Jarní pohár",
