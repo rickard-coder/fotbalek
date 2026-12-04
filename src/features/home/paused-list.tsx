@@ -58,9 +58,9 @@ export const PausedList = ({ matches }: PausedListProps) => {
 			{matches.map((match) => (
 				<div
 					key={match.id}
-					className="flex min-h-11 items-center gap-2.5 border-t py-1.5"
+					className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1 border-t py-1.5"
 				>
-					<span className="min-w-0 flex-1 truncate text-[13px]">
+					<span className="min-w-0 flex-[1_1_14rem] text-[13px]">
 						{teamNames(match.blue)}
 						<span className="px-1.5 font-mono font-semibold">
 							{formatScore(match.scoreBlue, match.scoreOrange)}
@@ -68,7 +68,7 @@ export const PausedList = ({ matches }: PausedListProps) => {
 						{teamNames(match.orange)}
 					</span>
 					{me.data && (
-						<>
+						<div className="ml-auto flex items-center gap-2.5">
 							<CancelMatchDialog
 								compact
 								label="Zrušit"
@@ -85,7 +85,7 @@ export const PausedList = ({ matches }: PausedListProps) => {
 							>
 								Pokračovat
 							</Button>
-						</>
+						</div>
 					)}
 				</div>
 			))}
