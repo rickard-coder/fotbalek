@@ -683,6 +683,58 @@ describe("a match finished live", () => {
 	})
 })
 
+describe("a match stuck at 10", () => {
+	const stuck = async (status: "live" | "paused") => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 10, 4)
+		await db.update(match).set({ status }).where(eq(match.id, id))
+		return id
+	}
+
+	it("is finished and logged once someone reads it", async () => {
+		const id = await stuck("live")
+
+		const response = await apiRequest({ path: `/api/live/${id}` })
+
+		expect(await response.json()).toMatchObject({ status: "finished" })
+		expect(await matchRow(id)).toMatchObject({ status: "finished" })
+		const [logged] = await changesOf(id)
+		expect(logged).toMatchObject({
+			action: "create",
+			actorUserId: admin.userId,
+			summary: "Zapsán zápas Tereza 10:4 Ondra",
+		})
+		expect((await listLive()).running?.id).not.toBe(id)
+	})
+
+	it("is finished by the cron when nobody looks at it", async () => {
+		const id = await stuck("paused")
+
+		await worker.scheduled(
+			createScheduledController({
+				cron: "*/5 * * * *",
+				scheduledTime: Date.now(),
+			}),
+			env,
+		)
+
+		expect(await matchRow(id)).toMatchObject({ status: "finished" })
+	})
+
+	it("is finished by the next goal, which is refused", async () => {
+		const id = await stuck("live")
+
+		const response = await goal(id, "orange")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: OVER })
+		expect(await matchRow(id)).toMatchObject({
+			status: "finished",
+			scoreOrange: 4,
+		})
+	})
+})
+
 describe("autoPause", () => {
 	it("pauses a match idle for 15 minutes and stops its clock at the last goal", async () => {
 		const now = Date.now()

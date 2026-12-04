@@ -4,8 +4,8 @@ import { HTTPException } from "hono/http-exception"
 import { createAuth } from "./auth/create-auth"
 import { type Db, getDb } from "./db/get-db"
 import type { Env } from "./env"
-import { autoPause } from "./jobs/auto-pause"
 import { purgeDeleted } from "./jobs/purge-deleted"
+import { settleLive } from "./jobs/settle-live"
 import { Refusal } from "./refusal"
 import { admin } from "./routes/admin"
 import { history } from "./routes/history"
@@ -21,7 +21,7 @@ type CronJobParams = { db: Db; now: number }
 
 const CRON_JOBS: Partial<
 	Record<string, (params: CronJobParams) => Promise<number>>
-> = { "*/5 * * * *": autoPause, "0 3 * * *": purgeDeleted }
+> = { "*/5 * * * *": settleLive, "0 3 * * *": purgeDeleted }
 
 const app = new Hono<{ Bindings: Env }>()
 
