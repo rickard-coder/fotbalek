@@ -1,4 +1,4 @@
-import { and, eq, lte, notExists, or } from "drizzle-orm"
+import { and, eq, inArray, lte, notExists, or, sql } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import {
 	entrant,
@@ -15,11 +15,28 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 export const purgeDeleted = async ({ db, now }: PurgeDeletedParams) => {
 	const cutoff = now - RETENTION_MS
-	const purged = await db.batch([
+	const expired = lte(tournament.deletedAt, cutoff)
+	const [, tournaments, matches, players] = await db.batch([
+		// The version bump stops an older change of the match from restoring the purged tournament.
 		db
-			.delete(tournament)
-			.where(lte(tournament.deletedAt, cutoff))
-			.returning({ id: tournament.id }),
+			.update(match)
+			.set({
+				tournamentId: null,
+				stage: null,
+				bracketRound: null,
+				bracketSlot: null,
+				blueEntrantId: null,
+				orangeEntrantId: null,
+				updatedAt: now,
+				version: sql`${match.version} + 1`,
+			})
+			.where(
+				inArray(
+					match.tournamentId,
+					db.select({ id: tournament.id }).from(tournament).where(expired),
+				),
+			),
+		db.delete(tournament).where(expired).returning({ id: tournament.id }),
 		db
 			.delete(match)
 			.where(lte(match.deletedAt, cutoff))
@@ -56,5 +73,5 @@ export const purgeDeleted = async ({ db, now }: PurgeDeletedParams) => {
 			)
 			.returning({ id: player.id }),
 	])
-	return purged.reduce((total, rows) => total + rows.length, 0)
+	return tournaments.length + matches.length + players.length
 }

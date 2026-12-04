@@ -94,13 +94,17 @@ export const match = sqliteTable(
 		playedAt: integer("played_at").notNull(),
 		durationMs: integer("duration_ms"),
 		tournamentId: text("tournament_id").references(() => tournament.id, {
-			onDelete: "cascade",
+			onDelete: "set null",
 		}),
 		stage: text("stage", { enum: ["group", "bracket"] }),
 		bracketRound: integer("bracket_round"),
 		bracketSlot: integer("bracket_slot"),
-		blueEntrantId: text("blue_entrant_id").references(() => entrant.id),
-		orangeEntrantId: text("orange_entrant_id").references(() => entrant.id),
+		blueEntrantId: text("blue_entrant_id").references(() => entrant.id, {
+			onDelete: "set null",
+		}),
+		orangeEntrantId: text("orange_entrant_id").references(() => entrant.id, {
+			onDelete: "set null",
+		}),
 		createdBy: text("created_by")
 			.notNull()
 			.references(() => user.id),

@@ -9,7 +9,7 @@ import {
 	signInMember,
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
-import { change, match, matchPlayer, player } from "../db/schema"
+import { change, match, matchPlayer, player, tournament } from "../db/schema"
 import worker from "../index"
 import { purgeDeleted } from "../jobs/purge-deleted"
 
@@ -438,6 +438,61 @@ describe("purgeDeleted", () => {
 		expect(await playerRow(hidden)).toMatchObject({
 			hiddenAt: expect.any(Number),
 		})
+	})
+
+	it("keeps a purged tournament's matches, out of the tournament, with the leaderboard unchanged", async () => {
+		const first = await createPlayer("Pohárový")
+		const second = await createPlayer("Soupeřící")
+		const cup = (
+			await send("/api/tournaments", "POST", {
+				name: "Zapomenutý pohár",
+				format: "round_robin",
+				mode: "1v1",
+				entrants: [{ players: [first] }, { players: [second] }],
+			})
+		).id!
+		const played = (
+			await send("/api/matches", "POST", {
+				mode: "1v1",
+				blue: [first],
+				orange: [second],
+				scoreBlue: 10,
+				scoreOrange: 3,
+				tournamentId: cup,
+			})
+		).id!
+		await send(`/api/tournaments/${cup}`, "DELETE")
+		const leaderboard = () =>
+			apiRequest({ path: "/api/leaderboard" }).then((response) =>
+				response.json(),
+			)
+		const ranked = await leaderboard()
+		const { deletedAt } = (await db
+			.select()
+			.from(tournament)
+			.where(eq(tournament.id, cup))
+			.get())!
+
+		await purgeDeleted({ db, now: deletedAt! + 31 * DAY_MS })
+
+		expect(
+			await db.select().from(tournament).where(eq(tournament.id, cup)).get(),
+		).toBeUndefined()
+		expect(await matchRow(played)).toMatchObject({
+			status: "finished",
+			deletedAt: null,
+			tournamentId: null,
+			stage: null,
+			blueEntrantId: null,
+			orangeEntrantId: null,
+		})
+		expect(
+			await db
+				.select()
+				.from(matchPlayer)
+				.where(eq(matchPlayer.matchId, played)),
+		).toHaveLength(2)
+		expect(await leaderboard()).toEqual(ranked)
 	})
 
 	it("runs from the daily cron", async () => {

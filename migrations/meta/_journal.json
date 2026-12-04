@@ -15,6 +15,13 @@
       "when": 1796382340738,
       "tag": "0001_single_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796386387693,
+      "tag": "0002_keep_tournament_matches",
+      "breakpoints": true
     }
   ]
 }
