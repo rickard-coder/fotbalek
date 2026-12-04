@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { inArray } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { tournament } from "../db/schema"
 import { canEditBracketResult } from "../domain/bracket"
@@ -28,46 +28,50 @@ export const checkTournamentEdit = async ({
 	before,
 	after,
 }: CheckTournamentEditParams) => {
-	if (before.tournamentId === null) return
-	const [loaded] = await loadTournaments({
+	const ids = [before.tournamentId, after?.tournamentId ?? null].filter(
+		(id) => id !== null,
+	)
+	if (ids.length === 0) return
+	const loaded = await loadTournaments({
 		db,
-		which: eq(tournament.id, before.tournamentId),
+		which: inArray(tournament.id, ids),
 	})
-	if (!loaded) return
-	const { snapshot, entrants, matches, progress } = loaded
-	const [row] = snapshot.rows.tournament
-	const others = matches.filter((played) => played.id !== before.id)
-	const kept = after?.tournamentId === before.tournamentId ? after : null
-	const edited = tournamentProgress({
-		format: row.format,
-		bracketOrder: row.bracketOrder,
-		entrants,
-		matches: kept ? [...others, kept] : others,
-	})
-	const occupied = progress.bracket.map((slot) => ({
-		...slot,
-		matchId:
-			slot.matchId ??
-			others.find(
-				(played) =>
-					played.stage === "bracket" &&
-					played.bracketRound === slot.round &&
-					played.bracketSlot === slot.slot,
-			)?.id ??
-			null,
-	}))
-	const sameSlot =
-		kept?.stage === "bracket" &&
-		kept.bracketRound === before.bracketRound &&
-		kept.bracketSlot === before.bracketSlot
-	const keepsBracket =
-		before.stage !== "bracket" ||
-		canEditBracketResult({
-			slots: occupied,
-			matchId: before.id,
-			newWinner: sameSlot && kept ? winnerOf(kept) : null,
+	for (const { snapshot, entrants, matches, progress } of loaded) {
+		const [row] = snapshot.rows.tournament
+		const others = matches.filter((played) => played.id !== before.id)
+		const kept = after?.tournamentId === row.id ? after : null
+		const edited = tournamentProgress({
+			format: row.format,
+			bracketOrder: row.bracketOrder,
+			entrants,
+			matches: kept ? [...others, kept] : others,
 		})
-	const keepsSeeds =
-		!progress.bracketStarted || progress.seeds.join() === edited.seeds.join()
-	if (!keepsBracket || !keepsSeeds) throw new Refusal(409, BRACKET_STANDS)
+		const occupied = progress.bracket.map((slot) => ({
+			...slot,
+			matchId:
+				slot.matchId ??
+				others.find(
+					(played) =>
+						played.stage === "bracket" &&
+						played.bracketRound === slot.round &&
+						played.bracketSlot === slot.slot,
+				)?.id ??
+				null,
+		}))
+		const sameSlot =
+			kept?.stage === "bracket" &&
+			kept.bracketRound === before.bracketRound &&
+			kept.bracketSlot === before.bracketSlot
+		const keepsBracket =
+			before.tournamentId !== row.id ||
+			before.stage !== "bracket" ||
+			canEditBracketResult({
+				slots: occupied,
+				matchId: before.id,
+				newWinner: sameSlot && kept ? winnerOf(kept) : null,
+			})
+		const keepsSeeds =
+			!progress.bracketStarted || progress.seeds.join() === edited.seeds.join()
+		if (!keepsBracket || !keepsSeeds) throw new Refusal(409, BRACKET_STANDS)
+	}
 }

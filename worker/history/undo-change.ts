@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { change } from "../db/schema"
 import { Refusal } from "../refusal"
+import { checkMatchRestore } from "../services/check-match-restore"
 import {
 	CANNOT_UNDO,
 	checkSeatedPlayers,
@@ -63,6 +64,9 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 	const undone = undoableOf(row)
 	const undo = UNDO_BY_ACTION[undone.action] ?? restoreBefore
 	const { action, before, after, writes } = await undo({ db, undone })
+	if (before.entity === "match" && after.entity === "match") {
+		await checkMatchRestore({ db, current: before, restored: after })
+	}
 	const [[reverse]] = await db
 		.batch([
 			changeInsert({

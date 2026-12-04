@@ -236,6 +236,19 @@ const changeIdOf = async (summary: string) =>
 
 const undo = (changeId: string) => send(`/api/history/${changeId}/undo`, "POST")
 
+const matchChangeOf = async (matchId: string, action: string) =>
+	(await db
+		.select({ id: change.id })
+		.from(change)
+		.where(
+			and(
+				eq(change.entity, "match"),
+				eq(change.entityId, matchId),
+				eq(change.action, action),
+			),
+		)
+		.get())!.id
+
 const matchRow = (id: string) =>
 	db.select().from(match).where(eq(match.id, id)).get()
 
@@ -913,6 +926,150 @@ describe("matches in a tournament", () => {
 			expect(await response.json()).toEqual({ message: DOES_NOT_FIT })
 			expect(await matchRow(matchId)).toMatchObject({ tournamentId: null })
 		}
+	})
+})
+
+describe("undo", () => {
+	it("refuses undoing a semi-final edit that would flip a winner the final stands on", async () => {
+		const id = await created({
+			name: "Vrácené finále",
+			format: "knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		const semi = await played({
+			tournamentId: id,
+			blue: ["Adam"],
+			orange: ["Dana"],
+			scoreBlue: 5,
+			scoreOrange: 10,
+		})
+		const flipped = await send(`/api/matches/${semi}`, "PATCH", {
+			scoreBlue: 10,
+			scoreOrange: 5,
+			version: 1,
+		})
+		await played({ tournamentId: id, blue: ["Bára"], orange: ["Cyril"] })
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Bára"] })
+
+		const flipUndone = await undo(await matchChangeOf(semi, "update"))
+		await send(`/api/matches/${semi}`, "PATCH", { scoreOrange: 7, version: 2 })
+		const [, keepChange] = await db
+			.select({ id: change.id })
+			.from(change)
+			.where(
+				and(
+					eq(change.entity, "match"),
+					eq(change.entityId, semi),
+					eq(change.action, "update"),
+				),
+			)
+			.orderBy(change.at)
+		const keptUndone = await undo(keepChange!.id)
+
+		expect(flipped.status).toBe(200)
+		expect(flipUndone.status).toBe(409)
+		expect(await flipUndone.json()).toEqual({ message: BRACKET_STANDS })
+		expect(keptUndone.status).toBe(200)
+		expect(await matchRow(semi)).toMatchObject({
+			scoreBlue: 10,
+			scoreOrange: 5,
+		})
+	})
+
+	it("refuses undoing the record of a semi-final the final stands on", async () => {
+		const id = await created({
+			name: "Vrácený zápis",
+			format: "knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		const semi = await played({
+			tournamentId: id,
+			blue: ["Adam"],
+			orange: ["Dana"],
+		})
+		await played({ tournamentId: id, blue: ["Bára"], orange: ["Cyril"] })
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Bára"] })
+
+		const response = await undo(await matchChangeOf(semi, "create"))
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: BRACKET_STANDS })
+		expect(await matchRow(semi)).toMatchObject({ deletedAt: null })
+	})
+
+	it("refuses undoing a group result that would reseed a started bracket", async () => {
+		const id = await created({
+			name: "Vrácená skupina",
+			format: "group_knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		const group = await playGroup({
+			tournamentId: id,
+			ranking: ["Adam", "Bára", "Cyril", "Dana"],
+		})
+		await send(`/api/matches/${group["Cyril-Dana"]}`, "PATCH", {
+			scoreBlue: 4,
+			scoreOrange: 10,
+			version: 1,
+		})
+		expect(pairsOf(await detailOf(id))).toEqual([
+			["Adam", "Cyril"],
+			["Bára", "Dana"],
+		])
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Cyril"] })
+
+		const response = await undo(
+			await matchChangeOf(group["Cyril-Dana"]!, "update"),
+		)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: BRACKET_STANDS })
+	})
+
+	it("refuses restoring a deleted match whose pairing was played again", async () => {
+		const id = await created({
+			name: "Vrácené smazání",
+			format: "round_robin",
+			entrants: singles("Eva", "Filip", "Hana"),
+		})
+		const first = await played({
+			tournamentId: id,
+			blue: ["Eva"],
+			orange: ["Filip"],
+		})
+		const { changeId } = await (
+			await send(`/api/matches/${first}`, "DELETE")
+		).json<{ changeId: string }>()
+		await played({ tournamentId: id, blue: ["Filip"], orange: ["Eva"] })
+
+		const response = await undo(changeId)
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: DOES_NOT_FIT })
+		expect(await matchRow(first)).toMatchObject({
+			deletedAt: expect.any(Number),
+		})
+	})
+
+	it("restores a deleted match whose pairing is still open", async () => {
+		const id = await created({
+			name: "Obnovené smazání",
+			format: "round_robin",
+			entrants: singles("Eva", "Filip", "Hana"),
+		})
+		const first = await played({
+			tournamentId: id,
+			blue: ["Eva"],
+			orange: ["Filip"],
+		})
+		const { changeId } = await (
+			await send(`/api/matches/${first}`, "DELETE")
+		).json<{ changeId: string }>()
+
+		const response = await undo(changeId)
+
+		expect(response.status).toBe(200)
+		expect((await detailOf(id)).groupProgress).toEqual({ played: 1, total: 3 })
 	})
 })
 
