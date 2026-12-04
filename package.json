@@ -1,0 +1,37 @@
+{
+	"name": "fotbalek",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "tsc -b && vite build",
+		"test": "vitest run",
+		"typecheck": "tsc -b",
+		"lint": "biome check",
+		"format": "biome check --write",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate:local": "wrangler d1 migrations apply fotbalek --local",
+		"db:migrate:remote": "wrangler d1 migrations apply fotbalek --remote",
+		"cf-typegen": "wrangler types --include-env=false",
+		"deploy": "bun run build && wrangler deploy"
+	},
+	"dependencies": {
+		"hono": "^4.13.23",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.10",
+		"@cloudflare/vite-plugin": "^1.72.0",
+		"@cloudflare/vitest-pool-workers": "^0.23.0",
+		"@types/node": "^26.6.11",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"@vitejs/plugin-react": "^6.3.1",
+		"typescript": "~7.0.2",
+		"vite": "^8.4.1",
+		"vitest": "^4.1",
+		"wrangler": "^4.171.0"
+	}
+}
