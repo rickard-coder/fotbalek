@@ -12,6 +12,7 @@
 		{
 			"binding": "DB",
 			"database_name": "fotbalek",
+			"database_id": "6e6bb8dd-8c69-4794-8236-ed280ece7d94",
 			"migrations_dir": "migrations"
 		}
 	],
