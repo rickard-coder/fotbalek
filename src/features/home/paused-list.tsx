@@ -2,10 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { CancelMatchDialog } from "@/features/live/cancel-match-dialog"
 import { api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { formatScore } from "@/lib/format"
 import { useMe } from "@/lib/use-me"
+import { useUndoChange } from "@/lib/use-undo-change"
 import { teamNames } from "./team-names"
 
 type PausedListProps = { matches: LiveMatch[] }
@@ -30,6 +32,22 @@ export const PausedList = ({ matches }: PausedListProps) => {
 		onError: (error) => toast.error(error.message),
 	})
 
+	const undo = useUndoChange()
+	const cancel = useMutation({
+		mutationFn: async (id: string) => {
+			const response = await api.api.live[":id"].cancel.$post({ param: { id } })
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: async ({ changeId }) => {
+			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
+			toast("Zápas zrušen.", {
+				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
+			})
+		},
+		onError: (error) => toast.error(error.message),
+	})
+
 	if (matches.length === 0) return null
 
 	return (
@@ -48,14 +66,22 @@ export const PausedList = ({ matches }: PausedListProps) => {
 						{teamNames(match.orange)}
 					</span>
 					{me.data && (
-						<Button
-							variant="outline"
-							size="sm"
-							disabled={resume.isPending}
-							onClick={() => resume.mutate(match.id)}
-						>
-							Pokračovat
-						</Button>
+						<>
+							<CancelMatchDialog
+								compact
+								label="Zrušit"
+								disabled={cancel.isPending}
+								onConfirm={() => cancel.mutate(match.id)}
+							/>
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={resume.isPending}
+								onClick={() => resume.mutate(match.id)}
+							>
+								Pokračovat
+							</Button>
+						</>
 					)}
 				</div>
 			))}
