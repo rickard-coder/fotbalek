@@ -80,6 +80,12 @@ describe("checkLineup", () => {
 		})
 	})
 
+	it("refuses the same player twice on one side", () => {
+		expect(
+			checkLineup({ mode: "2v2", blue: ["a", "a"], orange: ["b", "c"] }),
+		).toEqual({ ok: false, message: "Hráč nemůže být v jednom týmu dvakrát." })
+	})
+
 	it("refuses the same player on both sides", () => {
 		expect(
 			checkLineup({ mode: "2v2", blue: ["a", "b"], orange: ["b", "c"] }),

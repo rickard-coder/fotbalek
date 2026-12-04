@@ -45,6 +45,12 @@ export const checkLineup = ({ mode, blue, orange }: CheckLineupParams) => {
 	if (blue.length !== size || orange.length !== size) {
 		return refuse(message)
 	}
+	if (
+		new Set(blue).size !== blue.length ||
+		new Set(orange).size !== orange.length
+	) {
+		return refuse("Hráč nemůže být v jednom týmu dvakrát.")
+	}
 	if (blue.some((id) => orange.includes(id))) {
 		return refuse("Hráč nemůže hrát za oba týmy.")
 	}
