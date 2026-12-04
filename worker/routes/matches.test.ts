@@ -25,6 +25,7 @@ type MatchBody = {
 	scoreOrange: number
 	playedAt: number
 	durationMs: number | null
+	tournamentId: string | null
 	version: number
 	blue: Seat[]
 	orange: Seat[]
@@ -531,6 +532,33 @@ describe("delete", () => {
 })
 
 describe("list", () => {
+	it("lists only tournament matches for ?tournament=any", async () => {
+		const cup = await apiRequest({
+			path: "/api/tournaments",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				name: "Filtr",
+				format: "round_robin",
+				mode: "1v1",
+				entrants: [{ players: [ids.Tereza] }, { players: [ids.Ondra] }],
+			},
+		})
+		const { id: tournamentId } = await cup.json<{ id: string }>()
+		const inCup = await recorded({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+			tournamentId,
+		})
+		const loose = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const listed = await listMatches("?tournament=any")
+
+		expect(listed.map((found) => found.id)).toContain(inCup)
+		expect(listed.map((found) => found.id)).not.toContain(loose)
+		expect(listed.every((found) => found.tournamentId !== null)).toBe(true)
+	})
+
 	it("pages matches that share a time without skipping any", async () => {
 		const at = Date.now() + 1_000_000_000
 		const tied: string[] = []

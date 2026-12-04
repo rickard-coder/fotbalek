@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm"
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { change, match, matchPlayer, player } from "../db/schema"
@@ -9,6 +9,7 @@ import { olderThan } from "./older-than"
 export const listMatchesInput = z.object({
 	mode: z.enum(["1v1", "2v2"]).optional(),
 	tournamentId: z.string().min(1).optional(),
+	tournament: z.literal("any").optional(),
 	before: z.coerce.number().int().positive().optional(),
 	beforeId: z.string().min(1).optional(),
 })
@@ -69,7 +70,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 }
 
 export const listMatches = async (params: ListMatchesParams) => {
-	const { db, mode, tournamentId, before, beforeId } = params
+	const { db, mode, tournamentId, tournament, before, beforeId } = params
 	const rows = await db
 		.select()
 		.from(match)
@@ -80,6 +81,7 @@ export const listMatches = async (params: ListMatchesParams) => {
 				tournamentId === undefined
 					? undefined
 					: eq(match.tournamentId, tournamentId),
+				tournament === "any" ? isNotNull(match.tournamentId) : undefined,
 				olderThan({ time: match.playedAt, id: match.id, before, beforeId }),
 			),
 		)
