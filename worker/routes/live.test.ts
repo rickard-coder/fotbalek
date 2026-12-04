@@ -1,0 +1,691 @@
+import { createScheduledController } from "cloudflare:test"
+import { env } from "cloudflare:workers"
+import { and, eq } from "drizzle-orm"
+import { beforeAll, describe, expect, it } from "vitest"
+import {
+	apiRequest,
+	applyTestMigrations,
+	signInAdmin,
+} from "../__support__/test-app"
+import { getDb } from "../db/get-db"
+import { change, match, matchPlayer, matchSegment } from "../db/schema"
+import worker from "../index"
+import { autoPause } from "../jobs/auto-pause"
+
+type Side = "blue" | "orange"
+type Seat = { id: string; name: string }
+
+type LiveBody = {
+	id: string
+	mode: "1v1" | "2v2"
+	status: "live" | "paused" | "finished"
+	scoreBlue: number
+	scoreOrange: number
+	goalLog: Side[]
+	playingTimeMs: number
+	version: number
+	blue: Seat[]
+	orange: Seat[]
+}
+
+type LiveListBody = { running: LiveBody | null; paused: LiveBody[] }
+
+type StartParams = { blue: string[]; orange: string[]; cookie?: string }
+
+type InsertLiveParams = {
+	lastScoreAt: number | null
+	segments: { startedAt: number; endedAt: number | null }[]
+}
+
+const MINUTE_MS = 60_000
+const OVER = "Zápas už skončil."
+
+const db = getDb(env)
+let admin: { cookie: string; userId: string }
+const ids: Record<string, string> = {}
+
+beforeAll(async () => {
+	await applyTestMigrations()
+	admin = await signInAdmin()
+	for (const name of ["Tereza Nová", "Ondra", "Filip Malý", "Adam"]) {
+		const response = await apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name },
+		})
+		const { id } = await response.json<{ id: string }>()
+		ids[name.split(" ")[0]!] = id
+	}
+})
+
+const startMatch = ({ blue, orange, cookie = admin.cookie }: StartParams) =>
+	apiRequest({
+		path: "/api/live",
+		method: "POST",
+		cookie,
+		body: { mode: blue.length === 2 ? "2v2" : "1v1", blue, orange },
+	})
+
+const started = async (params: StartParams) => {
+	const response = await startMatch(params)
+	if (response.status !== 201) throw new Error(await response.text())
+	return (await response.json<LiveBody>()).id
+}
+
+const act = (id: string, action: string, body?: unknown) =>
+	apiRequest({
+		path: `/api/live/${id}/${action}`,
+		method: "POST",
+		cookie: admin.cookie,
+		body,
+	})
+
+const goal = (id: string, side: Side) => act(id, "goal", { side })
+
+const listLive = async () =>
+	(await apiRequest({ path: "/api/live" })).json<LiveListBody>()
+
+const matchRow = (id: string) =>
+	db.select().from(match).where(eq(match.id, id)).get()
+
+const segmentsOf = (id: string) =>
+	db
+		.select()
+		.from(matchSegment)
+		.where(eq(matchSegment.matchId, id))
+		.orderBy(matchSegment.startedAt)
+
+const changesOf = (id: string) =>
+	db
+		.select()
+		.from(change)
+		.where(and(eq(change.entity, "match"), eq(change.entityId, id)))
+		.orderBy(change.at)
+
+const setScore = (id: string, scoreBlue: number, scoreOrange: number) =>
+	db
+		.update(match)
+		.set({
+			scoreBlue,
+			scoreOrange,
+			goalLog: [
+				...Array<Side>(scoreBlue).fill("blue"),
+				...Array<Side>(scoreOrange).fill("orange"),
+			],
+		})
+		.where(eq(match.id, id))
+
+const insertLive = async ({ lastScoreAt, segments }: InsertLiveParams) => {
+	const id = crypto.randomUUID()
+	await db.batch([
+		db.insert(match).values({
+			id,
+			mode: "1v1",
+			status: "live",
+			scoreBlue: lastScoreAt === null ? 0 : 1,
+			goalLog: lastScoreAt === null ? [] : ["blue"],
+			lastScoreAt,
+			playedAt: segments[0]!.startedAt,
+			createdBy: admin.userId,
+			updatedAt: segments[0]!.startedAt,
+		}),
+		db.insert(matchPlayer).values([
+			{ matchId: id, side: "blue", position: 0, playerId: ids.Tereza! },
+			{ matchId: id, side: "orange", position: 0, playerId: ids.Ondra! },
+		]),
+		db
+			.insert(matchSegment)
+			.values(segments.map((segment) => ({ matchId: id, ...segment }))),
+	])
+	return id
+}
+
+describe("start", () => {
+	it("needs a signed-in user", async () => {
+		const response = await startMatch({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+			cookie: "",
+		})
+
+		expect(response.status).toBe(401)
+	})
+
+	it("refuses a lineup that breaks the rules", async () => {
+		const response = await apiRequest({
+			path: "/api/live",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { mode: "2v2", blue: [ids.Tereza], orange: [ids.Ondra] },
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+		})
+	})
+
+	it("refuses a player who does not exist", async () => {
+		const response = await startMatch({
+			blue: [ids.Tereza!],
+			orange: ["nobody"],
+		})
+
+		expect(response.status).toBe(404)
+		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+	})
+
+	it("creates a live match with an open segment and shows it as running", async () => {
+		const response = await startMatch({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+
+		expect(response.status).toBe(201)
+		const body = await response.json<LiveBody>()
+		expect(body).toMatchObject({
+			mode: "2v2",
+			status: "live",
+			scoreBlue: 0,
+			scoreOrange: 0,
+			goalLog: [],
+			blue: [
+				{ id: ids.Tereza, name: "Tereza Nová" },
+				{ id: ids.Ondra, name: "Ondra" },
+			],
+			orange: [
+				{ id: ids.Filip, name: "Filip Malý" },
+				{ id: ids.Adam, name: "Adam" },
+			],
+		})
+		expect(await matchRow(body.id)).toMatchObject({
+			status: "live",
+			createdBy: admin.userId,
+			deletedAt: null,
+		})
+		expect(await segmentsOf(body.id)).toMatchObject([
+			{ startedAt: expect.any(Number), endedAt: null },
+		])
+		expect((await listLive()).running).toMatchObject({
+			id: body.id,
+			playingTimeMs: expect.any(Number),
+		})
+		expect(await changesOf(body.id)).toEqual([])
+	})
+
+	it("pauses the running match and closes its segment", async () => {
+		const first = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const second = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
+
+		expect(await matchRow(first)).toMatchObject({
+			status: "paused",
+			version: 2,
+		})
+		expect(await segmentsOf(first)).toMatchObject([
+			{ endedAt: expect.any(Number) },
+		])
+		const { running, paused } = await listLive()
+		expect(running?.id).toBe(second)
+		expect(paused.map((listed) => listed.id)).toContain(first)
+	})
+
+	it("can be read without signing in", async () => {
+		const response = await apiRequest({ path: "/api/live" })
+
+		expect(response.status).toBe(200)
+	})
+})
+
+describe("goal", () => {
+	it("adds the goal to its side and to the log", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		await goal(id, "blue")
+		await goal(id, "orange")
+		const response = await goal(id, "blue")
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			id,
+			status: "live",
+			scoreBlue: 2,
+			scoreOrange: 1,
+			goalLog: ["blue", "orange", "blue"],
+			version: 4,
+		})
+		expect(await matchRow(id)).toMatchObject({
+			scoreBlue: 2,
+			scoreOrange: 1,
+			lastScoreAt: expect.any(Number),
+		})
+	})
+
+	it("finishes the match with the 10th goal and logs it once", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 9, 7)
+		const [open] = await segmentsOf(id)
+		const startedAt = Date.now() - 3 * MINUTE_MS
+		await db.batch([
+			db
+				.update(matchSegment)
+				.set({ startedAt })
+				.where(eq(matchSegment.id, open!.id)),
+			db.insert(matchSegment).values({
+				matchId: id,
+				startedAt: startedAt - 10 * MINUTE_MS,
+				endedAt: startedAt - 8 * MINUTE_MS,
+			}),
+		])
+		const before = Date.now()
+
+		const response = await goal(id, "blue")
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			status: "finished",
+			scoreBlue: 10,
+			scoreOrange: 7,
+		})
+		const row = (await matchRow(id))!
+		const segments = await segmentsOf(id)
+		expect(segments.every((segment) => segment.endedAt !== null)).toBe(true)
+		expect(row).toMatchObject({ status: "finished", scoreBlue: 10 })
+		expect(row.playedAt).toBeGreaterThanOrEqual(before)
+		expect(segments.at(-1)!.endedAt).toBe(row.playedAt)
+		expect(row.durationMs).toBe(
+			segments.reduce(
+				(total, segment) => total + segment.endedAt! - segment.startedAt,
+				0,
+			),
+		)
+		expect(row.durationMs).toBeGreaterThanOrEqual(5 * MINUTE_MS)
+		expect(await changesOf(id)).toMatchObject([
+			{
+				action: "create",
+				summary: "Zapsán zápas Tereza 10:7 Ondra",
+				before: null,
+				after: {
+					entity: "match",
+					version: row.version,
+					rows: { match: [{ status: "finished", scoreBlue: 10 }] },
+				},
+			},
+		])
+		expect((await listLive()).running?.id).not.toBe(id)
+		const listed = await apiRequest({ path: `/api/matches/${id}` })
+		expect(await listed.json()).toMatchObject({ scoreBlue: 10, scoreOrange: 7 })
+	})
+
+	it("lets exactly one of two goals at 9:9 finish the match", async () => {
+		for (const sides of [
+			["blue", "blue"],
+			["blue", "blue"],
+			["blue", "blue"],
+			["blue", "orange"],
+			["orange", "blue"],
+		] as const) {
+			const id = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
+			await setScore(id, 9, 9)
+
+			const responses = await Promise.all(sides.map((side) => goal(id, side)))
+
+			const statuses = responses.map((response) => response.status)
+			expect(statuses.toSorted()).toEqual([200, 409])
+			const refused = responses.find((response) => response.status === 409)!
+			expect(await refused.json()).toEqual({ message: OVER })
+			const row = (await matchRow(id))!
+			const winner = sides[statuses.indexOf(200)]
+			expect(row).toMatchObject({
+				status: "finished",
+				scoreBlue: winner === "blue" ? 10 : 9,
+				scoreOrange: winner === "orange" ? 10 : 9,
+			})
+			expect(row.goalLog).toHaveLength(19)
+			expect(await changesOf(id)).toMatchObject([{ action: "create" }])
+		}
+	})
+
+	it("refuses a goal once the match is over", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 9, 0)
+		await goal(id, "blue")
+
+		const response = await goal(id, "orange")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: OVER })
+		expect(await matchRow(id)).toMatchObject({ scoreBlue: 10, scoreOrange: 0 })
+	})
+
+	it("refuses a goal on a paused match", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await act(id, "pause")
+
+		const response = await goal(id, "blue")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: "Zápas je přerušený." })
+	})
+
+	it("answers 404 for a match that does not exist", async () => {
+		const response = await goal("missing", "blue")
+
+		expect(response.status).toBe(404)
+		expect(await response.json()).toEqual({ message: "Zápas neexistuje." })
+	})
+
+	it("refuses a side that is not blue or orange", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const response = await act(id, "goal", { side: "red" })
+
+		expect(response.status).toBe(400)
+	})
+})
+
+describe("undo goal", () => {
+	it("takes the last goal off its side until there is none", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "blue")
+		await goal(id, "orange")
+
+		const first = await act(id, "undo-goal")
+		const second = await act(id, "undo-goal")
+		const third = await act(id, "undo-goal")
+
+		expect(first.status).toBe(200)
+		expect(await first.json()).toMatchObject({
+			scoreBlue: 1,
+			scoreOrange: 0,
+			goalLog: ["blue"],
+		})
+		expect(await second.json()).toMatchObject({
+			scoreBlue: 0,
+			scoreOrange: 0,
+			goalLog: [],
+		})
+		expect(third.status).toBe(409)
+		expect(await third.json()).toEqual({ message: "Zatím nepadl žádný gól." })
+	})
+})
+
+describe("pause and resume", () => {
+	it("closes the segment on pause and opens a new one on resume", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const paused = await act(id, "pause")
+		const whilePaused = await segmentsOf(id)
+		const resumed = await act(id, "resume")
+
+		expect(paused.status).toBe(200)
+		expect(await paused.json()).toMatchObject({ status: "paused" })
+		expect(whilePaused).toMatchObject([{ endedAt: expect.any(Number) }])
+		expect(resumed.status).toBe(200)
+		expect(await resumed.json()).toMatchObject({ status: "live" })
+		expect(await segmentsOf(id)).toMatchObject([
+			{ endedAt: expect.any(Number) },
+			{ endedAt: null },
+		])
+		expect((await listLive()).running?.id).toBe(id)
+	})
+
+	it("pauses the running match when another one resumes", async () => {
+		const first = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		const second = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
+
+		await act(first, "resume")
+
+		expect(await matchRow(first)).toMatchObject({ status: "live" })
+		expect(await matchRow(second)).toMatchObject({ status: "paused" })
+		expect(await segmentsOf(second)).toMatchObject([
+			{ endedAt: expect.any(Number) },
+		])
+		const { running, paused } = await listLive()
+		expect(running?.id).toBe(first)
+		expect(paused.map((listed) => listed.id)).toContain(second)
+	})
+
+	it("stops the clock while paused", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await act(id, "pause")
+		await db
+			.update(matchSegment)
+			.set({ startedAt: 1_000, endedAt: 43_000 })
+			.where(eq(matchSegment.matchId, id))
+
+		const { paused } = await listLive()
+
+		expect(paused.find((listed) => listed.id === id)?.playingTimeMs).toBe(
+			42_000,
+		)
+	})
+
+	it("refuses to pause a paused match or resume a running one", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const resumed = await act(id, "resume")
+		await act(id, "pause")
+		const paused = await act(id, "pause")
+
+		expect(resumed.status).toBe(409)
+		expect(await resumed.json()).toEqual({ message: "Zápas už běží." })
+		expect(paused.status).toBe(409)
+		expect(await paused.json()).toEqual({ message: "Zápas je přerušený." })
+	})
+
+	it("writes no history for goals, pause and resume", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		await goal(id, "blue")
+		await act(id, "undo-goal")
+		await act(id, "pause")
+		await act(id, "resume")
+
+		expect(await changesOf(id)).toEqual([])
+		expect(await matchRow(id)).toMatchObject({ version: 5 })
+	})
+})
+
+describe("cancel", () => {
+	it("deletes the unfinished match and logs it", async () => {
+		const id = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
+		await goal(id, "blue")
+		await goal(id, "blue")
+		await goal(id, "orange")
+
+		const response = await act(id, "cancel")
+
+		expect(response.status).toBe(200)
+		const { changeId } = await response.json<{ changeId: string }>()
+		expect(await matchRow(id)).toMatchObject({
+			deletedAt: expect.any(Number),
+		})
+		expect(await segmentsOf(id)).toMatchObject([
+			{ endedAt: expect.any(Number) },
+		])
+		expect(
+			await db.select().from(change).where(eq(change.id, changeId)).get(),
+		).toMatchObject({
+			action: "cancel",
+			summary: "Zrušen rozehraný zápas Filip 2:1 Adam",
+			before: { rows: { match: [{ deletedAt: null }] } },
+			after: { rows: { match: [{ deletedAt: expect.any(Number) }] } },
+		})
+		const { running, paused } = await listLive()
+		expect(running?.id).not.toBe(id)
+		expect(paused.map((listed) => listed.id)).not.toContain(id)
+		expect((await apiRequest({ path: `/api/live/${id}` })).status).toBe(404)
+	})
+
+	it("comes back paused when the cancel is undone", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "orange")
+		const { changeId } = await (await act(id, "cancel")).json<{
+			changeId: string
+		}>()
+		const other = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
+		const { version } = (await matchRow(id))!
+
+		const response = await apiRequest({
+			path: `/api/history/${changeId}/undo`,
+			method: "POST",
+			cookie: admin.cookie,
+		})
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(id)).toMatchObject({
+			status: "paused",
+			deletedAt: null,
+			scoreOrange: 1,
+			version: version + 1,
+		})
+		expect(
+			(await segmentsOf(id)).every((segment) => segment.endedAt !== null),
+		).toBe(true)
+		const { running, paused } = await listLive()
+		expect(running?.id).toBe(other)
+		expect(paused.map((listed) => listed.id)).toContain(id)
+	})
+
+	it("refuses to cancel a finished match", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 0, 9)
+		await goal(id, "orange")
+
+		const response = await act(id, "cancel")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: OVER })
+	})
+})
+
+describe("a match finished live", () => {
+	it("is followed by its page until the end", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 3, 9)
+		await goal(id, "orange")
+
+		const response = await apiRequest({ path: `/api/live/${id}` })
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			id,
+			status: "finished",
+			scoreBlue: 3,
+			scoreOrange: 10,
+		})
+	})
+
+	it("is deleted when its recording is undone", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 9, 4)
+		await goal(id, "blue")
+		const [created] = await changesOf(id)
+
+		const response = await apiRequest({
+			path: `/api/history/${created!.id}/undo`,
+			method: "POST",
+			cookie: admin.cookie,
+		})
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(id)).toMatchObject({
+			deletedAt: expect.any(Number),
+		})
+	})
+
+	it("cannot be edited as a final score while live or paused", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const live = await apiRequest({
+			path: `/api/matches/${id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { scoreBlue: 10, version: 1 },
+		})
+		await act(id, "pause")
+		const paused = await apiRequest({
+			path: `/api/matches/${id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { scoreBlue: 10, version: 2 },
+		})
+
+		for (const response of [live, paused]) {
+			expect(response.status).toBe(409)
+			expect(await response.json()).toEqual({
+				message: "Rozehraný zápas se upravuje v živém zápase.",
+			})
+		}
+	})
+})
+
+describe("autoPause", () => {
+	it("pauses a match idle for 15 minutes and stops its clock at the last goal", async () => {
+		const now = Date.now()
+		const startedAt = now - 40 * MINUTE_MS
+		const lastScoreAt = startedAt + 5 * MINUTE_MS
+		const id = await insertLive({
+			lastScoreAt,
+			segments: [{ startedAt, endedAt: null }],
+		})
+
+		const paused = await autoPause({ db, now })
+
+		expect(paused).toBe(1)
+		expect(await matchRow(id)).toMatchObject({ status: "paused", version: 2 })
+		expect(await segmentsOf(id)).toMatchObject([{ endedAt: lastScoreAt }])
+	})
+
+	it("stops the clock at the segment start when it resumed after the last goal", async () => {
+		const now = Date.now()
+		const lastScoreAt = now - 60 * MINUTE_MS
+		const resumedAt = now - 20 * MINUTE_MS
+		const id = await insertLive({
+			lastScoreAt,
+			segments: [
+				{ startedAt: lastScoreAt - MINUTE_MS, endedAt: lastScoreAt },
+				{ startedAt: resumedAt, endedAt: null },
+			],
+		})
+
+		await autoPause({ db, now })
+
+		expect(await matchRow(id)).toMatchObject({ status: "paused" })
+		expect((await segmentsOf(id)).at(-1)).toMatchObject({
+			startedAt: resumedAt,
+			endedAt: resumedAt,
+		})
+	})
+
+	it("leaves a match with a recent goal running", async () => {
+		const now = Date.now()
+		const id = await insertLive({
+			lastScoreAt: now - 14 * MINUTE_MS,
+			segments: [{ startedAt: now - 50 * MINUTE_MS, endedAt: null }],
+		})
+
+		const paused = await autoPause({ db, now })
+
+		expect(paused).toBe(0)
+		expect(await matchRow(id)).toMatchObject({ status: "live" })
+		expect(await segmentsOf(id)).toMatchObject([{ endedAt: null }])
+	})
+
+	it("runs from the five-minute cron", async () => {
+		const now = Date.now()
+		const id = await insertLive({
+			lastScoreAt: null,
+			segments: [{ startedAt: now - 16 * MINUTE_MS, endedAt: null }],
+		})
+
+		await worker.scheduled(
+			createScheduledController({ cron: "*/5 * * * *", scheduledTime: now }),
+			env,
+		)
+
+		expect(await matchRow(id)).toMatchObject({ status: "paused" })
+	})
+})

@@ -1,0 +1,41 @@
+import { and, eq, isNull, sql } from "drizzle-orm"
+import type { Db } from "../db/get-db"
+import { match } from "../db/schema"
+import { STALE_VERSION } from "../history/refuse-conflict"
+import { Refusal } from "../refusal"
+import { getLiveRow } from "./check-live-status"
+import { getLiveMatch } from "./list-live-matches"
+
+type UndoGoalParams = { db: Db; id: string }
+
+export const undoGoal = async ({ db, id }: UndoGoalParams) => {
+	const now = Date.now()
+	const last = sql`json_extract(${match.goalLog}, '$[#-1]')`
+	const [undone] = await db
+		.update(match)
+		.set({
+			scoreBlue: sql`${match.scoreBlue} - (${last} = 'blue')`,
+			scoreOrange: sql`${match.scoreOrange} - (${last} = 'orange')`,
+			goalLog: sql`json_remove(${match.goalLog}, '$[#-1]')`,
+			lastScoreAt: now,
+			updatedAt: now,
+			version: sql`${match.version} + 1`,
+		})
+		.where(
+			and(
+				eq(match.id, id),
+				eq(match.status, "live"),
+				isNull(match.deletedAt),
+				sql`json_array_length(${match.goalLog}) > 0`,
+			),
+		)
+		.returning({ id: match.id })
+	if (!undone) {
+		const row = await getLiveRow({ db, id, allowed: ["live"] })
+		throw new Refusal(
+			409,
+			row.goalLog.length === 0 ? "Zatím nepadl žádný gól." : STALE_VERSION,
+		)
+	}
+	return getLiveMatch({ db, id })
+}

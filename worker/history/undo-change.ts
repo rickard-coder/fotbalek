@@ -12,6 +12,7 @@ import {
 import { type Actor, changeInsert } from "./record-change"
 import { refuseConflict, STALE_VERSION } from "./refuse-conflict"
 import { isSnapshotEntity, restoreSnapshot, type Snapshot } from "./snapshots"
+import { undoCancel } from "./undo-cancel"
 import { undoCreate } from "./undo-create"
 import { undoMerge } from "./undo-merge"
 
@@ -34,6 +35,7 @@ const restoreBefore = async ({ db, undone }: UndoHandlerParams) => {
 
 const UNDO_BY_ACTION: Partial<Record<string, UndoHandler>> = {
 	create: undoCreate,
+	cancel: undoCancel,
 	merge: undoMerge,
 	split: undoMerge,
 }
