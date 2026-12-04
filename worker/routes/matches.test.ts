@@ -531,6 +531,32 @@ describe("delete", () => {
 })
 
 describe("list", () => {
+	it("pages matches that share a time without skipping any", async () => {
+		const at = Date.now() + 1_000_000_000
+		const tied: string[] = []
+		for (let index = 0; index < 52; index++) {
+			tied.push(
+				await recorded({
+					blue: [ids.Adam!],
+					orange: [ids.Filip!],
+					playedAt: at,
+				}),
+			)
+		}
+
+		const first = await listMatches()
+		const last = first.at(-1)!
+		const next = await listMatches(
+			`?before=${last.playedAt}&beforeId=${last.id}`,
+		)
+
+		const seen = [...first, ...next]
+			.map((listed) => listed.id)
+			.filter((id) => tied.includes(id))
+		expect(first).toHaveLength(50)
+		expect(seen.toSorted()).toEqual(tied.toSorted())
+	})
+
 	it("lists finished matches newest first, by mode and page", async () => {
 		const older = await recorded({
 			blue: [ids.Adam!],

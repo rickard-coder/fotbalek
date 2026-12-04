@@ -1,14 +1,16 @@
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { change, match, matchPlayer, player } from "../db/schema"
 import { Refusal } from "../refusal"
 import { MATCH_MISSING } from "./get-finished-match"
+import { olderThan } from "./older-than"
 
 export const listMatchesInput = z.object({
 	mode: z.enum(["1v1", "2v2"]).optional(),
 	tournamentId: z.string().min(1).optional(),
 	before: z.coerce.number().int().positive().optional(),
+	beforeId: z.string().min(1).optional(),
 })
 
 export type ListMatchesInput = z.infer<typeof listMatchesInput>
@@ -67,7 +69,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 }
 
 export const listMatches = async (params: ListMatchesParams) => {
-	const { db, mode, tournamentId, before } = params
+	const { db, mode, tournamentId, before, beforeId } = params
 	const rows = await db
 		.select()
 		.from(match)
@@ -78,10 +80,10 @@ export const listMatches = async (params: ListMatchesParams) => {
 				tournamentId === undefined
 					? undefined
 					: eq(match.tournamentId, tournamentId),
-				before === undefined ? undefined : lt(match.playedAt, before),
+				olderThan({ time: match.playedAt, id: match.id, before, beforeId }),
 			),
 		)
-		.orderBy(desc(match.playedAt))
+		.orderBy(desc(match.playedAt), desc(match.id))
 		.limit(PAGE_SIZE)
 	return withPlayers({ db, rows })
 }
