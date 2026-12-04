@@ -49,8 +49,8 @@ export const StandingsTable = ({
 						key={row.entrantId}
 						className={cn(
 							"h-[52px]",
-							index === qualifying &&
-								"border-t-2 border-dashed border-t-muted-foreground/60",
+							index === (qualifying ?? 0) - 1 &&
+								"border-b-2 border-dashed border-b-muted-foreground/70",
 						)}
 					>
 						<TableCell className="pl-5 text-muted-foreground">
