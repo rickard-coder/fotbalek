@@ -73,7 +73,14 @@ export const ScorePanel = ({
 					>
 						−
 					</Button>
-					<Button className="h-12 text-base" disabled={!canAdd} onClick={onAdd}>
+					<Button
+						className={cn(
+							"h-12 text-base text-white hover:opacity-90",
+							blue ? "bg-team-blue" : "bg-team-orange",
+						)}
+						disabled={!canAdd}
+						onClick={onAdd}
+					>
 						+1 gól
 					</Button>
 				</div>
