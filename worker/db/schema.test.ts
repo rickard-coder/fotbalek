@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test"
+import { env } from "cloudflare:workers"
 import { eq } from "drizzle-orm"
 import { beforeAll, expect, it } from "vitest"
 import { applyTestMigrations } from "../__support__/test-app"

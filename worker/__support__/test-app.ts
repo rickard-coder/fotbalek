@@ -1,4 +1,5 @@
-import { applyD1Migrations, env, SELF } from "cloudflare:test"
+import { applyD1Migrations } from "cloudflare:test"
+import { env, exports } from "cloudflare:workers"
 
 type ApiRequestParams = {
 	path: string
@@ -29,7 +30,7 @@ export const apiRequest = ({
 	const headers = new Headers()
 	if (cookie) headers.set("cookie", cookie)
 	if (body !== undefined) headers.set("content-type", "application/json")
-	return SELF.fetch(new URL(path, env.APP_URL), {
+	return exports.default.fetch(new URL(path, env.APP_URL), {
 		method,
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
