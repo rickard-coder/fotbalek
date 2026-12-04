@@ -60,7 +60,7 @@ const bestTeammate = (games: Game[]) =>
 
 const toughestOpponent = (games: Game[]) => {
 	const [toughest] = tally({ games, others: (game) => game.opponents })
-		.filter((row) => row.played >= MIN_OPPONENT_GAMES)
+		.filter((row) => row.played >= MIN_OPPONENT_GAMES && row.won < row.played)
 		.toSorted(
 			(x, y) => x.won / x.played - y.won / y.played || y.played - x.played,
 		)

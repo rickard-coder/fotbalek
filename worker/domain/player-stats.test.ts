@@ -224,6 +224,44 @@ describe("playerStats", () => {
 		})
 	})
 
+	it("has no toughest opponent for a player who never lost", () => {
+		const matches = ["b", "b", "c", "c"].map((opponent, index) =>
+			duel({
+				id: `m${index}`,
+				playedAt: index,
+				blue: ["a"],
+				orange: [opponent],
+				blueWins: true,
+			}),
+		)
+
+		expect(statsOf({ playerId: "a", matches }).toughestOpponent).toBeNull()
+	})
+
+	it("names the only opponent a player has lost to among two or more games", () => {
+		const games = [
+			{ opponent: "b", won: true },
+			{ opponent: "b", won: true },
+			{ opponent: "x", won: true },
+			{ opponent: "x", won: false },
+		]
+
+		expect(
+			statsOf({
+				playerId: "a",
+				matches: games.map(({ opponent, won }, index) =>
+					duel({
+						id: `m${index}`,
+						playedAt: index,
+						blue: ["a"],
+						orange: [opponent],
+						blueWins: won,
+					}),
+				),
+			}).toughestOpponent,
+		).toEqual({ playerId: "x", won: 1, lost: 1 })
+	})
+
 	it("has no toughest opponent until someone was met twice", () => {
 		expect(
 			statsOf({
