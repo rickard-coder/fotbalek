@@ -106,9 +106,7 @@ export const EditTournamentSheet = ({
 									size="icon"
 									aria-label={`Odebrat ${label}`}
 									disabled={actions.removeEntrant.isPending}
-									onClick={() =>
-										actions.removeEntrant.mutate({ entrantId: id })
-									}
+									onClick={() => setRemoving({ id, label })}
 								>
 									<X />
 								</Button>
