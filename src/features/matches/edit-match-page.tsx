@@ -40,5 +40,10 @@ export const EditMatchPage = () => {
 		)
 	}
 
-	return <EditMatchForm key={query.data.id} match={query.data} />
+	return (
+		<EditMatchForm
+			key={`${query.data.id}-${query.data.version}`}
+			match={query.data}
+		/>
+	)
 }

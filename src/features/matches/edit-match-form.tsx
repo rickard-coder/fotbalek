@@ -32,6 +32,7 @@ import { matchSummary } from "@/lib/match-summary"
 import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
 import { DeleteMatchDialog } from "./delete-match-dialog"
+import { editMatchChanges, originalMinutes } from "./edit-match-changes"
 import { formatMatchMeta } from "./format-match-meta"
 import { ScoreStepper } from "./score-stepper"
 import { useDeleteMatch } from "./use-delete-match"
@@ -59,11 +60,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const [scoreOrange, setScoreOrange] = useState(match.scoreOrange)
 	const [changing, setChanging] = useState<"blue" | "orange" | null>(null)
 	const [playedAt, setPlayedAt] = useState(toLocalInput(match.playedAt))
-	const [minutes, setMinutes] = useState(
-		match.durationMs === null
-			? ""
-			: String(Math.round(match.durationMs / 60_000)),
-	)
+	const [minutes, setMinutes] = useState(originalMinutes(match.durationMs))
 	const [tournamentId, setTournamentId] = useState(
 		match.tournamentId ?? NO_TOURNAMENT,
 	)
@@ -73,21 +70,23 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 
 	const save = useMutation({
 		mutationFn: async () => {
-			const duration = Number.parseInt(minutes, 10)
 			const response = await api.api.matches[":id"].$patch({
 				param: { id: match.id },
 				json: {
 					version: match.version,
-					...(mode !== match.mode ? { mode } : {}),
-					blue: idsOf(blue),
-					orange: idsOf(orange),
-					scoreBlue,
-					scoreOrange,
-					playedAt: fromLocalInput(playedAt),
-					durationMinutes: duration > 0 ? duration : null,
-					...(chosenTournament !== match.tournamentId
-						? { tournamentId: chosenTournament }
-						: {}),
+					...editMatchChanges({
+						match,
+						form: {
+							mode,
+							blue: idsOf(blue),
+							orange: idsOf(orange),
+							scoreBlue,
+							scoreOrange,
+							playedAt,
+							minutes,
+							tournamentId: chosenTournament,
+						},
+					}),
 				},
 			})
 			if (!response.ok) throw await failure(response)
@@ -122,10 +121,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 			match.orange.map((seat) => seat.id),
 		) &&
 		playedAt === toLocalInput(match.playedAt) &&
-		minutes ===
-			(match.durationMs === null
-				? ""
-				: String(Math.round(match.durationMs / 60_000))) &&
+		minutes === originalMinutes(match.durationMs) &&
 		tournamentId === (match.tournamentId ?? NO_TOURNAMENT)
 
 	const changeMode = (next: Mode) => {
