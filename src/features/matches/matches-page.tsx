@@ -24,14 +24,16 @@ export const MatchesPage = () => {
 	const tournaments = useTournaments()
 	const [filter, setFilter] = useState<Filter>("all")
 	const mode = filter === "1v1" || filter === "2v2" ? filter : undefined
+	const inTournament = filter === "tournament"
 
 	const list = useInfiniteQuery({
-		queryKey: ["matches", mode ?? "all"],
+		queryKey: ["matches", filter],
 		initialPageParam: undefined as number | undefined,
 		queryFn: async ({ pageParam }) => {
 			const response = await api.api.matches.$get({
 				query: {
 					...(mode ? { mode } : {}),
+					...(inTournament ? { tournament: "any" } : {}),
 					...(pageParam ? { before: pageParam } : {}),
 				},
 			})
@@ -45,9 +47,7 @@ export const MatchesPage = () => {
 	const tournamentNames = new Map(
 		(tournaments.data ?? []).map((listed) => [listed.id, listed.name]),
 	)
-	const matches = (list.data?.pages.flat() ?? []).filter(
-		(match) => filter !== "tournament" || match.tournamentId !== null,
-	)
+	const matches = list.data?.pages.flat() ?? []
 	const groups = groupByDay({
 		items: matches,
 		tsOf: (match) => match.playedAt,
