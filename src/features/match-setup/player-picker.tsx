@@ -131,18 +131,23 @@ export const PlayerPicker = ({
 				onFocus={() => setOpen(true)}
 				onBlur={() => setOpen(false)}
 			/>
+			<p
+				role="status"
+				className={
+					open && options.length === 0
+						? "px-2.5 py-2 text-sm text-muted-foreground"
+						: "sr-only"
+				}
+			>
+				{open && options.length === 0 ? "Nikdo takový tu není." : ""}
+			</p>
 			<div
 				id={listId}
 				role="listbox"
 				aria-label={label}
-				hidden={!open}
+				hidden={!open || options.length === 0}
 				className="flex max-h-60 flex-col overflow-y-auto rounded-lg border bg-popover p-1 shadow-xs"
 			>
-				{options.length === 0 && (
-					<p className="px-2.5 py-2 text-sm text-muted-foreground">
-						Nikdo takový tu není.
-					</p>
-				)}
 				{options.map((option, index) => (
 					// biome-ignore lint/a11y/useKeyWithClickEvents: keys are handled on the combobox input
 					<div
