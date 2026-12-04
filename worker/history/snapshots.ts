@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { match, matchPlayer, matchSegment, player } from "../db/schema"
 import { bumpVersion } from "./bump-version"
@@ -34,6 +34,8 @@ type SnapshotOfParams<Entity extends Snapshot["entity"]> = {
 	id: string
 }
 type LoadSnapshotParams = { db: Db; id: string }
+type EntityRef = { entity: string; entityId: string }
+type VersionsOfParams = { db: Db; refs: EntityRef[] }
 type RestoreParams<Of extends Snapshot> = {
 	db: Db
 	snapshot: Of
@@ -83,6 +85,41 @@ const playerSnapshot = async ({ db, id }: LoadSnapshotParams) => {
 }
 
 const LOADERS = { match: matchSnapshot, player: playerSnapshot }
+
+export const isSnapshotEntity = (
+	entity: string,
+): entity is Snapshot["entity"] => Object.hasOwn(LOADERS, entity)
+
+export const versionKey = ({ entity, entityId }: EntityRef) =>
+	`${entity}:${entityId}`
+
+export const versionsOf = async ({ db, refs }: VersionsOfParams) => {
+	const idsOf = (entity: Snapshot["entity"]) => [
+		...new Set(
+			refs.filter((ref) => ref.entity === entity).map((ref) => ref.entityId),
+		),
+	]
+	const [matches, players] = await db.batch([
+		db
+			.select({ id: match.id, version: match.version })
+			.from(match)
+			.where(inArray(match.id, idsOf("match"))),
+		db
+			.select({ id: player.id, version: player.version })
+			.from(player)
+			.where(inArray(player.id, idsOf("player"))),
+	])
+	return new Map([
+		...matches.map(
+			({ id, version }) =>
+				[versionKey({ entity: "match", entityId: id }), version] as const,
+		),
+		...players.map(
+			({ id, version }) =>
+				[versionKey({ entity: "player", entityId: id }), version] as const,
+		),
+	])
+}
 
 export const snapshotOf = <Entity extends Snapshot["entity"]>({
 	db,

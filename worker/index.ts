@@ -1,13 +1,22 @@
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { createAuth } from "./auth/create-auth"
+import { type Db, getDb } from "./db/get-db"
 import type { Env } from "./env"
+import { purgeDeleted } from "./jobs/purge-deleted"
 import { Refusal } from "./refusal"
 import { admin } from "./routes/admin"
+import { history } from "./routes/history"
 import { invites } from "./routes/invites"
 import { matches } from "./routes/matches"
 import { me } from "./routes/me"
 import { players } from "./routes/players"
+
+type CronJobParams = { db: Db; now: number }
+
+const CRON_JOBS: Partial<
+	Record<string, (params: CronJobParams) => Promise<number>>
+> = { "0 3 * * *": purgeDeleted }
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -30,7 +39,16 @@ const routes = app
 	.route("/api/admin", admin)
 	.route("/api/players", players)
 	.route("/api/matches", matches)
+	.route("/api/history", history)
 
 export type AppType = typeof routes
 
-export default { fetch: app.fetch } satisfies ExportedHandler<Env>
+export default {
+	fetch: app.fetch,
+	scheduled: async (controller, env) => {
+		await CRON_JOBS[controller.cron]?.({
+			db: getDb(env),
+			now: controller.scheduledTime,
+		})
+	},
+} satisfies ExportedHandler<Env>

@@ -1,7 +1,7 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, type SQLWrapper, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
-import { matchPlayer } from "../db/schema"
+import { match, matchPlayer } from "../db/schema"
 import { type Actor, changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
@@ -17,6 +17,7 @@ type MergePlayersParams = MergePlayersInput & {
 	actor: Actor
 	id: string
 }
+type CheckMergeSourceParams = { db: Db; id: string }
 type MoveMatchPlayersParams = {
 	db: Db
 	matchIds: string[]
@@ -29,16 +30,43 @@ export const moveMatchPlayers = ({
 	matchIds,
 	from,
 	to,
-}: MoveMatchPlayersParams) =>
-	db
-		.update(matchPlayer)
-		.set({ playerId: to })
-		.where(
-			and(
-				eq(matchPlayer.playerId, from),
-				sql`${matchPlayer.matchId} in (select value from json_each(${JSON.stringify(matchIds)}))`,
+}: MoveMatchPlayersParams) => {
+	const listed = (column: SQLWrapper) =>
+		sql`${column} in (select value from json_each(${JSON.stringify(matchIds)}))`
+	return [
+		db
+			.update(match)
+			.set({ version: sql`${match.version} + 1`, updatedAt: Date.now() })
+			.where(
+				and(
+					listed(match.id),
+					exists(
+						db
+							.select({ matchId: matchPlayer.matchId })
+							.from(matchPlayer)
+							.where(
+								and(
+									eq(matchPlayer.matchId, match.id),
+									eq(matchPlayer.playerId, from),
+								),
+							),
+					),
+				),
 			),
-		)
+		db
+			.update(matchPlayer)
+			.set({ playerId: to })
+			.where(and(eq(matchPlayer.playerId, from), listed(matchPlayer.matchId))),
+	]
+}
+
+export const checkMergeSource = async ({ db, id }: CheckMergeSourceParams) => {
+	const usage = await playerUsage({ db, playerId: id })
+	if (usage.inPlay) throw new Refusal(409, IN_PLAY)
+	if (usage.hasAccount) {
+		throw new Refusal(409, "Hráče s účtem nejde sloučit do jiného.")
+	}
+}
 
 export const mergePlayers = async (params: MergePlayersParams) => {
 	const { db, actor, id, intoId } = params
@@ -47,11 +75,7 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 	}
 	const before = await getPlayer({ db, id })
 	const into = await getPlayer({ db, id: intoId })
-	const usage = await playerUsage({ db, playerId: id })
-	if (usage.inPlay) throw new Refusal(409, IN_PLAY)
-	if (usage.hasAccount) {
-		throw new Refusal(409, "Hráče s účtem nejde sloučit do jiného.")
-	}
+	await checkMergeSource({ db, id })
 	const [moved, shared] = await db.batch([
 		db.select().from(matchPlayer).where(eq(matchPlayer.playerId, id)),
 		db
@@ -99,7 +123,7 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 				after,
 			}),
 			...restoreSnapshot({ db, snapshot: after, from: before.version }),
-			moveMatchPlayers({
+			...moveMatchPlayers({
 				db,
 				matchIds: moved.map((moving) => moving.matchId),
 				from: id,
