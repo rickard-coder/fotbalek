@@ -13,6 +13,7 @@ import {
 import { useStartLive } from "@/features/match-setup/use-start-live"
 import type { MatchItem } from "@/lib/api-types"
 import { matchSummary } from "@/lib/match-summary"
+import { teamLabel } from "@/lib/team-label"
 import { cn } from "@/lib/utils"
 import { AssignTournamentDialog } from "./assign-tournament-dialog"
 import { DeleteMatchDialog } from "./delete-match-dialog"
@@ -30,7 +31,7 @@ const TeamLine = ({ color, names, score, won }: TeamLineProps) => (
 	<div className="flex items-center justify-between py-[2px]">
 		<span className="flex min-w-0 items-center gap-2 text-sm font-medium">
 			<span className={cn("size-2 shrink-0 rounded-[2px]", color)} />
-			<span className="truncate">{names}</span>
+			<span className={cn("truncate", won && "font-semibold")}>{names}</span>
 		</span>
 		<span
 			className={cn(
@@ -50,7 +51,7 @@ type MatchRowProps = {
 }
 
 const joined = (seats: { name: string }[]) =>
-	seats.map((seat) => seat.name).join(" & ")
+	teamLabel(seats.map((seat) => seat.name))
 
 export const MatchRow = ({
 	match,

@@ -1,6 +1,7 @@
 import { FormChip } from "@/features/leaderboard/form-chip"
 import type { PlayerProfile } from "@/lib/api-types"
 import { dayLabel, formatScore } from "@/lib/format"
+import { teamLabel } from "@/lib/team-label"
 
 type RecentMatchesProps = {
 	playerId: string
@@ -8,7 +9,7 @@ type RecentMatchesProps = {
 }
 
 const names = (seats: { name: string }[]) =>
-	seats.map((seat) => seat.name).join(" & ")
+	teamLabel(seats.map((seat) => seat.name))
 
 export const RecentMatches = ({ playerId, matches }: RecentMatchesProps) => {
 	const now = Date.now()
@@ -26,10 +27,9 @@ export const RecentMatches = ({ playerId, matches }: RecentMatchesProps) => {
 					? match.blue
 					: match.orange
 				const theirs = mine === match.blue ? match.orange : match.blue
-				const mates = mine.filter((seat) => seat.id !== playerId)
 				const own = mine === match.blue ? match.scoreBlue : match.scoreOrange
 				const other = mine === match.blue ? match.scoreOrange : match.scoreBlue
-				const detail = `${mates.length ? `s ${names(mates)} ` : ""}proti ${names(theirs)}`
+				const detail = `${names(mine)} vs ${names(theirs)}`
 
 				return (
 					<div

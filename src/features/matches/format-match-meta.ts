@@ -1,3 +1,5 @@
+import { durationLabel } from "../../lib/duration-label"
+
 const clock = new Intl.DateTimeFormat("cs-CZ", {
 	timeZone: "Europe/Prague",
 	hour: "numeric",
@@ -18,5 +20,5 @@ export const formatMatchMeta = ({
 	[
 		clock.format(playedAt),
 		mode === "1v1" ? "1 na 1" : "2 na 2",
-		...(durationMs === null ? [] : [`${Math.round(durationMs / 60_000)} min`]),
+		...(durationMs === null ? [] : [durationLabel(durationMs)]),
 	].join(" · ")

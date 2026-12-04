@@ -43,7 +43,7 @@ export const ProfileRelations = ({
 					playerId={bestTeammate.playerId}
 					name={bestTeammate.name}
 					label="Nejlepší spoluhráč"
-					figure={`${bestTeammate.won} z ${bestTeammate.played} výher`}
+					figure={`${bestTeammate.won} z ${bestTeammate.played} vyhraných`}
 				/>
 			)}
 			{toughestOpponent && (
