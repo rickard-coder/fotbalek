@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LogIn, Moon, Sun } from "lucide-react"
+import { useId } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,6 +22,7 @@ const NO_PASSKEY = "Nemáš účet nebo passkey? Potřebuješ pozvánku od koleg
 export const AppHeader = () => {
 	const { theme, toggle } = useTheme()
 	const me = useMe()
+	const hintId = useId()
 	const queryClient = useQueryClient()
 
 	const signIn = async () => {
@@ -94,12 +96,15 @@ export const AppHeader = () => {
 								</Button>
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="end" className="w-64">
-								<DropdownMenuItem onSelect={signIn}>
+								<DropdownMenuItem onSelect={signIn} aria-describedby={hintId}>
 									<LogIn />
 									Přihlásit passkeyem
 								</DropdownMenuItem>
 								<DropdownMenuSeparator />
-								<p className="px-2 py-1.5 text-xs text-muted-foreground">
+								<p
+									id={hintId}
+									className="px-2 py-1.5 text-xs text-muted-foreground"
+								>
 									Nemáš účet? Otevři pozvánku, kterou ti poslal kolega.
 								</p>
 							</DropdownMenuContent>
