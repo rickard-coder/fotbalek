@@ -7,7 +7,7 @@ import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { formatClock } from "@/lib/format"
 import { leadLine } from "@/lib/lead-line"
-import { LIVE_POLL_MS } from "@/lib/polling"
+import { LIVE_POLL_MS, PAUSED_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
@@ -35,8 +35,12 @@ export const LivePage = () => {
 				incoming: await response.json(),
 			})
 		},
-		refetchInterval: (query) =>
-			query.state.data?.status === "live" ? LIVE_POLL_MS : false,
+		refetchInterval: (query) => {
+			if (query.state.status === "error") return false
+			const status = query.state.data?.status
+			if (status === "live") return LIVE_POLL_MS
+			return status === "paused" ? PAUSED_POLL_MS : false
+		},
 		retry: false,
 	})
 	const match = query.data
