@@ -584,6 +584,32 @@ describe("purgeDeleted", () => {
 		expect(await leaderboard()).toEqual(ranked)
 	})
 
+	it("splits an old merge even after one of its moved matches was purged", async () => {
+		const source = await createPlayer("Sloučený Dávno")
+		const target = await createPlayer("Hlavní Dávno")
+		const rival = await createPlayer("Soupeř Dávno")
+		const kept = await recordMatch(source, rival)
+		const gone = await recordMatch(rival, source)
+		const { changeId } = await send(`/api/players/${source}/merge`, "POST", {
+			intoId: target,
+		})
+		await send(`/api/matches/${gone}`, "DELETE")
+		const { deletedAt } = (await matchRow(gone))!
+		await purgeDeleted({ db, now: deletedAt! + 31 * DAY_MS })
+
+		const response = await undo(changeId!)
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(gone)).toBeUndefined()
+		expect(
+			await db
+				.select({ playerId: matchPlayer.playerId })
+				.from(matchPlayer)
+				.where(and(eq(matchPlayer.matchId, kept), eq(matchPlayer.side, "blue")))
+				.get(),
+		).toEqual({ playerId: source })
+	})
+
 	it("runs from the daily cron", async () => {
 		const id = await createPlayer("Cron")
 		await send(`/api/players/${id}`, "DELETE")

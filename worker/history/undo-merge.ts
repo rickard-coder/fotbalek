@@ -59,12 +59,16 @@ const checkMovedRows = async ({
 	])
 	const seatedNow = new Set(seated.map(seatKey))
 	const enteredNow = new Set(entered.map(entrantKey))
-	if (
-		!seats.every((seat) => seatedNow.has(seatKey(seat))) ||
-		!entrants.every((row) => enteredNow.has(entrantKey(row)))
-	) {
-		throw new Refusal(409, STALE_VERSION)
-	}
+	const remaining = new Set(seated.map((seat) => seat.matchId))
+	const existing = new Set(entered.map((row) => row.id))
+	const moved =
+		seats.every(
+			(seat) => !remaining.has(seat.matchId) || seatedNow.has(seatKey(seat)),
+		) &&
+		entrants.every(
+			(row) => !existing.has(row.id) || enteredNow.has(entrantKey(row)),
+		)
+	if (!moved) throw new Refusal(409, STALE_VERSION)
 }
 
 const merged = (snapshot: Snapshot | null) => {
