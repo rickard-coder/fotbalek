@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ApiError, failure } from "@/lib/api"
 import { authClient } from "@/lib/auth-client"
+import { authErrorMessage } from "@/lib/auth-error-message"
 
 type RedeemInviteParams = {
 	token: string
@@ -34,7 +35,10 @@ export const addPasskey = async ({ name }: AddPasskeyParams) => {
 	if (result?.error) {
 		throw new ApiError({
 			status: 400,
-			message: result.error.message ?? "Passkey se nepřidal.",
+			message: authErrorMessage({
+				code: "code" in result.error ? result.error.code : undefined,
+				fallback: "Passkey se nepřidal.",
+			}),
 		})
 	}
 }

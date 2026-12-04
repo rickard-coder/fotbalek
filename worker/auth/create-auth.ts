@@ -16,7 +16,8 @@ export const createAuth = (env: Env) => {
 		basePath: "/api/auth",
 		secret: env.BETTER_AUTH_SECRET,
 		database: drizzleAdapter(getDb(env), { provider: "sqlite", schema }),
-		session: { expiresIn: SESSION_LIFETIME_S },
+		// Adding a passkey needs a fresh session, and without passwords nobody can refresh an old one.
+		session: { expiresIn: SESSION_LIFETIME_S, freshAge: 0 },
 		plugins: [
 			passkey({
 				rpID: appUrl.hostname,

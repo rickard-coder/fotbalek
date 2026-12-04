@@ -636,4 +636,22 @@ describe("session", () => {
 			authenticatorSelection: { residentKey: "required" },
 		})
 	})
+
+	it("can add a passkey from a session that is days old", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Starší",
+		})
+		await db
+			.update(session)
+			.set({ createdAt: new Date(Date.now() - 3 * DAY_MS) })
+			.where(eq(session.userId, member.userId))
+
+		const response = await apiRequest({
+			path: "/api/auth/passkey/generate-register-options",
+			cookie: member.cookie,
+		})
+
+		expect(response.status).toBe(200)
+	})
 })
