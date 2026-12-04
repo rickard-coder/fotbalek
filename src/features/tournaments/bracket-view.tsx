@@ -82,6 +82,7 @@ export const BracketView = ({
 										{(["a", "b"] as const).map((side) => {
 											const entry = nameOf(slot, side)
 											const won = entry.id !== null && slot.winner === entry.id
+											const score = side === "a" ? slot.scoreA : slot.scoreB
 											const content = (
 												<>
 													{entry.seed > 0 && (
@@ -101,6 +102,16 @@ export const BracketView = ({
 													>
 														{entry.text}
 													</span>
+													{score !== null && (
+														<span
+															className={cn(
+																"ml-auto font-mono",
+																won && "font-semibold",
+															)}
+														>
+															{score}
+														</span>
+													)}
 												</>
 											)
 											const className = cn(
