@@ -8,6 +8,9 @@ import { AppLayout } from "@/components/app-layout"
 import { ComingSoon } from "@/components/coming-soon"
 import { HomePage } from "@/features/home/home-page"
 import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page"
+import { LivePage } from "@/features/live/live-page"
+import { NewMatchPage } from "@/features/match-setup/new-match-page"
+import { RecordResultPage } from "@/features/matches/record-result-page"
 import { ProfilePage } from "@/features/players/profile-page"
 
 const rootRoute = createRootRoute({
@@ -50,11 +53,20 @@ const editMatchRoute = createRoute({
 	...comingSoon,
 	path: "/zapasy/$id/upravit",
 })
-const newMatchRoute = createRoute({ ...comingSoon, path: "/zapas/novy" })
-const liveMatchRoute = createRoute({ ...comingSoon, path: "/zapas/zivy/$id" })
+const newMatchRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/zapas/novy",
+	component: NewMatchPage,
+})
+const liveMatchRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/zapas/zivy/$id",
+	component: LivePage,
+})
 const recordResultRoute = createRoute({
-	...comingSoon,
+	getParentRoute: () => rootRoute,
 	path: "/zapas/vysledek",
+	component: RecordResultPage,
 })
 const tournamentsRoute = createRoute({ ...comingSoon, path: "/turnaje" })
 const tournamentRoute = createRoute({ ...comingSoon, path: "/turnaje/$id" })

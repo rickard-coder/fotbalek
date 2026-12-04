@@ -1,0 +1,28 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
+import { toast } from "sonner"
+import { api, failure } from "@/lib/api"
+
+type StartLiveParams = {
+	mode: "1v1" | "2v2"
+	blue: string[]
+	orange: string[]
+}
+
+export const useStartLive = () => {
+	const navigate = useNavigate()
+	const queryClient = useQueryClient()
+
+	return useMutation({
+		mutationFn: async (params: StartLiveParams) => {
+			const response = await api.api.live.$post({ json: params })
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: async (match) => {
+			await queryClient.invalidateQueries({ queryKey: ["home"] })
+			await navigate({ to: "/zapas/zivy/$id", params: { id: match.id } })
+		},
+		onError: (error) => toast.error(error.message),
+	})
+}

@@ -1,0 +1,91 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
+import { toast } from "sonner"
+import { ApiError, api, failure } from "@/lib/api"
+import type { LiveMatch } from "@/lib/api-types"
+import { useUndoChange } from "@/lib/use-undo-change"
+
+type UseLiveActionsParams = { id: string }
+
+export const useLiveActions = ({ id }: UseLiveActionsParams) => {
+	const queryClient = useQueryClient()
+	const navigate = useNavigate()
+	const undo = useUndoChange()
+	const param = { id }
+
+	const settle = async (match: LiveMatch) => {
+		queryClient.setQueryData(["live", id], match)
+		await queryClient.invalidateQueries({ queryKey: ["home"] })
+	}
+
+	const refuse = async (error: Error) => {
+		toast.error(error.message)
+		if (error instanceof ApiError && error.status === 409) {
+			await queryClient.invalidateQueries({ queryKey: ["live", id] })
+		}
+	}
+
+	const goal = useMutation({
+		mutationFn: async (side: "blue" | "orange") => {
+			const response = await api.api.live[":id"].goal.$post({
+				param,
+				json: { side },
+			})
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: settle,
+		onError: refuse,
+	})
+
+	const undoGoal = useMutation({
+		mutationFn: async () => {
+			const response = await api.api.live[":id"]["undo-goal"].$post({ param })
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: settle,
+		onError: refuse,
+	})
+
+	const resume = useMutation({
+		mutationFn: async () => {
+			const response = await api.api.live[":id"].resume.$post({ param })
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: settle,
+		onError: refuse,
+	})
+
+	const pause = useMutation({
+		mutationFn: async () => {
+			const response = await api.api.live[":id"].pause.$post({ param })
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: async (match) => {
+			await settle(match)
+			await navigate({ to: "/" })
+		},
+		onError: refuse,
+	})
+
+	const cancel = useMutation({
+		mutationFn: async () => {
+			const response = await api.api.live[":id"].cancel.$post({ param })
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onSuccess: async ({ changeId }) => {
+			await navigate({ to: "/" })
+			await queryClient.invalidateQueries({ queryKey: ["home"] })
+			toast("Zápas zrušen.", {
+				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
+			})
+		},
+		onError: refuse,
+	})
+
+	return { goal, undoGoal, resume, pause, cancel }
+}

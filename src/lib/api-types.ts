@@ -8,3 +8,20 @@ export type PlayerProfile = InferResponseType<
 	(typeof api.api.players)[":id"]["profile"]["$get"],
 	200
 >
+export type PlayerListItem = InferResponseType<
+	typeof api.api.players.$get,
+	200
+>[number]
+export type MatchItem = InferResponseType<
+	(typeof api.api.matches)[":id"]["$get"],
+	200
+>
+export type HistoryItem = InferResponseType<
+	typeof api.api.history.$get,
+	200
+>[number]
+export type TournamentListItem = InferResponseType<
+	typeof api.api.tournaments.$get,
+	200
+>[number]
+export type Seat = LiveMatch["blue"][number]
