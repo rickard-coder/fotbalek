@@ -1,0 +1,49 @@
+export const START_RATING = 1000
+export const K = 32
+
+export type FinishedMatch = {
+	id: string
+	playedAt: number
+	mode: "1v1" | "2v2"
+	blue: string[]
+	orange: string[]
+	scoreBlue: number
+	scoreOrange: number
+	durationMs: number | null
+}
+
+export const inPlayOrder = (matches: FinishedMatch[]) =>
+	matches.toSorted(
+		(x, y) => x.playedAt - y.playedAt || x.id.localeCompare(y.id),
+	)
+
+type ComputeRatingsParams = { matches: FinishedMatch[] }
+
+export const computeRatings = ({ matches }: ComputeRatingsParams) => {
+	const ratings = new Map<string, number>()
+	const deltas = new Map<string, Map<string, number>>()
+	const ratingOf = (playerId: string) => ratings.get(playerId) ?? START_RATING
+	const teamRating = (team: string[]) =>
+		team.reduce((total, playerId) => total + ratingOf(playerId), 0) /
+		team.length
+
+	for (const match of inPlayOrder(matches)) {
+		const [winners, losers] =
+			match.scoreBlue > match.scoreOrange
+				? [match.blue, match.orange]
+				: [match.orange, match.blue]
+		const expected =
+			1 / (1 + 10 ** ((teamRating(losers) - teamRating(winners)) / 400))
+		const delta = K * (1 - expected)
+		const matchDeltas = new Map([
+			...winners.map((playerId) => [playerId, delta] as const),
+			...losers.map((playerId) => [playerId, -delta] as const),
+		])
+		for (const [playerId, change] of matchDeltas) {
+			ratings.set(playerId, ratingOf(playerId) + change)
+		}
+		deltas.set(match.id, matchDeltas)
+	}
+
+	return { ratings, deltas }
+}
