@@ -114,7 +114,7 @@ export const EditTournamentSheet = ({
 								<Button
 									variant="ghost"
 									size="icon"
-									aria-label={`Odebrat ${label}`}
+									aria-label={`Odebrat z turnaje: ${label}`}
 									disabled={actions.removeEntrant.isPending}
 									onClick={() => setRemoving({ id, label })}
 								>
@@ -144,12 +144,12 @@ export const EditTournamentSheet = ({
 					<AlertDialogContent>
 						<AlertDialogHeader>
 							<AlertDialogTitle>
-								Odebrat {removing?.label} z turnaje?
+								Odebrat z turnaje: {removing?.label}?
 							</AlertDialogTitle>
 							<AlertDialogDescription>
 								{tournament.bracketStarted
-									? "Pavouk už začal, takže zápasy, které mu zbývají, se hrají skrečem."
-									: "Jeho neodehrané zápasy zmizí, odehrané zůstanou v tabulce."}
+									? "Pavouk už začal, takže tento účastník zbývající zápasy prohraje skrečem."
+									: "Neodehrané zápasy tohoto účastníka zmizí, odehrané zůstanou v tabulce."}
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 						<AlertDialogFooter>
