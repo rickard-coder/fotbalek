@@ -51,7 +51,17 @@ export const EditTournamentSheet = ({
 
 	return (
 		<Sheet open={open} onOpenChange={onOpenChange}>
-			<SheetContent className="w-full gap-5 overflow-y-auto px-5 py-5 sm:max-w-md">
+			<SheetContent
+				className="w-full gap-5 overflow-y-auto px-5 py-5 sm:max-w-md"
+				onEscapeKeyDown={(event) => {
+					if (
+						event.target instanceof Element &&
+						event.target.closest('[data-picker-open="true"]')
+					) {
+						event.preventDefault()
+					}
+				}}
+			>
 				<SheetTitle>Upravit turnaj</SheetTitle>
 				<form
 					className="flex flex-col gap-3.5"

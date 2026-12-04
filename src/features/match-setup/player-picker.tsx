@@ -108,7 +108,7 @@ export const PlayerPicker = ({
 	const optionId = (index: number) => `${listId}-${index}`
 
 	return (
-		<div className="flex flex-col gap-1.5">
+		<div className="flex flex-col gap-1.5" data-picker-open={open}>
 			<Input
 				role="combobox"
 				aria-label={label}
