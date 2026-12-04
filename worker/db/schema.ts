@@ -116,7 +116,7 @@ export const match = sqliteTable(
 	(t) => [
 		index("match_played_at_idx").on(t.playedAt),
 		index("match_tournament_id_idx").on(t.tournamentId),
-		index("match_status_idx").on(t.status),
+		index("match_status_played_at_idx").on(t.status, t.playedAt, t.id),
 	],
 )
 
