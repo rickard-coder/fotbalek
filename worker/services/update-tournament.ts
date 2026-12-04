@@ -20,6 +20,8 @@ type UpdateTournamentParams = UpdateTournamentInput & {
 	id: string
 }
 
+export const FORMAT_LOCKED = "Formát jde změnit jen před prvním zápasem."
+
 const FORMAT_LABELS = {
 	round_robin: "každý s každým",
 	knockout: "pavouk",
@@ -37,7 +39,7 @@ export const updateTournament = async (params: UpdateTournamentParams) => {
 	const reformatted = format !== row.format
 	if (!renamed && !reformatted) return { id, version }
 	if (reformatted && matches.length > 0) {
-		throw new Refusal(409, "Formát jde změnit jen před prvním zápasem.")
+		throw new Refusal(409, FORMAT_LOCKED)
 	}
 	const renaming = `Turnaj ${row.name}${renamed ? ` přejmenován na ${name}` : ""}`
 	const saved = await saveTournament({

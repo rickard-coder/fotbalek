@@ -1178,6 +1178,115 @@ describe("undo", () => {
 	})
 })
 
+describe("undoing tournament changes", () => {
+	const tournamentChangeOf = async (id: string, action: string) =>
+		(await db
+			.select({ id: change.id })
+			.from(change)
+			.where(
+				and(
+					eq(change.entity, "tournament"),
+					eq(change.entityId, id),
+					eq(change.action, action),
+				),
+			)
+			.get())!.id
+
+	it("refuses undoing a format change once a match was played", async () => {
+		const id = await created({
+			name: "Vrácený formát",
+			format: "round_robin",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		await send(`/api/tournaments/${id}`, "PATCH", {
+			format: "knockout",
+			version: 1,
+		})
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Dana"] })
+
+		const response = await undo(await tournamentChangeOf(id, "update"))
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Formát jde změnit jen před prvním zápasem.",
+		})
+		expect((await detailOf(id)).tournament.format).toBe("knockout")
+	})
+
+	it("refuses undoing a bracket order once the bracket started", async () => {
+		const id = await created({
+			name: "Vrácené pořadí",
+			format: "knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		const before = await detailOf(id)
+		await send(`/api/tournaments/${id}/bracket-order`, "PUT", {
+			entrantIds: ["Dana", "Cyril", "Bára", "Adam"].map((label) =>
+				entrantOf(before, label),
+			),
+		})
+		await played({ tournamentId: id, blue: ["Dana"], orange: ["Adam"] })
+
+		const response = await undo(await tournamentChangeOf(id, "bracket-order"))
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: BRACKET_STARTED })
+	})
+
+	it("refuses undoing an added entrant once the bracket started", async () => {
+		const id = await created({
+			name: "Vrácený přírůstek",
+			format: "knockout",
+			entrants: singles("Adam", "Bára", "Cyril"),
+		})
+		await send(`/api/tournaments/${id}/entrants`, "POST", {
+			players: [ids.Dana],
+		})
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Dana"] })
+
+		const response = await undo(await tournamentChangeOf(id, "add-entrant"))
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: BRACKET_STARTED })
+		expect((await detailOf(id)).entrants).toHaveLength(4)
+	})
+
+	it("refuses undoing a withdrawal once the bracket started", async () => {
+		const id = await created({
+			name: "Vrácená skreč",
+			format: "knockout",
+			entrants: singles("Adam", "Bára", "Cyril", "Dana"),
+		})
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Dana"] })
+		await send(
+			`/api/tournaments/${id}/entrants/${entrantOf(await detailOf(id), "Bára")}`,
+			"DELETE",
+		)
+
+		const response = await undo(await tournamentChangeOf(id, "remove-entrant"))
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: BRACKET_STARTED })
+	})
+
+	it("undoes an added entrant during the group stage", async () => {
+		const id = await created({
+			name: "Vrácený ve skupině",
+			format: "round_robin",
+			entrants: singles("Adam", "Bára", "Cyril"),
+		})
+		await send(`/api/tournaments/${id}/entrants`, "POST", {
+			players: [ids.Dana],
+		})
+		await played({ tournamentId: id, blue: ["Adam"], orange: ["Bára"] })
+
+		const response = await undo(await tournamentChangeOf(id, "add-entrant"))
+
+		expect(response.status).toBe(200)
+		expect(pairsOf(await detailOf(id)).flat()).not.toContain("Dana")
+	})
+})
+
 describe("restore", () => {
 	it("refuses restoring a deleted tournament whose entrant was deleted since", async () => {
 		const [gone, stays] = await Promise.all(

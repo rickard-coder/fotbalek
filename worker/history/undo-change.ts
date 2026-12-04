@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { change } from "../db/schema"
 import { Refusal } from "../refusal"
+import { checkTournamentRestore } from "../services/check-tournament-restore"
 import { planMatchRestore } from "../services/plan-match-restore"
 import {
 	CANNOT_UNDO,
@@ -64,6 +65,9 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 	const undone = undoableOf(row)
 	const undo = UNDO_BY_ACTION[undone.action] ?? restoreBefore
 	const { action, before, after, writes } = await undo({ db, undone })
+	if (before.entity === "tournament" && after.entity === "tournament") {
+		await checkTournamentRestore({ db, current: before, restored: after })
+	}
 	const tournamentPlan =
 		before.entity === "match" && after.entity === "match"
 			? await planMatchRestore({ db, current: before, restored: after })
