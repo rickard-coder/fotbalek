@@ -388,6 +388,28 @@ describe("admin", () => {
 		])
 	})
 
+	it("voids the unused invites tied to a removed user", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Hanka",
+		})
+		const recoveryToken = await createRecoveryInvite(member.userId)
+		const joinToken = await createJoinInvite(member.cookie)
+
+		await removeAccess(member.userId)
+		const recovery = await redeem({ token: recoveryToken })
+		const join = await redeem({ token: joinToken, newPlayerName: "Hančin" })
+
+		expect(recovery.status).toBe(410)
+		expect(await recovery.json()).toMatchObject({
+			message: "Pozvánka už byla použita.",
+		})
+		expect(join.status).toBe(410)
+		expect(await join.json()).toMatchObject({
+			message: "Pozvánka už byla použita.",
+		})
+	})
+
 	it("does not let the admin remove their own access", async () => {
 		const response = await removeAccess(admin.userId)
 
