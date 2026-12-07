@@ -327,10 +327,18 @@ describe("2 na 1", () => {
 		const { id } = await recordHandicap(ids.Tereza!, [ids.Ondra!, ids.Adam!])
 
 		const tereza = await profileOf("Tereza")
-		expect(tereza.played).toBe(before.played)
-		expect(tereza.rating).toBe(before.rating)
+		const { recent: _recent, handicap: _handicap, ...stats } = tereza
+		const {
+			recent: _recentBefore,
+			handicap: handicapBefore,
+			...statsBefore
+		} = before
+		expect(stats).toEqual(statsBefore)
 		expect(tereza.recent[0]).toMatchObject({ id, mode: "2v1", won: true })
-		expect(tereza.handicap).toEqual({ won: 2, lost: 0 })
+		expect(tereza.handicap).toEqual({
+			won: (handicapBefore?.won ?? 0) + 1,
+			lost: handicapBefore?.lost ?? 0,
+		})
 		expect((await profileOf("Adam")).handicap).toEqual({ won: 0, lost: 1 })
 		expect((await profileOf("Bára")).handicap).toBeNull()
 	})

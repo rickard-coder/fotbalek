@@ -119,7 +119,9 @@ export const ProfilePage = () => {
 							<EloChart history={data.eloHistory} played={data.played} />
 						) : (
 							<p className="py-6 text-center text-sm text-muted-foreground">
-								Zatím žádný odehraný zápas.
+								{data.handicap
+									? "Zatím žádný zápas do žebříčku."
+									: "Zatím žádný odehraný zápas."}
 							</p>
 						)}
 					</section>

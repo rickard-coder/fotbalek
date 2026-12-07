@@ -1,5 +1,5 @@
 import type { Seat } from "@/lib/api-types"
-import type { Mode } from "../../lib/modes"
+import type { Mode } from "@/lib/modes"
 
 export type { Mode }
 export type Slots = (Seat | null)[]

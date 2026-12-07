@@ -595,6 +595,25 @@ describe("2 na 1 and tournaments", () => {
 		expect(await response.json()).toEqual({ message: NOT_IN_TOURNAMENT })
 	})
 
+	it("refuses starting a live 2 na 1 in a tournament", async () => {
+		const tournamentId = await createCup()
+
+		const response = await apiRequest({
+			path: "/api/live",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				mode: "2v1",
+				blue: [ids.Tereza, ids.Ondra],
+				orange: [ids.Filip],
+				tournamentId,
+			},
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: NOT_IN_TOURNAMENT })
+	})
+
 	it("refuses turning a tournament match into 2 na 1 while it stays in the tournament", async () => {
 		const tournamentId = await createCup()
 		const id = await recorded({
