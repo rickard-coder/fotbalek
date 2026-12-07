@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { History, Home, Trophy, Users } from "lucide-react"
+import { History, Home, TrendingUp, Trophy, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const ITEMS = [
@@ -7,6 +7,7 @@ const ITEMS = [
 	{ to: "/zapasy", label: "Zápasy", icon: History },
 	{ to: "/turnaje", label: "Turnaje", icon: Trophy },
 	{ to: "/hraci", label: "Hráči", icon: Users },
+	{ to: "/elo", label: "ELO", icon: TrendingUp },
 ] as const
 
 type AppNavProps = { placement: "top" | "bottom" }
@@ -19,7 +20,7 @@ export const AppNav = ({ placement }: AppNavProps) => {
 			aria-label="Hlavní menu"
 			className={cn(
 				bottom
-					? "grid grid-cols-4 border-t bg-background px-2 pt-1.5 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:hidden"
+					? "grid grid-cols-5 border-t bg-background px-2 pt-1.5 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:hidden"
 					: "hidden gap-1 md:flex",
 			)}
 		>

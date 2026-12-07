@@ -49,3 +49,33 @@ export const computeRatings = ({ matches }: ComputeRatingsParams) => {
 
 	return { ratings, deltas }
 }
+
+export type EloPoint = {
+	playerId: string
+	matchId: string
+	playedAt: number
+	rating: number
+}
+
+export const computeRatingHistory = ({
+	matches,
+}: ComputeRatingsParams): EloPoint[] => {
+	const { deltas } = computeRatings({ matches })
+	const ratings = new Map<string, number>()
+	const history: EloPoint[] = []
+	for (const match of inPlayOrder(matches)) {
+		const matchDeltas = deltas.get(match.id)
+		if (!matchDeltas) continue
+		for (const [playerId, change] of matchDeltas) {
+			const rating = (ratings.get(playerId) ?? START_RATING) + change
+			ratings.set(playerId, rating)
+			history.push({
+				playerId,
+				matchId: match.id,
+				playedAt: match.playedAt,
+				rating,
+			})
+		}
+	}
+	return history
+}

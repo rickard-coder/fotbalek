@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { finishedMatch } from "../__support__/finished-match"
-import { computeRatings } from "./elo"
+import { computeRatingHistory, computeRatings } from "./elo"
 
 describe("computeRatings", () => {
 	it("moves 16 points from loser to winner between two new players", () => {
@@ -89,5 +89,28 @@ describe("computeRatings", () => {
 		expect(computeRatings({ matches: [third, first, second] })).toEqual(
 			computeRatings({ matches: [first, second, third] }),
 		)
+	})
+})
+
+describe("computeRatingHistory", () => {
+	it("records the rating after every match in play order", () => {
+		const matches = [
+			finishedMatch({ id: "m1", playedAt: 1, blue: ["a"], orange: ["b"] }),
+			finishedMatch({ id: "m2", playedAt: 2, blue: ["c"], orange: ["d"] }),
+		]
+
+		const history = computeRatingHistory({ matches })
+
+		expect(history).toEqual([
+			{ playerId: "a", matchId: "m1", playedAt: 1, rating: 1016 },
+			{ playerId: "b", matchId: "m1", playedAt: 1, rating: 984 },
+			{ playerId: "c", matchId: "m2", playedAt: 2, rating: 1016 },
+			{ playerId: "d", matchId: "m2", playedAt: 2, rating: 984 },
+		])
+		const { ratings } = computeRatings({ matches })
+		for (const [playerId, rating] of ratings) {
+			const last = history.filter((point) => point.playerId === playerId).at(-1)
+			expect(last?.rating).toBe(rating)
+		}
 	})
 })
