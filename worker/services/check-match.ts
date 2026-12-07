@@ -1,12 +1,16 @@
 import { and, inArray, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { player } from "../db/schema"
-import { checkFinalScore, checkLineup } from "../domain/game-rules"
+import {
+	checkFinalScore,
+	checkLineup,
+	type MatchMode,
+} from "../domain/game-rules"
 import { Refusal } from "../refusal"
 
 type CheckSeatsParams = {
 	db: Db
-	mode: "1v1" | "2v2"
+	mode: MatchMode
 	blue: string[]
 	orange: string[]
 	keepHidden?: string[]

@@ -17,7 +17,7 @@ type Seat = { id: string; name: string }
 
 type LiveBody = {
 	id: string
-	mode: "1v1" | "2v2"
+	mode: "1v1" | "2v2" | "2v1"
 	status: "live" | "paused" | "finished"
 	scoreBlue: number
 	scoreOrange: number
@@ -30,7 +30,12 @@ type LiveBody = {
 
 type LiveListBody = { running: LiveBody | null; paused: LiveBody[] }
 
-type StartParams = { blue: string[]; orange: string[]; cookie?: string }
+type StartParams = {
+	mode?: string
+	blue: string[]
+	orange: string[]
+	cookie?: string
+}
 
 type InsertLiveParams = {
 	lastScoreAt: number | null
@@ -59,12 +64,17 @@ beforeAll(async () => {
 	}
 })
 
-const startMatch = ({ blue, orange, cookie = admin.cookie }: StartParams) =>
+const startMatch = ({
+	mode,
+	blue,
+	orange,
+	cookie = admin.cookie,
+}: StartParams) =>
 	apiRequest({
 		path: "/api/live",
 		method: "POST",
 		cookie,
-		body: { mode: blue.length === 2 ? "2v2" : "1v1", blue, orange },
+		body: { mode: mode ?? (blue.length === 2 ? "2v2" : "1v1"), blue, orange },
 	})
 
 const started = async (params: StartParams) => {
@@ -259,6 +269,25 @@ describe("goal", () => {
 			scoreBlue: 2,
 			scoreOrange: 1,
 			lastScoreAt: expect.any(Number),
+		})
+	})
+
+	it("finishes a 2 na 1 at 10 and stores it as 2 na 1", async () => {
+		const id = await started({
+			mode: "2v1",
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!],
+		})
+
+		for (let scored = 0; scored < 10; scored++) await goal(id, "blue")
+
+		const response = await apiRequest({ path: `/api/matches/${id}` })
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			mode: "2v1",
+			scoreBlue: 10,
+			scoreOrange: 0,
+			orange: [{ id: ids.Filip }],
 		})
 	})
 

@@ -1,7 +1,10 @@
 import { cn } from "@/lib/utils"
 import type { Mode } from "./slots"
 
-type ModeToggleProps = { value: Mode; onChange: (mode: Mode) => void }
+type ModeToggleProps = {
+	value: Mode
+	onChange: (mode: "1v1" | "2v2") => void
+}
 
 const OPTIONS = [
 	{ mode: "1v1", label: "1 na 1" },

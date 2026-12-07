@@ -11,7 +11,7 @@ import { planTournamentEdit } from "./plan-tournament-edit"
 import { seatsOf } from "./seats-of"
 
 export const recordMatchInput = z.object({
-	mode: z.enum(["1v1", "2v2"]),
+	mode: z.enum(match.mode.enumValues),
 	blue: z.array(z.string().min(1)),
 	orange: z.array(z.string().min(1)),
 	scoreBlue: z.number().int(),

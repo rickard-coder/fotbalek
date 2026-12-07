@@ -1,3 +1,4 @@
+import type { Mode } from "@/features/match-setup/slots"
 import { durationLabel } from "../../lib/duration-label"
 
 const clock = new Intl.DateTimeFormat("cs-CZ", {
@@ -7,7 +8,7 @@ const clock = new Intl.DateTimeFormat("cs-CZ", {
 })
 
 type FormatMatchMetaParams = {
-	mode: "1v1" | "2v2"
+	mode: Mode
 	playedAt: number
 	durationMs: number | null
 }

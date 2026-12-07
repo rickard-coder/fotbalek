@@ -1,10 +1,12 @@
+import type { MatchMode } from "./game-rules"
+
 export const START_RATING = 1000
 export const K = 32
 
 export type FinishedMatch = {
 	id: string
 	playedAt: number
-	mode: "1v1" | "2v2"
+	mode: MatchMode
 	blue: string[]
 	orange: string[]
 	scoreBlue: number

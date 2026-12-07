@@ -91,4 +91,31 @@ describe("checkLineup", () => {
 			checkLineup({ mode: "2v2", blue: ["a", "b"], orange: ["b", "c"] }),
 		).toEqual({ ok: false, message: "Hráč nemůže hrát za oba týmy." })
 	})
+
+	it("accepts the pair on either side in 2v1", () => {
+		expect(
+			checkLineup({ mode: "2v1", blue: ["a", "b"], orange: ["c"] }),
+		).toEqual({ ok: true })
+		expect(
+			checkLineup({ mode: "2v1", blue: ["a"], orange: ["b", "c"] }),
+		).toEqual({ ok: true })
+	})
+
+	it("refuses a 2v1 with even sides", () => {
+		const message =
+			"V zápase 2 na 1 hraje za jeden tým jeden hráč a za druhý dva."
+		expect(
+			checkLineup({ mode: "2v1", blue: ["a", "b"], orange: ["c", "d"] }),
+		).toEqual({ ok: false, message })
+		expect(checkLineup({ mode: "2v1", blue: ["a"], orange: ["b"] })).toEqual({
+			ok: false,
+			message,
+		})
+	})
+
+	it("refuses the solo player also in the pair in 2v1", () => {
+		expect(
+			checkLineup({ mode: "2v1", blue: ["a", "b"], orange: ["a"] }),
+		).toEqual({ ok: false, message: "Hráč nemůže hrát za oba týmy." })
+	})
 })

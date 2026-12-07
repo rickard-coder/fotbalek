@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { api, failure } from "@/lib/api"
+import type { Mode } from "./slots"
 
 type StartLiveParams = {
-	mode: "1v1" | "2v2"
+	mode: Mode
 	blue: string[]
 	orange: string[]
 }

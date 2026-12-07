@@ -1,15 +1,21 @@
 export const GOAL = 10
 
+export type MatchMode = "1v1" | "2v2" | "2v1"
+
 const LINEUPS = {
 	"1v1": {
-		size: 1,
+		sizes: [1, 1],
 		message: "V zápase 1 na 1 hraje za každý tým jeden hráč.",
 	},
 	"2v2": {
-		size: 2,
+		sizes: [2, 2],
 		message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
 	},
-}
+	"2v1": {
+		sizes: [1, 2],
+		message: "V zápase 2 na 1 hraje za jeden tým jeden hráč a za druhý dva.",
+	},
+} satisfies Record<MatchMode, { sizes: [number, number]; message: string }>
 
 const refuse = (message: string) => ({ ok: false, message }) as const
 
@@ -35,14 +41,17 @@ export const checkFinalScore = ({
 }
 
 type CheckLineupParams = {
-	mode: "1v1" | "2v2"
+	mode: MatchMode
 	blue: string[]
 	orange: string[]
 }
 
 export const checkLineup = ({ mode, blue, orange }: CheckLineupParams) => {
-	const { size, message } = LINEUPS[mode]
-	if (blue.length !== size || orange.length !== size) {
+	const { sizes, message } = LINEUPS[mode]
+	const [smaller, larger] = [blue.length, orange.length].toSorted(
+		(x, y) => x - y,
+	)
+	if (smaller !== sizes[0] || larger !== sizes[1]) {
 		return refuse(message)
 	}
 	if (

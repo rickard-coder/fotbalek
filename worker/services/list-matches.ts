@@ -7,7 +7,7 @@ import { MATCH_MISSING } from "./get-finished-match"
 import { olderThan } from "./older-than"
 
 export const listMatchesInput = z.object({
-	mode: z.enum(["1v1", "2v2"]).optional(),
+	mode: z.enum(match.mode.enumValues).optional(),
 	tournamentId: z.string().min(1).optional(),
 	tournament: z.literal("any").optional(),
 	before: z.coerce.number().int().positive().optional(),

@@ -8,7 +8,8 @@ import {
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
-const MODES = ["1v1", "2v2"] as const
+const MATCH_MODES = ["1v1", "2v2", "2v1"] as const
+const TOURNAMENT_MODES = ["1v1", "2v2"] as const
 const SIDES = ["blue", "orange"] as const
 
 const id = () =>
@@ -50,7 +51,7 @@ export const tournament = sqliteTable("tournament", {
 	format: text("format", {
 		enum: ["round_robin", "knockout", "group_knockout"],
 	}).notNull(),
-	mode: text("mode", { enum: MODES }).notNull(),
+	mode: text("mode", { enum: TOURNAMENT_MODES }).notNull(),
 	bracketOrder: text("bracket_order", { mode: "json" }).$type<string[]>(),
 	createdBy: text("created_by")
 		.notNull()
@@ -82,7 +83,7 @@ export const match = sqliteTable(
 	"match",
 	{
 		id: id(),
-		mode: text("mode", { enum: MODES }).notNull(),
+		mode: text("mode", { enum: MATCH_MODES }).notNull(),
 		status: text("status", { enum: ["live", "paused", "finished"] }).notNull(),
 		scoreBlue: integer("score_blue").notNull().default(0),
 		scoreOrange: integer("score_orange").notNull().default(0),

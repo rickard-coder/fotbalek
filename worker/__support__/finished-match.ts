@@ -18,7 +18,8 @@ export const finishedMatch = ({
 	({
 		id,
 		playedAt,
-		mode: blue.length === 2 ? "2v2" : "1v1",
+		mode:
+			blue.length !== orange.length ? "2v1" : blue.length === 2 ? "2v2" : "1v1",
 		blue,
 		orange,
 		scoreBlue,

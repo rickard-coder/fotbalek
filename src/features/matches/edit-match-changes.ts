@@ -1,8 +1,9 @@
+import type { Mode } from "@/features/match-setup/slots"
 import type { MatchItem } from "@/lib/api-types"
 import { fromLocalInput, toLocalInput } from "../../lib/local-datetime"
 
 type EditForm = {
-	mode: "1v1" | "2v2"
+	mode: Mode
 	blue: string[]
 	orange: string[]
 	scoreBlue: number

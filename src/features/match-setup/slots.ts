@@ -1,7 +1,7 @@
 import type { Seat } from "@/lib/api-types"
 
 export type Slots = (Seat | null)[]
-export type Mode = "1v1" | "2v2"
+export type Mode = "1v1" | "2v2" | "2v1"
 
 export const sizeOf = (mode: Mode) => (mode === "1v1" ? 1 : 2)
 

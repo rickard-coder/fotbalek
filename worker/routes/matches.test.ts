@@ -20,7 +20,7 @@ type Seat = { id: string; name: string }
 
 type MatchBody = {
 	id: string
-	mode: "1v1" | "2v2"
+	mode: "1v1" | "2v2" | "2v1"
 	scoreBlue: number
 	scoreOrange: number
 	playedAt: number
@@ -33,6 +33,7 @@ type MatchBody = {
 }
 
 type RecordParams = {
+	mode?: string
 	blue: string[]
 	orange: string[]
 	scoreBlue?: number
@@ -65,6 +66,7 @@ beforeAll(async () => {
 })
 
 const recordMatch = ({
+	mode,
 	blue,
 	orange,
 	scoreBlue = 10,
@@ -77,7 +79,7 @@ const recordMatch = ({
 		method: "POST",
 		cookie,
 		body: {
-			mode: blue.length === 2 ? "2v2" : "1v1",
+			mode: mode ?? (blue.length === 2 ? "2v2" : "1v1"),
 			blue,
 			orange,
 			scoreBlue,
@@ -116,6 +118,41 @@ const changesOf = (id: string) =>
 		.orderBy(change.at)
 
 describe("record", () => {
+	it("records a 2 na 1 with the pair on either side", async () => {
+		const pairBlue = await recorded({
+			mode: "2v1",
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!],
+		})
+		const pairOrange = await recorded({
+			mode: "2v1",
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!, ids.Filip!],
+		})
+
+		expect(await (await getMatch(pairBlue)).json()).toMatchObject({
+			mode: "2v1",
+			orange: [{ id: ids.Filip }],
+		})
+		expect(await (await getMatch(pairOrange)).json()).toMatchObject({
+			mode: "2v1",
+			blue: [{ id: ids.Tereza }],
+		})
+	})
+
+	it("refuses a 2 na 1 of two players a side", async () => {
+		const response = await recordMatch({
+			mode: "2v1",
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({
+			message: "V zápase 2 na 1 hraje za jeden tým jeden hráč a za druhý dva.",
+		})
+	})
+
 	it("needs a signed-in user", async () => {
 		const response = await recordMatch({
 			blue: [ids.Tereza!],
@@ -352,6 +389,24 @@ describe("record", () => {
 })
 
 describe("edit", () => {
+	it("turns a 2v2 into a 2 na 1 together with a lineup that fits", async () => {
+		const id = await recorded({
+			blue: [ids.Tereza!, ids.Filip!],
+			orange: [ids.Ondra!, ids.Adam!],
+		})
+
+		const response = await editMatch(id, {
+			mode: "2v1",
+			orange: [ids.Ondra],
+			version: 1,
+		})
+
+		expect(response.status).toBe(200)
+		const edited = await (await getMatch(id)).json<MatchBody>()
+		expect(edited.mode).toBe("2v1")
+		expect(edited.orange.map((seat) => seat.id)).toEqual([ids.Ondra])
+	})
+
 	it("turns a 1v1 into a 2v2 together with a lineup that fits", async () => {
 		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
 
@@ -583,6 +638,19 @@ describe("list", () => {
 			.filter((id) => tied.includes(id))
 		expect(first).toHaveLength(50)
 		expect(seen.toSorted()).toEqual(tied.toSorted())
+	})
+
+	it("lists only 2 na 1 matches for ?mode=2v1", async () => {
+		const handicap = await recorded({
+			mode: "2v1",
+			blue: [ids.Adam!],
+			orange: [ids.Tereza!, ids.Ondra!],
+		})
+
+		const listed = await listMatches("?mode=2v1")
+
+		expect(listed.map((found) => found.id)).toContain(handicap)
+		expect(listed.every((found) => found.mode === "2v1")).toBe(true)
 	})
 
 	it("lists finished matches newest first, by mode and page", async () => {
