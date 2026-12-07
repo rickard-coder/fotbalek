@@ -30,6 +30,7 @@ export const getTournament = async ({ db, id }: GetTournamentParams) => {
 			name: row.name,
 			format: row.format,
 			mode: row.mode,
+			createdBy: row.createdBy,
 			bracketOrder: row.bracketOrder,
 			createdAt: row.createdAt,
 			version: snapshot.version,

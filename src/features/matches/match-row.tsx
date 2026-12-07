@@ -13,8 +13,10 @@ import {
 import { useStartLive } from "@/features/match-setup/use-start-live"
 import type { MatchItem } from "@/lib/api-types"
 import { matchSummary } from "@/lib/match-summary"
+import { mayChangeMatch } from "@/lib/permissions"
 import { teamLabel } from "@/lib/team-label"
 import { cn } from "@/lib/utils"
+import type { Viewer } from "../../../worker/domain/permissions"
 import { AssignTournamentDialog } from "./assign-tournament-dialog"
 import { DeleteMatchDialog } from "./delete-match-dialog"
 import { formatMatchMeta } from "./format-match-meta"
@@ -47,17 +49,15 @@ const TeamLine = ({ color, names, score, won }: TeamLineProps) => (
 type MatchRowProps = {
 	match: MatchItem
 	tournamentName: string | null
-	signedIn: boolean
+	viewer: Viewer | null | undefined
 }
 
 const joined = (seats: { name: string }[]) =>
 	teamLabel(seats.map((seat) => seat.name))
 
-export const MatchRow = ({
-	match,
-	tournamentName,
-	signedIn,
-}: MatchRowProps) => {
+export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
+	const signedIn = viewer != null
+	const canChange = mayChangeMatch({ viewer, match })
 	const [assigning, setAssigning] = useState(false)
 	const [deleting, setDeleting] = useState(false)
 	const rematch = useStartLive()
@@ -104,13 +104,15 @@ export const MatchRow = ({
 							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
-							<DropdownMenuItem asChild>
-								<Link to="/zapasy/$id/upravit" params={{ id: match.id }}>
-									<Pencil />
-									Upravit zápas
-								</Link>
-							</DropdownMenuItem>
-							{match.mode !== "2v1" && (
+							{canChange && (
+								<DropdownMenuItem asChild>
+									<Link to="/zapasy/$id/upravit" params={{ id: match.id }}>
+										<Pencil />
+										Upravit zápas
+									</Link>
+								</DropdownMenuItem>
+							)}
+							{canChange && match.mode !== "2v1" && (
 								<DropdownMenuItem onSelect={() => setAssigning(true)}>
 									<Trophy />
 									Přiřadit k turnaji
@@ -128,14 +130,18 @@ export const MatchRow = ({
 								<RotateCcw />
 								Hrát odvetu
 							</DropdownMenuItem>
-							<DropdownMenuSeparator />
-							<DropdownMenuItem
-								variant="destructive"
-								onSelect={() => setDeleting(true)}
-							>
-								<Trash2 />
-								Smazat
-							</DropdownMenuItem>
+							{canChange && (
+								<>
+									<DropdownMenuSeparator />
+									<DropdownMenuItem
+										variant="destructive"
+										onSelect={() => setDeleting(true)}
+									>
+										<Trash2 />
+										Smazat
+									</DropdownMenuItem>
+								</>
+							)}
 						</DropdownMenuContent>
 					</DropdownMenu>
 					<AssignTournamentDialog

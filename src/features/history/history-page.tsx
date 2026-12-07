@@ -5,13 +5,11 @@ import { Button } from "@/components/ui/button"
 import { api, failure } from "@/lib/api"
 import { groupByDay } from "@/lib/group-by-day"
 import { nextCursor, type PageCursor } from "@/lib/page-cursor"
-import { useMe } from "@/lib/use-me"
 import { useUndoChange } from "@/lib/use-undo-change"
 import { actionIcon, undoLabel } from "./action-display"
 import { whenLabel } from "./when-label"
 
 export const HistoryPage = () => {
-	const me = useMe()
 	const undo = useUndoChange()
 	const list = useInfiniteQuery({
 		queryKey: ["history"],
@@ -81,7 +79,7 @@ export const HistoryPage = () => {
 										{entry.actorName} · {whenLabel({ at: entry.at, now })}
 									</span>
 								</span>
-								{me.data && entry.undoable && (
+								{entry.canUndo && (
 									<Button
 										variant="outline"
 										size="sm"

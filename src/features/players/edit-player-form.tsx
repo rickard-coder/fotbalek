@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/select"
 import { api, failure } from "@/lib/api"
 import type { PlayerListItem } from "@/lib/api-types"
+import { mayEditPlayer } from "@/lib/permissions"
+import { useMe } from "@/lib/use-me"
 import { useUndoChange } from "@/lib/use-undo-change"
 
 type EditPlayerFormProps = {
@@ -39,6 +41,7 @@ export const EditPlayerForm = ({
 	const queryClient = useQueryClient()
 	const undo = useUndoChange()
 	const [name, setName] = useState(player.name)
+	const me = useMe()
 	const [intoId, setIntoId] = useState("")
 	const [confirmingDelete, setConfirmingDelete] = useState(false)
 	const target = players.find((other) => other.id === intoId)
@@ -123,7 +126,11 @@ export const EditPlayerForm = ({
 					</SelectTrigger>
 					<SelectContent>
 						{players
-							.filter((other) => other.id !== player.id)
+							.filter(
+								(other) =>
+									other.id !== player.id &&
+									mayEditPlayer({ viewer: me.data, player: other }),
+							)
 							.map((other) => (
 								<SelectItem key={other.id} value={other.id}>
 									{other.name}

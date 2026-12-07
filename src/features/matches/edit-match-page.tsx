@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "@tanstack/react-router"
 import { ApiError, api, failure } from "@/lib/api"
+import { matchVerdict } from "@/lib/permissions"
 import { useMe } from "@/lib/use-me"
 import { EditMatchForm } from "./edit-match-form"
 
@@ -33,6 +34,18 @@ export const EditMatchPage = () => {
 				<p className="text-sm text-muted-foreground">
 					{missing ? "Tenhle zápas už není." : query.error.message}
 				</p>
+				<Link to="/zapasy" className="text-sm underline">
+					Zpět na zápasy
+				</Link>
+			</div>
+		)
+	}
+
+	const verdict = matchVerdict({ viewer: me.data, match: query.data })
+	if (!verdict.ok) {
+		return (
+			<div className="flex flex-col items-center gap-3 py-16 text-center">
+				<p className="text-sm text-muted-foreground">{verdict.message}</p>
 				<Link to="/zapasy" className="text-sm underline">
 					Zpět na zápasy
 				</Link>

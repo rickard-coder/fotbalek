@@ -45,6 +45,7 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 		id: row.id,
 		mode: row.mode,
 		status: row.status,
+		createdBy: row.createdBy,
 		scoreBlue: row.scoreBlue,
 		scoreOrange: row.scoreOrange,
 		goalLog: row.goalLog,

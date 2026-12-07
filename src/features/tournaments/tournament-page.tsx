@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { TournamentDetail } from "@/lib/api-types"
 import { copyText } from "@/lib/copy-text"
+import { mayRunTournament } from "@/lib/permissions"
 import { plural } from "@/lib/plural"
 import { useMe } from "@/lib/use-me"
 import { BracketView } from "./bracket-view"
@@ -21,6 +22,10 @@ type TournamentLoadedProps = { detail: TournamentDetail }
 const TournamentLoaded = ({ detail }: TournamentLoadedProps) => {
 	const me = useMe()
 	const [editing, setEditing] = useState(false)
+	const canRun = mayRunTournament({
+		viewer: me.data,
+		tournament: detail.tournament,
+	})
 	const { tournament, entrants, standings, schedule, bracket, groupProgress } =
 		detail
 	const play = usePlayPairing({ tournament, entrants })
@@ -94,7 +99,7 @@ const TournamentLoaded = ({ detail }: TournamentLoadedProps) => {
 						<Link2 />
 						Sdílet odkaz
 					</Button>
-					{me.data && (
+					{canRun && (
 						<Button variant="outline" onClick={() => setEditing(true)}>
 							<Pencil />
 							Upravit
@@ -173,9 +178,7 @@ const TournamentLoaded = ({ detail }: TournamentLoadedProps) => {
 						<BracketView
 							bracket={bracket}
 							entrants={entrants}
-							editable={
-								me.data != null && !tournament.bracketStarted && groupDone
-							}
+							editable={canRun && !tournament.bracketStarted && groupDone}
 							onReorder={(entrantIds) =>
 								actions.setBracketOrder.mutate({ entrantIds })
 							}
@@ -183,7 +186,7 @@ const TournamentLoaded = ({ detail }: TournamentLoadedProps) => {
 					</section>
 				)}
 			</div>
-			{me.data && (
+			{canRun && (
 				<EditTournamentSheet
 					open={editing}
 					onOpenChange={setEditing}

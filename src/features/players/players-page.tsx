@@ -7,6 +7,7 @@ import { filterPlayers } from "@/features/match-setup/name-filter"
 import { usePlayers } from "@/features/match-setup/use-players"
 import type { PlayerListItem } from "@/lib/api-types"
 import { initialsOf } from "@/lib/initials"
+import { mayEditPlayer } from "@/lib/permissions"
 import { useMe } from "@/lib/use-me"
 import { AddPlayerDialog } from "./add-player-dialog"
 import { EditPlayerSheet } from "./edit-player-sheet"
@@ -60,7 +61,7 @@ export const PlayersPage = () => {
 								<span className="text-xs text-muted-foreground">Má účet</span>
 							)}
 						</div>
-						{me.data && (
+						{mayEditPlayer({ viewer: me.data, player }) && (
 							<Button
 								variant="ghost"
 								size="icon"

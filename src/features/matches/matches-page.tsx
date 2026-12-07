@@ -111,7 +111,7 @@ export const MatchesPage = () => {
 									? (tournamentNames.get(match.tournamentId) ?? "Turnaj")
 									: null
 							}
-							signedIn={Boolean(me.data)}
+							viewer={me.data}
 						/>
 					))}
 				</section>

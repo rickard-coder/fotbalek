@@ -62,6 +62,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 		playedAt: row.playedAt,
 		durationMs: row.durationMs,
 		tournamentId: row.tournamentId,
+		createdBy: row.createdBy,
 		version: row.version,
 		blue: sideOf(row.id, "blue"),
 		orange: sideOf(row.id, "orange"),

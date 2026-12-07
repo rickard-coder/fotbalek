@@ -8,6 +8,7 @@ import type { LiveMatch } from "@/lib/api-types"
 import { formatClock } from "@/lib/format"
 import { leadLine } from "@/lib/lead-line"
 import { modeLabel } from "@/lib/modes"
+import { mayCancelLive } from "@/lib/permissions"
 import { LIVE_POLL_MS, PAUSED_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
@@ -199,10 +200,12 @@ export const LivePage = () => {
 							Přerušit
 						</Button>
 					)}
-					<CancelMatchDialog
-						disabled={actions.cancel.isPending}
-						onConfirm={() => actions.cancel.mutate()}
-					/>
+					{mayCancelLive({ viewer: me.data, match }) && (
+						<CancelMatchDialog
+							disabled={actions.cancel.isPending}
+							onConfirm={() => actions.cancel.mutate()}
+						/>
+					)}
 				</div>
 			)}
 		</>

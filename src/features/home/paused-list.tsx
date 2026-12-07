@@ -6,6 +6,7 @@ import { CancelMatchDialog } from "@/features/live/cancel-match-dialog"
 import { api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { formatScore } from "@/lib/format"
+import { mayCancelLive } from "@/lib/permissions"
 import { useMe } from "@/lib/use-me"
 import { useUndoChange } from "@/lib/use-undo-change"
 import { teamNames } from "./team-names"
@@ -69,13 +70,15 @@ export const PausedList = ({ matches }: PausedListProps) => {
 					</span>
 					{me.data && (
 						<div className="ml-auto flex items-center gap-2.5">
-							<CancelMatchDialog
-								compact
-								label="Zrušit"
-								ariaLabel={`Zrušit: ${nameOf(match)}`}
-								disabled={cancel.isPending}
-								onConfirm={() => cancel.mutate(match.id)}
-							/>
+							{mayCancelLive({ viewer: me.data, match }) && (
+								<CancelMatchDialog
+									compact
+									label="Zrušit"
+									ariaLabel={`Zrušit: ${nameOf(match)}`}
+									disabled={cancel.isPending}
+									onConfirm={() => cancel.mutate(match.id)}
+								/>
+							)}
 							<Button
 								variant="outline"
 								size="sm"
