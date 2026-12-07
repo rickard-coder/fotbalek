@@ -1,7 +1,7 @@
 import type { Db } from "../db/get-db"
 import { inPlayOrder, START_RATING } from "../domain/elo"
 import { initialsOf } from "../domain/initials"
-import { playerStats } from "../domain/player-stats"
+import { handicapRecord, playerStats } from "../domain/player-stats"
 import { Refusal } from "../refusal"
 import { loadRanking } from "./list-leaderboard"
 
@@ -11,7 +11,9 @@ type PlayerRef = { playerId: string }
 const RECENT_LENGTH = 3
 
 export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
-	const { players, matches, ratings, deltas, rows } = await loadRanking({ db })
+	const { players, matches, ranked, ratings, deltas, rows } = await loadRanking(
+		{ db },
+	)
 	const found = players.find(
 		(candidate) => candidate.id === id && candidate.deletedAt === null,
 	)
@@ -21,7 +23,7 @@ export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
 		playerIds.map((playerId) => ({ id: playerId, name: names.get(playerId)! }))
 	const named = <Ref extends PlayerRef>(ref: Ref | null) =>
 		ref && { ...ref, name: names.get(ref.playerId)! }
-	const stats = playerStats({ playerId: id, matches, ratings, deltas })
+	const stats = playerStats({ playerId: id, matches: ranked, ratings, deltas })
 	const recent = inPlayOrder(matches)
 		.filter((played) => [...played.blue, ...played.orange].includes(id))
 		.slice(-RECENT_LENGTH)
@@ -36,6 +38,7 @@ export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
 		eloHistory: stats.eloHistory.map((rating) => Math.round(rating)),
 		bestTeammate: named(stats.bestTeammate),
 		toughestOpponent: named(stats.toughestOpponent),
+		handicap: handicapRecord({ playerId: id, matches }),
 		recent: recent.map((played) => ({
 			id: played.id,
 			mode: played.mode,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { finishedMatch } from "../__support__/finished-match"
 import { computeRatings, type FinishedMatch } from "./elo"
-import { leaderboard, playerStats } from "./player-stats"
+import { handicapRecord, leaderboard, playerStats } from "./player-stats"
 
 type StatsOfParams = { playerId: string; matches: FinishedMatch[] }
 
@@ -368,5 +368,63 @@ describe("leaderboard", () => {
 				matches,
 			}).map(({ playerId }) => playerId),
 		).toEqual(["b", "a"])
+	})
+})
+
+describe("handicapRecord", () => {
+	it("counts a player's 2 na 1 wins and losses from their own side", () => {
+		const matches = [
+			duel({
+				id: "h1",
+				playedAt: 1,
+				blue: ["solo"],
+				orange: ["a", "b"],
+				blueWins: true,
+			}),
+			duel({
+				id: "h2",
+				playedAt: 2,
+				blue: ["solo"],
+				orange: ["a", "b"],
+				blueWins: true,
+			}),
+			duel({
+				id: "h3",
+				playedAt: 3,
+				blue: ["solo"],
+				orange: ["a", "b"],
+				blueWins: false,
+			}),
+			duel({
+				id: "d1",
+				playedAt: 4,
+				blue: ["solo"],
+				orange: ["a"],
+				blueWins: true,
+			}),
+		]
+
+		expect(handicapRecord({ playerId: "solo", matches })).toEqual({
+			won: 2,
+			lost: 1,
+		})
+		expect(handicapRecord({ playerId: "a", matches })).toEqual({
+			won: 1,
+			lost: 2,
+		})
+	})
+
+	it("is null without a 2 na 1 game", () => {
+		const matches = [
+			duel({
+				id: "d1",
+				playedAt: 1,
+				blue: ["solo"],
+				orange: ["a"],
+				blueWins: true,
+			}),
+		]
+
+		expect(handicapRecord({ playerId: "solo", matches })).toBeNull()
 	})
 })

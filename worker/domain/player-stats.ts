@@ -135,6 +135,24 @@ export const playerStats = ({
 	}
 }
 
+export const isRanked = (match: Pick<FinishedMatch, "mode">) =>
+	match.mode !== "2v1"
+
+type HandicapRecordParams = { playerId: string; matches: FinishedMatch[] }
+
+export const handicapRecord = ({ playerId, matches }: HandicapRecordParams) => {
+	const games = matches
+		.filter(
+			(match) =>
+				!isRanked(match) &&
+				(match.blue.includes(playerId) || match.orange.includes(playerId)),
+		)
+		.map((match) => gameOf({ playerId, match }))
+	if (games.length === 0) return null
+	const won = games.filter((game) => game.won).length
+	return { won, lost: games.length - won }
+}
+
 type LeaderboardParams = {
 	players: { id: string; name: string }[]
 	matches: FinishedMatch[]

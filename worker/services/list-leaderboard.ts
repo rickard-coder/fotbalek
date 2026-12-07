@@ -3,7 +3,7 @@ import type { Db } from "../db/get-db"
 import { change, player } from "../db/schema"
 import { computeRatings, type FinishedMatch } from "../domain/elo"
 import { initialsOf } from "../domain/initials"
-import { leaderboard } from "../domain/player-stats"
+import { isRanked, leaderboard } from "../domain/player-stats"
 import { loadFinishedMatches } from "./load-finished-matches"
 
 type LoadRankingParams = { db: Db }
@@ -49,12 +49,14 @@ const readRanking = async ({ db }: LoadRankingParams) => {
 	const visible = players.filter(
 		(found) => found.hiddenAt === null && found.deletedAt === null,
 	)
+	const ranked = matches.filter(isRanked)
 	return {
 		players,
 		visible,
 		matches,
-		...computeRatings({ matches }),
-		rows: rankPlayers({ visible, matches }),
+		ranked,
+		...computeRatings({ matches: ranked }),
+		rows: rankPlayers({ visible, matches: ranked }),
 	}
 }
 

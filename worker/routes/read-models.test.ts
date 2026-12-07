@@ -36,8 +36,10 @@ type ProfileBody = {
 	avgDurationMs: number | null
 	shortestMs: number | null
 	longestMs: number | null
+	handicap: { won: number; lost: number } | null
 	recent: {
 		id: string
+		mode: string
 		scoreBlue: number
 		scoreOrange: number
 		won: boolean
@@ -295,6 +297,58 @@ describe("after changes", () => {
 		expect(tereza.recent[0]!.blue).toContainEqual({
 			id: ids.Kuba,
 			name: "Kuba",
+		})
+	})
+})
+
+describe("2 na 1", () => {
+	const recordHandicap = (solo: string, pair: string[]) =>
+		send("/api/matches", "POST", {
+			mode: "2v1",
+			blue: [solo],
+			orange: pair,
+			scoreBlue: 10,
+			scoreOrange: 3,
+		})
+
+	it("moves no rating and no leaderboard row", async () => {
+		const before = await get<Row[]>("/api/leaderboard")
+
+		await recordHandicap(ids.Tereza!, [ids.Ondra!, ids.Filip!])
+
+		expect(await get<Row[]>("/api/leaderboard")).toEqual(before)
+	})
+
+	it("shows in the profile's recent matches and 2 na 1 record but not in its stats", async () => {
+		const profileOf = (name: string) =>
+			get<ProfileBody>(`/api/players/${ids[name]}/profile`)
+		const before = await profileOf("Tereza")
+
+		const { id } = await recordHandicap(ids.Tereza!, [ids.Ondra!, ids.Adam!])
+
+		const tereza = await profileOf("Tereza")
+		expect(tereza.played).toBe(before.played)
+		expect(tereza.rating).toBe(before.rating)
+		expect(tereza.recent[0]).toMatchObject({ id, mode: "2v1", won: true })
+		expect(tereza.handicap).toEqual({ won: 2, lost: 0 })
+		expect((await profileOf("Adam")).handicap).toEqual({ won: 0, lost: 1 })
+		expect((await profileOf("Bára")).handicap).toBeNull()
+	})
+
+	it("keeps a player who only played 2 na 1 off the leaderboard", async () => {
+		const { id: solo } = await send("/api/players", "POST", { name: "Sólista" })
+
+		await recordHandicap(solo, [ids.Adam!, ids.Bára!])
+
+		const rows = await get<Row[]>("/api/leaderboard")
+		expect(rows.map((row) => row.playerId)).not.toContain(solo)
+		expect(
+			await get<ProfileBody>(`/api/players/${solo}/profile`),
+		).toMatchObject({
+			rank: null,
+			played: 0,
+			rating: 1000,
+			handicap: { won: 1, lost: 0 },
 		})
 	})
 })
