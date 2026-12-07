@@ -8,6 +8,7 @@ import { AppLayout } from "@/components/app-layout"
 import { UsersPage } from "@/features/admin/users-page"
 import { AccountPage } from "@/features/auth/account-page"
 import { InvitePage } from "@/features/auth/invite-page"
+import { EloHistoryPage } from "@/features/elo/elo-history-page"
 import { HistoryPage } from "@/features/history/history-page"
 import { HomePage } from "@/features/home/home-page"
 import { LeaderboardPage } from "@/features/leaderboard/leaderboard-page"
@@ -44,6 +45,12 @@ const leaderboardRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/zebricek",
 	component: LeaderboardPage,
+})
+
+const eloHistoryRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/elo",
+	component: EloHistoryPage,
 })
 
 const profileRoute = createRoute({
@@ -121,6 +128,7 @@ const inviteRoute = createRoute({
 const routeTree = rootRoute.addChildren([
 	homeRoute,
 	leaderboardRoute,
+	eloHistoryRoute,
 	profileRoute,
 	matchesRoute,
 	editMatchRoute,
