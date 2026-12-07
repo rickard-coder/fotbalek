@@ -1,12 +1,13 @@
 import type { Db } from "../db/get-db"
-import { type Actor, changeInsert } from "../history/record-change"
+import { changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { getPlayer } from "./get-player"
+import { type Acting, permitPlayers } from "./permit"
 import { IN_PLAY, playerUsage } from "./player-usage"
 
-type DeletePlayerParams = { db: Db; actor: Actor; id: string }
+type DeletePlayerParams = { db: Db; actor: Acting; id: string }
 type PlanPlayerRemovalParams = { db: Db; snapshot: PlayerSnapshot }
 
 export const planPlayerRemoval = async ({
@@ -36,6 +37,7 @@ export const planPlayerRemoval = async ({
 }
 
 export const deletePlayer = async ({ db, actor, id }: DeletePlayerParams) => {
+	await permitPlayers({ db, actor, playerIds: [id] })
 	const before = await getPlayer({ db, id })
 	const { action, summary, after } = await planPlayerRemoval({
 		db,

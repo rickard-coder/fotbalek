@@ -1,11 +1,12 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { tournament } from "../db/schema"
-import type { Actor } from "../history/record-change"
+import { canRunTournament } from "../domain/permissions"
 import { STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
 import { checkTournamentName } from "./check-tournament-name"
 import { loadTournament } from "./load-tournament"
+import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
 export const updateTournamentInput = z.object({
@@ -17,7 +18,7 @@ export const updateTournamentInput = z.object({
 export type UpdateTournamentInput = z.infer<typeof updateTournamentInput>
 type UpdateTournamentParams = UpdateTournamentInput & {
 	db: Db
-	actor: Actor
+	actor: Acting
 	id: string
 }
 
@@ -32,6 +33,12 @@ const FORMAT_LABELS = {
 export const updateTournament = async (params: UpdateTournamentParams) => {
 	const { db, actor, id, version } = params
 	const { snapshot, matches } = await loadTournament({ db, id })
+	permit(
+		canRunTournament({
+			viewer: actor,
+			tournament: snapshot.rows.tournament[0],
+		}),
+	)
 	if (snapshot.version !== version) throw new Refusal(409, STALE_VERSION)
 	const [row] = snapshot.rows.tournament
 	const name =

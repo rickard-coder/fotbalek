@@ -2,12 +2,13 @@ import { and, eq, exists, inArray, or, type SQLWrapper, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { entrant, match, matchPlayer } from "../db/schema"
-import { type Actor, changeInsert } from "../history/record-change"
+import { changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { getPlayer } from "./get-player"
 import { moveEntrants, repointEntrants } from "./move-entrants"
+import { type Acting, permitPlayers } from "./permit"
 import { IN_PLAY, playerUsage } from "./player-usage"
 
 export const mergePlayersInput = z.object({ intoId: z.string().min(1) })
@@ -15,7 +16,7 @@ export const mergePlayersInput = z.object({ intoId: z.string().min(1) })
 export type MergePlayersInput = z.infer<typeof mergePlayersInput>
 type MergePlayersParams = MergePlayersInput & {
 	db: Db
-	actor: Actor
+	actor: Acting
 	id: string
 }
 type CheckMergeSourceParams = { db: Db; id: string }
@@ -74,6 +75,7 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 	if (id === intoId) {
 		throw new Refusal(400, "Hráče nejde sloučit se sebou samým.")
 	}
+	await permitPlayers({ db, actor, playerIds: [id, intoId] })
 	const before = await getPlayer({ db, id })
 	const into = await getPlayer({ db, id: intoId })
 	await checkMergeSource({ db, id })

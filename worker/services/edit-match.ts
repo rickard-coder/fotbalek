@@ -1,13 +1,15 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
+import { canChangeMatch } from "../domain/permissions"
 import { sameMembers } from "../domain/same-members"
 import { describeMatch } from "../history/describe-match"
-import { type Actor, changeInsert } from "../history/record-change"
+import { changeInsert } from "../history/record-change"
 import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { type MatchSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { checkMatch } from "./check-match"
 import { getFinishedMatch } from "./get-finished-match"
+import { type Acting, matchFactsOf, permit } from "./permit"
 import { placeInTournament } from "./place-in-tournament"
 import { planTournamentEdit } from "./plan-tournament-edit"
 import { durationMsOf, recordMatchInput } from "./record-match"
@@ -20,11 +22,18 @@ export const editMatchInput = recordMatchInput.partial().extend({
 })
 
 export type EditMatchInput = z.infer<typeof editMatchInput>
-type EditMatchParams = EditMatchInput & { db: Db; actor: Actor; id: string }
+type EditMatchParams = EditMatchInput & { db: Db; actor: Acting; id: string }
 
 export const editMatch = async (params: EditMatchParams) => {
 	const { db, actor, id, version } = params
 	const before = await getFinishedMatch({ db, id })
+	permit(
+		canChangeMatch({
+			viewer: actor,
+			match: matchFactsOf(before),
+			now: Date.now(),
+		}),
+	)
 	if (before.version !== version) throw new Refusal(409, STALE_VERSION)
 	const [row] = before.rows.match
 	const seated = lineupOf(before.rows.matchPlayer)

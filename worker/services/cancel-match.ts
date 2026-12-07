@@ -1,6 +1,7 @@
 import type { Db } from "../db/get-db"
+import { canCancelLive } from "../domain/permissions"
 import { describeMatch } from "../history/describe-match"
-import { type Actor, changeInsert } from "../history/record-change"
+import { changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import {
 	type MatchSnapshot,
@@ -8,9 +9,10 @@ import {
 	snapshotOf,
 } from "../history/snapshots"
 import { checkLiveStatus } from "./check-live-status"
+import { type Acting, matchFactsOf, permit } from "./permit"
 import { lineupOf } from "./seats-of"
 
-type CancelMatchParams = { db: Db; actor: Actor; id: string }
+type CancelMatchParams = { db: Db; actor: Acting; id: string }
 type StoppedSnapshotParams = {
 	snapshot: MatchSnapshot
 	now: number
@@ -48,6 +50,7 @@ export const cancelMatch = async ({ db, actor, id }: CancelMatchParams) => {
 		row: before?.rows.match[0],
 		allowed: ["live", "paused"],
 	})
+	permit(canCancelLive({ viewer: actor, match: matchFactsOf(before!) }))
 	const now = Date.now()
 	const after = stoppedSnapshot({ snapshot: before!, now, deletedAt: now })
 	const description = await describeMatch({

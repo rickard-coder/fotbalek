@@ -1,9 +1,10 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
+import { canRunTournament } from "../domain/permissions"
 import { sameMembers } from "../domain/same-members"
-import type { Actor } from "../history/record-change"
 import { Refusal } from "../refusal"
 import { BRACKET_STARTED, loadTournament } from "./load-tournament"
+import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
 export const setBracketOrderInput = z.object({
@@ -13,13 +14,19 @@ export const setBracketOrderInput = z.object({
 export type SetBracketOrderInput = z.infer<typeof setBracketOrderInput>
 type SetBracketOrderParams = SetBracketOrderInput & {
 	db: Db
-	actor: Actor
+	actor: Acting
 	id: string
 }
 
 export const setBracketOrder = async (params: SetBracketOrderParams) => {
 	const { db, actor, id, entrantIds } = params
 	const { snapshot, progress } = await loadTournament({ db, id })
+	permit(
+		canRunTournament({
+			viewer: actor,
+			tournament: snapshot.rows.tournament[0],
+		}),
+	)
 	const [row] = snapshot.rows.tournament
 	if (row.format === "round_robin") {
 		throw new Refusal(409, "Turnaj každý s každým nemá pavouka.")

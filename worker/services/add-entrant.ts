@@ -1,10 +1,11 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
-import type { Actor } from "../history/record-change"
+import { canRunTournament } from "../domain/permissions"
 import type { EntrantRow } from "../history/tournament-snapshot"
 import { Refusal } from "../refusal"
 import { checkEntrantPlayers } from "./check-entrant-players"
 import { BRACKET_STARTED, loadTournament } from "./load-tournament"
+import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
 export const addEntrantInput = z.object({
@@ -12,11 +13,17 @@ export const addEntrantInput = z.object({
 })
 
 export type AddEntrantInput = z.infer<typeof addEntrantInput>
-type AddEntrantParams = AddEntrantInput & { db: Db; actor: Actor; id: string }
+type AddEntrantParams = AddEntrantInput & { db: Db; actor: Acting; id: string }
 
 export const addEntrant = async (params: AddEntrantParams) => {
 	const { db, actor, id, players } = params
 	const { snapshot, entrants, progress } = await loadTournament({ db, id })
+	permit(
+		canRunTournament({
+			viewer: actor,
+			tournament: snapshot.rows.tournament[0],
+		}),
+	)
 	if (progress.bracketStarted) throw new Refusal(409, BRACKET_STARTED)
 	const [row] = snapshot.rows.tournament
 	const [label] = await checkEntrantPlayers({

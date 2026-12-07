@@ -1,12 +1,13 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { nameKey } from "../domain/name-key"
-import { type Actor, changeInsert } from "../history/record-change"
+import { changeInsert } from "../history/record-change"
 import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { checkPlayerName } from "./check-player-name"
 import { getPlayer } from "./get-player"
+import { type Acting, permitPlayers } from "./permit"
 
 export const renamePlayerInput = z.object({
 	name: z.string(),
@@ -16,12 +17,13 @@ export const renamePlayerInput = z.object({
 export type RenamePlayerInput = z.infer<typeof renamePlayerInput>
 type RenamePlayerParams = RenamePlayerInput & {
 	db: Db
-	actor: Actor
+	actor: Acting
 	id: string
 }
 
 export const renamePlayer = async (params: RenamePlayerParams) => {
 	const { db, actor, id, version } = params
+	await permitPlayers({ db, actor, playerIds: [id] })
 	const before = await getPlayer({ db, id })
 	if (before.version !== version) throw new Refusal(409, STALE_VERSION)
 	const name = await checkPlayerName({ db, name: params.name, exceptId: id })

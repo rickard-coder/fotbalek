@@ -1,13 +1,14 @@
 import type { Db } from "../db/get-db"
-import type { Actor } from "../history/record-change"
+import { canRunTournament } from "../domain/permissions"
 import { Refusal } from "../refusal"
 import { TOO_FEW_ENTRANTS } from "./check-entrant-players"
 import { loadTournament } from "./load-tournament"
+import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
 type RemoveEntrantParams = {
 	db: Db
-	actor: Actor
+	actor: Acting
 	id: string
 	entrantId: string
 }
@@ -19,6 +20,12 @@ export const removeEntrant = async ({
 	entrantId,
 }: RemoveEntrantParams) => {
 	const { snapshot, entrants, progress } = await loadTournament({ db, id })
+	permit(
+		canRunTournament({
+			viewer: actor,
+			tournament: snapshot.rows.tournament[0],
+		}),
+	)
 	const staying = entrants.filter((listed) => listed.removedAt === null)
 	const leaving = staying.find(
 		(listed) => listed.id === entrantId && listed.withdrawnAt === null,

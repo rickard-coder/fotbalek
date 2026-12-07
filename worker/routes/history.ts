@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { requireUser } from "../auth/require-user"
+import { getSessionUser, requireUser } from "../auth/require-user"
 import { getDb } from "../db/get-db"
 import type { Env } from "../env"
 import { undoChange } from "../history/undo-change"
@@ -11,7 +11,16 @@ export const history = new Hono<{ Bindings: Env }>()
 		"/",
 		validated({ target: "query", schema: listHistoryInput }),
 		async (c) =>
-			c.json(await listHistory({ db: getDb(c.env), ...c.req.valid("query") })),
+			c.json(
+				await listHistory({
+					db: getDb(c.env),
+					viewer: await getSessionUser({
+						env: c.env,
+						headers: c.req.raw.headers,
+					}),
+					...c.req.valid("query"),
+				}),
+			),
 	)
 	.post("/:id/undo", requireUser, async (c) => {
 		const { id, at, actorName, summary, action } = await undoChange({

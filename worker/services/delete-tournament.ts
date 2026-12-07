@@ -1,9 +1,10 @@
 import type { Db } from "../db/get-db"
-import type { Actor } from "../history/record-change"
+import { canRunTournament } from "../domain/permissions"
 import { loadTournament } from "./load-tournament"
+import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
-type DeleteTournamentParams = { db: Db; actor: Actor; id: string }
+type DeleteTournamentParams = { db: Db; actor: Acting; id: string }
 
 export const deleteTournament = async ({
 	db,
@@ -11,6 +12,12 @@ export const deleteTournament = async ({
 	id,
 }: DeleteTournamentParams) => {
 	const { snapshot } = await loadTournament({ db, id })
+	permit(
+		canRunTournament({
+			viewer: actor,
+			tournament: snapshot.rows.tournament[0],
+		}),
+	)
 	const { changeId } = await saveTournament({
 		db,
 		actor,

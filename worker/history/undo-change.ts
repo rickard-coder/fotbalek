@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { change } from "../db/schema"
 import { Refusal } from "../refusal"
+import { type Acting, permit } from "../services/permit"
 import { planMatchRestore } from "../services/plan-match-restore"
 import { planTournamentRestore } from "../services/plan-tournament-restore"
 import {
@@ -11,14 +12,15 @@ import {
 	type UndoHandler,
 	type UndoHandlerParams,
 } from "./current-snapshot"
-import { type Actor, changeInsert } from "./record-change"
+import { changeInsert } from "./record-change"
 import { refuseConflict, STALE_VERSION } from "./refuse-conflict"
 import { isSnapshotEntity, restoreSnapshot, type Snapshot } from "./snapshots"
 import { undoCancel } from "./undo-cancel"
 import { undoCreate } from "./undo-create"
 import { undoMerge } from "./undo-merge"
+import { accountsFor, undoVerdict } from "./undo-permission"
 
-type UndoChangeParams = { db: Db; changeId: string; actor: Actor }
+type UndoChangeParams = { db: Db; changeId: string; actor: Acting }
 
 export type ChangeRow = typeof change.$inferSelect
 
@@ -62,6 +64,14 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 		.where(eq(change.id, changeId))
 		.get()
 	if (!row) throw new Refusal(404, "Změna neexistuje.")
+	permit(
+		undoVerdict({
+			viewer: actor,
+			row,
+			accounts: await accountsFor({ db, rows: [row] }),
+			now: Date.now(),
+		}),
+	)
 	const undone = undoableOf(row)
 	const undo = UNDO_BY_ACTION[undone.action] ?? restoreBefore
 	const planned = await undo({ db, undone })

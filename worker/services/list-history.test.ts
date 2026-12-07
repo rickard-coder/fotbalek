@@ -30,9 +30,14 @@ beforeAll(async () => {
 })
 
 it("pages changes that share a time without skipping any", async () => {
-	const first = await listHistory({ db })
+	const first = await listHistory({ db, viewer: null })
 	const last = first.at(-1)!
-	const next = await listHistory({ db, before: last.at, beforeId: last.id })
+	const next = await listHistory({
+		db,
+		viewer: null,
+		before: last.at,
+		beforeId: last.id,
+	})
 
 	expect(first).toHaveLength(50)
 	expect(next).toHaveLength(STORED - 50)
