@@ -79,6 +79,19 @@ describe("slotsForMode", () => {
 		).toEqual({ blue: [seat("a"), null], orange: [seat("b")] })
 	})
 
+	it("keeps every player when a 2 na 1 goes to 2 na 2 and back", () => {
+		const doubles = slotsForMode({
+			mode: "2v2",
+			blue: [seat("a")],
+			orange: [seat("b"), seat("c")],
+		})
+
+		expect(slotsForMode({ mode: "2v1", ...doubles })).toEqual({
+			blue: [seat("a")],
+			orange: [seat("b"), seat("c")],
+		})
+	})
+
 	it("grows a 2 na 1 into 2 na 2", () => {
 		expect(
 			slotsForMode({

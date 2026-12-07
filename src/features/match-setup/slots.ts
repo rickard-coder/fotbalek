@@ -21,7 +21,11 @@ export const resizeSlots = ({ slots, size }: ResizeSlotsParams) =>
 
 type SlotsForModeParams = { mode: Mode; blue: Slots; orange: Slots }
 
+const chosenCount = (slots: Slots) =>
+	slots.filter((seat) => seat !== null).length
+
 // A lineup that already fits the mode stays as it is, so a 2 na 1 keeps its pair on either side.
+// Otherwise the pair of a 2 na 1 goes to the side that already has more players, blue on a tie.
 export const slotsForMode = ({ mode, blue, orange }: SlotsForModeParams) => {
 	const sides = sidesOf(mode)
 	const fits = (one: number, other: number) =>
@@ -29,9 +33,16 @@ export const slotsForMode = ({ mode, blue, orange }: SlotsForModeParams) => {
 	if (fits(sides.blue, sides.orange) || fits(sides.orange, sides.blue)) {
 		return { blue, orange }
 	}
+	const pairOnOrange = mode === "2v1" && chosenCount(orange) > chosenCount(blue)
 	return {
-		blue: resizeSlots({ slots: blue, size: sides.blue }),
-		orange: resizeSlots({ slots: orange, size: sides.orange }),
+		blue: resizeSlots({
+			slots: blue,
+			size: pairOnOrange ? sides.orange : sides.blue,
+		}),
+		orange: resizeSlots({
+			slots: orange,
+			size: pairOnOrange ? sides.blue : sides.orange,
+		}),
 	}
 }
 
