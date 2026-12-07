@@ -36,6 +36,7 @@ export const recordMatch = async (params: RecordMatchParams) => {
 	await checkMatch({ db, mode, blue, orange, scoreBlue, scoreOrange })
 	const placement = await placeInTournament({
 		db,
+		mode,
 		tournamentId: params.tournamentId,
 		blue,
 		orange,

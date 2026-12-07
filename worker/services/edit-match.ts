@@ -65,6 +65,7 @@ export const editMatch = async (params: EditMatchParams) => {
 		...(replaced
 			? await placeInTournament({
 					db,
+					mode: scored.mode,
 					tournamentId: tournamentId ?? undefined,
 					blue,
 					orange,

@@ -76,7 +76,7 @@ type Detail = {
 type CreateParams = {
 	name: string
 	format: Format
-	mode?: "1v1" | "2v2"
+	mode?: "1v1" | "2v2" | "2v1"
 	entrants: string[][]
 	cookie?: string
 }
@@ -283,6 +283,17 @@ describe("create", () => {
 		expect(await response.json()).toEqual({
 			message: "V turnaji 2 na 2 je každý účastník dvojice.",
 		})
+	})
+
+	it("refuses a 2 na 1 tournament", async () => {
+		const response = await createTournament({
+			name: "Handicap",
+			format: "round_robin",
+			mode: "2v1",
+			entrants: [["Adam"], ["Cyril"]],
+		})
+
+		expect(response.status).toBe(400)
 	})
 
 	it("refuses fewer than two entrants", async () => {

@@ -551,6 +551,120 @@ describe("edit", () => {
 	})
 })
 
+describe("2 na 1 and tournaments", () => {
+	const NOT_IN_TOURNAMENT = "Zápas 2 na 1 nemůže být v turnaji."
+
+	const createCup = async () => {
+		const [cup] = await db
+			.insert(tournament)
+			.values({
+				name: "Dvojice",
+				format: "round_robin",
+				mode: "2v2",
+				createdBy: admin.userId,
+			})
+			.returning()
+		await db.insert(entrant).values([
+			{
+				tournamentId: cup!.id,
+				playerAId: ids.Tereza!,
+				playerBId: ids.Ondra!,
+				seed: 1,
+			},
+			{
+				tournamentId: cup!.id,
+				playerAId: ids.Filip!,
+				playerBId: ids.Adam!,
+				seed: 2,
+			},
+		])
+		return cup!.id
+	}
+
+	it("refuses a 2 na 1 in a tournament", async () => {
+		const tournamentId = await createCup()
+
+		const response = await recordMatch({
+			mode: "2v1",
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!],
+			tournamentId,
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: NOT_IN_TOURNAMENT })
+	})
+
+	it("refuses turning a tournament match into 2 na 1 while it stays in the tournament", async () => {
+		const tournamentId = await createCup()
+		const id = await recorded({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+			tournamentId,
+		})
+
+		const response = await editMatch(id, {
+			mode: "2v1",
+			orange: [ids.Filip],
+			version: 1,
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: NOT_IN_TOURNAMENT })
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			mode: "2v2",
+			tournamentId,
+		})
+	})
+
+	it("takes a match out of its tournament when it becomes 2 na 1", async () => {
+		const tournamentId = await createCup()
+		const id = await recorded({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+			tournamentId,
+		})
+
+		const response = await editMatch(id, {
+			mode: "2v1",
+			orange: [ids.Filip],
+			tournamentId: null,
+			version: 1,
+		})
+
+		expect(response.status).toBe(200)
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			mode: "2v1",
+			tournamentId: null,
+		})
+	})
+
+	it("brings a deleted 2 na 1 back with undo", async () => {
+		const id = await recorded({
+			mode: "2v1",
+			blue: [ids.Adam!],
+			orange: [ids.Tereza!, ids.Ondra!],
+		})
+		const deleted = await apiRequest({
+			path: `/api/matches/${id}`,
+			method: "DELETE",
+			cookie: admin.cookie,
+		})
+		const { changeId } = await deleted.json<{ changeId: string }>()
+
+		const undone = await apiRequest({
+			path: `/api/history/${changeId}/undo`,
+			method: "POST",
+			cookie: admin.cookie,
+		})
+
+		expect(undone.status).toBe(200)
+		const restored = await getMatch(id)
+		expect(restored.status).toBe(200)
+		expect(await restored.json()).toMatchObject({ mode: "2v1" })
+	})
+})
+
 describe("delete", () => {
 	it("removes the match from the list and logs it", async () => {
 		const id = await recorded({

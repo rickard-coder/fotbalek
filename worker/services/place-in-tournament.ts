@@ -1,4 +1,5 @@
 import type { Db } from "../db/get-db"
+import type { MatchMode } from "../domain/game-rules"
 import { sameMembers } from "../domain/same-members"
 import { tournamentProgress } from "../domain/tournament-progress"
 import { Refusal } from "../refusal"
@@ -6,6 +7,7 @@ import { loadTournament, TOURNAMENT_MISSING } from "./load-tournament"
 
 type PlaceInTournamentParams = {
 	db: Db
+	mode: MatchMode
 	tournamentId: string | undefined
 	blue: string[]
 	orange: string[]
@@ -15,6 +17,7 @@ type PlaceInTournamentParams = {
 }
 
 export const DOES_NOT_FIT = "Tenhle zápas do turnaje nepasuje."
+export const NOT_IN_TOURNAMENT = "Zápas 2 na 1 nemůže být v turnaji."
 
 export const NO_PLACEMENT = {
 	tournamentId: null,
@@ -26,7 +29,10 @@ export const NO_PLACEMENT = {
 }
 
 export const placeInTournament = async (params: PlaceInTournamentParams) => {
-	const { db, tournamentId, blue, orange, exceptMatchId } = params
+	const { db, mode, tournamentId, blue, orange, exceptMatchId } = params
+	if (mode === "2v1" && tournamentId !== undefined) {
+		throw new Refusal(409, NOT_IN_TOURNAMENT)
+	}
 	const given = [params.blueEntrantId, params.orangeEntrantId].filter(
 		(id) => id !== undefined,
 	)

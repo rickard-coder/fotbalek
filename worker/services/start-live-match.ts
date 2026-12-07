@@ -26,6 +26,7 @@ export const startLiveMatch = async (params: StartLiveMatchParams) => {
 	await checkSeats({ db, mode, blue, orange })
 	const placement = await placeInTournament({
 		db,
+		mode,
 		tournamentId: params.tournamentId,
 		blue,
 		orange,

@@ -44,6 +44,7 @@ const checkPlacement = async ({
 	if (!entered) return
 	const fitted = await placeInTournament({
 		db,
+		mode: next.mode,
 		tournamentId: next.tournamentId,
 		...lineupOf(restored.rows.matchPlayer),
 		exceptMatchId: next.id,
