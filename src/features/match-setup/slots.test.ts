@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { chosenIds, resizeSlots, shuffleSeats } from "./slots"
+import {
+	chosenIds,
+	resizeSlots,
+	seatCount,
+	shuffleSeats,
+	slotsForMode,
+} from "./slots"
 
 const seat = (id: string) => ({ id, name: id.toUpperCase() })
 
@@ -43,5 +49,51 @@ describe("resizeSlots", () => {
 			seat("a"),
 			null,
 		])
+	})
+})
+
+describe("slotsForMode", () => {
+	it("puts the pair on blue when switching to 2 na 1", () => {
+		expect(
+			slotsForMode({
+				mode: "2v1",
+				blue: [seat("a"), seat("b")],
+				orange: [seat("c"), seat("d")],
+			}),
+		).toEqual({ blue: [seat("a"), seat("b")], orange: [seat("c")] })
+	})
+
+	it("keeps a 2 na 1 whose pair is orange", () => {
+		expect(
+			slotsForMode({
+				mode: "2v1",
+				blue: [seat("a")],
+				orange: [seat("b"), seat("c")],
+			}),
+		).toEqual({ blue: [seat("a")], orange: [seat("b"), seat("c")] })
+	})
+
+	it("grows a 1 na 1 into 2 na 1 with an empty blue slot", () => {
+		expect(
+			slotsForMode({ mode: "2v1", blue: [seat("a")], orange: [seat("b")] }),
+		).toEqual({ blue: [seat("a"), null], orange: [seat("b")] })
+	})
+
+	it("grows a 2 na 1 into 2 na 2", () => {
+		expect(
+			slotsForMode({
+				mode: "2v2",
+				blue: [seat("a")],
+				orange: [seat("b"), seat("c")],
+			}),
+		).toEqual({ blue: [seat("a"), null], orange: [seat("b"), seat("c")] })
+	})
+})
+
+describe("seatCount", () => {
+	it("counts three seats in 2 na 1", () => {
+		expect(seatCount("1v1")).toBe(2)
+		expect(seatCount("2v2")).toBe(4)
+		expect(seatCount("2v1")).toBe(3)
 	})
 })

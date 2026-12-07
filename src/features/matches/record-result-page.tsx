@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import { ArrowLeftRight } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -11,14 +12,15 @@ import {
 	emptySlots,
 	idsOf,
 	type Mode,
-	resizeSlots,
 	type Slots,
-	sizeOf,
+	seatCount,
+	slotsForMode,
 } from "@/features/match-setup/slots"
 import { TeamSlots } from "@/features/match-setup/team-slots"
 import { usePlayers } from "@/features/match-setup/use-players"
 import { api, failure } from "@/lib/api"
 import { fromLocalInput, toLocalInput } from "@/lib/local-datetime"
+import { MATCH_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
@@ -72,20 +74,28 @@ export const RecordResultPage = () => {
 	}
 
 	const changeMode = (next: Mode) => {
+		const resized = slotsForMode({ mode: next, blue, orange })
 		setMode(next)
-		setBlue(resizeSlots({ slots: blue, size: sizeOf(next) }))
-		setOrange(resizeSlots({ slots: orange, size: sizeOf(next) }))
+		setBlue(resized.blue)
+		setOrange(resized.orange)
+	}
+
+	const swap = () => {
+		setBlue(orange)
+		setOrange(blue)
+		setScoreBlue(scoreOrange)
+		setScoreOrange(scoreBlue)
 	}
 
 	const takenIds = chosenIds(blue, orange)
 	const check = checkFinalScore({ scoreBlue, scoreOrange })
-	const complete = takenIds.length === sizeOf(mode) * 2
+	const complete = takenIds.length === seatCount(mode)
 	const validDate = !Number.isNaN(fromLocalInput(playedAt))
 
 	return (
 		<>
 			<h1 className="text-lg font-semibold">Zapsat výsledek</h1>
-			<ModeToggle value={mode} onChange={changeMode} />
+			<ModeToggle value={mode} modes={MATCH_MODES} onChange={changeMode} />
 			<TeamSlots
 				side="blue"
 				slots={blue}
@@ -102,6 +112,12 @@ export const RecordResultPage = () => {
 				canAddPlayer
 				onChange={setOrange}
 			/>
+			{mode === "2v1" && (
+				<Button type="button" variant="outline" className="h-11" onClick={swap}>
+					<ArrowLeftRight />
+					Prohodit týmy
+				</Button>
+			)}
 			<ScoreStepper side="blue" score={scoreBlue} onChange={setScoreBlue} />
 			<ScoreStepper
 				side="orange"

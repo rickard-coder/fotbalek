@@ -18,9 +18,9 @@ import {
 	chosenIds,
 	idsOf,
 	type Mode,
-	resizeSlots,
 	type Slots,
-	sizeOf,
+	seatCount,
+	slotsForMode,
 } from "@/features/match-setup/slots"
 import { TeamSlots } from "@/features/match-setup/team-slots"
 import { usePlayers } from "@/features/match-setup/use-players"
@@ -29,6 +29,7 @@ import type { MatchItem } from "@/lib/api-types"
 import { dayLabel } from "@/lib/format"
 import { fromLocalInput, toLocalInput } from "@/lib/local-datetime"
 import { matchSummary } from "@/lib/match-summary"
+import { MATCH_MODES } from "@/lib/modes"
 import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
 import { DeleteMatchDialog } from "./delete-match-dialog"
@@ -66,7 +67,8 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	)
 	const [deleting, setDeleting] = useState(false)
 
-	const chosenTournament = tournamentId === NO_TOURNAMENT ? null : tournamentId
+	const chosenTournament =
+		mode === "2v1" || tournamentId === NO_TOURNAMENT ? null : tournamentId
 
 	const save = useMutation({
 		mutationFn: async () => {
@@ -104,7 +106,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 
 	const check = checkFinalScore({ scoreBlue, scoreOrange })
 	const taken = chosenIds(blue, orange)
-	const lineupFull = taken.length === sizeOf(mode) * 2
+	const lineupFull = taken.length === seatCount(mode)
 	const validDate = !Number.isNaN(fromLocalInput(playedAt))
 	const names = (slots: Slots) =>
 		slots.flatMap((seat) => (seat ? [seat.name] : []))
@@ -125,10 +127,11 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		tournamentId === (match.tournamentId ?? NO_TOURNAMENT)
 
 	const changeMode = (next: Mode) => {
+		const resized = slotsForMode({ mode: next, blue, orange })
 		setMode(next)
-		setBlue(resizeSlots({ slots: blue, size: sizeOf(next) }))
-		setOrange(resizeSlots({ slots: orange, size: sizeOf(next) }))
-		setChanging(sizeOf(next) > blue.length ? "blue" : null)
+		setBlue(resized.blue)
+		setOrange(resized.orange)
+		setChanging(resized.blue.length > blue.length ? "blue" : null)
 	}
 
 	const swap = () => {
@@ -187,7 +190,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				v {formatMatchMeta(match)}
 				{match.edited ? " · upraveno" : ""}
 			</span>
-			<ModeToggle value={mode} onChange={changeMode} />
+			<ModeToggle value={mode} modes={MATCH_MODES} onChange={changeMode} />
 			{teamRow("blue")}
 			{teamRow("orange")}
 			<div className="flex items-center justify-between gap-2">
@@ -233,22 +236,28 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 					/>
 				</div>
 			</div>
-			<div className="flex flex-col gap-1.5">
-				<Label htmlFor="tournament">Turnaj</Label>
-				<Select value={tournamentId} onValueChange={setTournamentId}>
-					<SelectTrigger id="tournament" className="w-full">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value={NO_TOURNAMENT}>Bez turnaje</SelectItem>
-						{(tournaments.data ?? []).map((listed) => (
-							<SelectItem key={listed.id} value={listed.id}>
-								{listed.name}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
+			{mode === "2v1" ? (
+				<p className="text-[13px] text-muted-foreground">
+					Zápas 2 na 1 nemůže být v turnaji.
+				</p>
+			) : (
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="tournament">Turnaj</Label>
+					<Select value={tournamentId} onValueChange={setTournamentId}>
+						<SelectTrigger id="tournament" className="w-full">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={NO_TOURNAMENT}>Bez turnaje</SelectItem>
+							{(tournaments.data ?? []).map((listed) => (
+								<SelectItem key={listed.id} value={listed.id}>
+									{listed.name}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</div>
+			)}
 			<div className="flex flex-col gap-2 pt-2">
 				<Button
 					className="h-11"

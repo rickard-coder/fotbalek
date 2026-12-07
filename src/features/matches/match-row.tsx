@@ -110,10 +110,12 @@ export const MatchRow = ({
 									Upravit zápas
 								</Link>
 							</DropdownMenuItem>
-							<DropdownMenuItem onSelect={() => setAssigning(true)}>
-								<Trophy />
-								Přiřadit k turnaji
-							</DropdownMenuItem>
+							{match.mode !== "2v1" && (
+								<DropdownMenuItem onSelect={() => setAssigning(true)}>
+									<Trophy />
+									Přiřadit k turnaji
+								</DropdownMenuItem>
+							)}
 							<DropdownMenuItem
 								onSelect={() =>
 									rematch.mutate({

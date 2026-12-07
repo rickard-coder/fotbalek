@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router"
-import { Shuffle } from "lucide-react"
+import { ArrowLeftRight, Shuffle } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { MATCH_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
 import { ModeToggle } from "./mode-toggle"
 import {
@@ -9,10 +10,10 @@ import {
 	emptySlots,
 	idsOf,
 	type Mode,
-	resizeSlots,
 	type Slots,
+	seatCount,
 	shuffleSeats,
-	sizeOf,
+	slotsForMode,
 } from "./slots"
 import { TeamSlots } from "./team-slots"
 import { usePlayers } from "./use-players"
@@ -36,20 +37,28 @@ export const NewMatchPage = () => {
 	}
 
 	const changeMode = (next: Mode) => {
+		const resized = slotsForMode({ mode: next, blue, orange })
 		setMode(next)
-		setBlue(resizeSlots({ slots: blue, size: sizeOf(next) }))
-		setOrange(resizeSlots({ slots: orange, size: sizeOf(next) }))
+		setBlue(resized.blue)
+		setOrange(resized.orange)
+	}
+
+	const swap = () => {
+		setBlue(orange)
+		setOrange(blue)
 	}
 
 	const takenIds = chosenIds(blue, orange)
-	const complete = takenIds.length === sizeOf(mode) * 2
+	const complete = takenIds.length === seatCount(mode)
 
 	return (
 		<>
 			<h1 className="text-lg font-semibold">Nový zápas</h1>
-			<ModeToggle value={mode} onChange={changeMode} />
+			<ModeToggle value={mode} modes={MATCH_MODES} onChange={changeMode} />
 			<span className="text-[13px] text-muted-foreground">
-				Hraje se do 10 gólů. Výsledek se započítá do žebříčku.
+				{mode === "2v1"
+					? "Hraje se do 10 gólů. Zápas 2 na 1 se do žebříčku nepočítá."
+					: "Hraje se do 10 gólů. Výsledek se započítá do žebříčku."}
 			</span>
 			<TeamSlots
 				side="blue"
@@ -81,6 +90,12 @@ export const NewMatchPage = () => {
 				>
 					<Shuffle />
 					Rozlosovat týmy náhodně
+				</Button>
+			)}
+			{mode === "2v1" && (
+				<Button type="button" variant="outline" className="h-11" onClick={swap}>
+					<ArrowLeftRight />
+					Prohodit týmy
 				</Button>
 			)}
 			<div className="flex flex-col gap-2 pt-2">

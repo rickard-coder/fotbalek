@@ -1,14 +1,39 @@
 import type { Seat } from "@/lib/api-types"
+import type { Mode } from "../../lib/modes"
 
+export type { Mode }
 export type Slots = (Seat | null)[]
-export type Mode = "1v1" | "2v2" | "2v1"
 
-export const sizeOf = (mode: Mode) => (mode === "1v1" ? 1 : 2)
+const SIDES = {
+	"1v1": { blue: 1, orange: 1 },
+	"2v2": { blue: 2, orange: 2 },
+	"2v1": { blue: 2, orange: 1 },
+} satisfies Record<Mode, { blue: number; orange: number }>
+
+export const sidesOf = (mode: Mode) => SIDES[mode]
+
+export const seatCount = (mode: Mode) => SIDES[mode].blue + SIDES[mode].orange
 
 type ResizeSlotsParams = { slots: Slots; size: number }
 
 export const resizeSlots = ({ slots, size }: ResizeSlotsParams) =>
 	Array.from({ length: size }, (_, index) => slots[index] ?? null)
+
+type SlotsForModeParams = { mode: Mode; blue: Slots; orange: Slots }
+
+// A lineup that already fits the mode stays as it is, so a 2 na 1 keeps its pair on either side.
+export const slotsForMode = ({ mode, blue, orange }: SlotsForModeParams) => {
+	const sides = sidesOf(mode)
+	const fits = (one: number, other: number) =>
+		blue.length === one && orange.length === other
+	if (fits(sides.blue, sides.orange) || fits(sides.orange, sides.blue)) {
+		return { blue, orange }
+	}
+	return {
+		blue: resizeSlots({ slots: blue, size: sides.blue }),
+		orange: resizeSlots({ slots: orange, size: sides.orange }),
+	}
+}
 
 export const emptySlots = (size: number) => resizeSlots({ slots: [], size })
 

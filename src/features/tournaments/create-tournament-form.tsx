@@ -11,6 +11,7 @@ import { PlayerPicker } from "@/features/match-setup/player-picker"
 import { usePlayers } from "@/features/match-setup/use-players"
 import { api, failure } from "@/lib/api"
 import type { Seat } from "@/lib/api-types"
+import { TOURNAMENT_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
 import { formPairs, shuffle } from "./form-pairs"
 import { FormatRadios } from "./format-radios"
@@ -106,7 +107,7 @@ export const CreateTournamentForm = () => {
 			</div>
 			<div className="flex flex-col gap-1.5">
 				<span className="text-[13px] font-medium">Hraje se</span>
-				<ModeToggle value={mode} onChange={setMode} />
+				<ModeToggle value={mode} modes={TOURNAMENT_MODES} onChange={setMode} />
 			</div>
 			<div className="flex flex-col gap-2">
 				<div className="flex items-center justify-between">
