@@ -82,6 +82,24 @@ export const ProfilePage = () => {
 							value={formatScore(data.goalsFor, data.goalsAgainst)}
 						/>
 					</div>
+					{data.handicap && (
+						<p className="text-[13px] text-muted-foreground">
+							Zápasy 2 na 1 (mimo žebříček): {data.handicap.won}{" "}
+							{plural({
+								count: data.handicap.won,
+								one: "výhra",
+								few: "výhry",
+								many: "výher",
+							})}
+							, {data.handicap.lost}{" "}
+							{plural({
+								count: data.handicap.lost,
+								one: "prohra",
+								few: "prohry",
+								many: "proher",
+							})}
+						</p>
+					)}
 					<section className="rounded-xl border px-4 py-3.5 shadow-xs">
 						<div className="mb-2 flex items-baseline justify-between">
 							<h2 className="text-[15px] font-semibold">Vývoj ELO</h2>

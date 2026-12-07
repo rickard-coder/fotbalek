@@ -7,6 +7,7 @@ import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { formatClock } from "@/lib/format"
 import { leadLine } from "@/lib/lead-line"
+import { modeLabel } from "@/lib/modes"
 import { LIVE_POLL_MS, PAUSED_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
@@ -83,7 +84,7 @@ export const LivePage = () => {
 		<>
 			<div className="flex items-baseline justify-between">
 				<h1 className="text-lg font-semibold">
-					Zápas · {match.mode === "1v1" ? "1 na 1" : "2 na 2"}
+					Zápas · {modeLabel(match.mode)}
 				</h1>
 				<span className="text-[13px] text-muted-foreground">
 					Hraje se do 10

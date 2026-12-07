@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { ChevronRight } from "lucide-react"
 import type { LiveMatch } from "@/lib/api-types"
+import { modeLabel } from "@/lib/modes"
 import { cn } from "@/lib/utils"
 import { teamNames } from "./team-names"
 
@@ -39,7 +40,7 @@ export const LiveCard = ({ match }: LiveCardProps) => (
 		<div className="mb-1.5 flex items-center justify-between">
 			<span className="inline-flex items-center gap-1.5 text-xs font-medium text-live-foreground">
 				<span className="size-[7px] rounded-full bg-live" />
-				Probíhá · {match.mode === "1v1" ? "1 na 1" : "2 na 2"} · do 10
+				Probíhá · {modeLabel(match.mode)} · do 10
 			</span>
 			<span className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground">
 				Otevřít

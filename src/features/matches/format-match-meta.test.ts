@@ -19,4 +19,10 @@ describe("formatMatchMeta", () => {
 			formatMatchMeta({ mode: "1v1", playedAt: PLAYED_AT, durationMs: null }),
 		).toBe("9:41 · 1 na 1")
 	})
+
+	it("names a 2 na 1 match", () => {
+		expect(
+			formatMatchMeta({ mode: "2v1", playedAt: PLAYED_AT, durationMs: null }),
+		).toBe("9:41 · 2 na 1")
+	})
 })

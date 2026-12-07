@@ -1,6 +1,7 @@
 import { FormChip } from "@/features/leaderboard/form-chip"
 import type { PlayerProfile } from "@/lib/api-types"
 import { dayLabel, formatScore } from "@/lib/format"
+import { modeLabel } from "@/lib/modes"
 import { teamLabel } from "@/lib/team-label"
 
 type RecentMatchesProps = {
@@ -45,6 +46,7 @@ export const RecentMatches = ({ playerId, matches }: RecentMatchesProps) => {
 						</span>
 						<span className="text-xs text-muted-foreground">
 							{dayLabel({ ts: match.playedAt, now }).toLocaleLowerCase("cs")}
+							{match.mode === "2v1" && ` · ${modeLabel(match.mode)}`}
 						</span>
 					</div>
 				)

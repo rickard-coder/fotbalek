@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { api, failure } from "@/lib/api"
 import { groupByDay } from "@/lib/group-by-day"
+import { MATCH_MODES } from "@/lib/modes"
 import { nextCursor, type PageCursor } from "@/lib/page-cursor"
 import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
@@ -15,6 +16,7 @@ const FILTERS = [
 	{ value: "all", label: "Vše" },
 	{ value: "1v1", label: "1 na 1" },
 	{ value: "2v2", label: "2 na 2" },
+	{ value: "2v1", label: "2 na 1" },
 	{ value: "tournament", label: "Turnaj" },
 ] as const
 
@@ -24,7 +26,7 @@ export const MatchesPage = () => {
 	const me = useMe()
 	const tournaments = useTournaments()
 	const [filter, setFilter] = useState<Filter>("all")
-	const mode = filter === "1v1" || filter === "2v2" ? filter : undefined
+	const mode = MATCH_MODES.find((listed) => listed === filter)
 	const inTournament = filter === "tournament"
 
 	const list = useInfiniteQuery({

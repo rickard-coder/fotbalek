@@ -1,5 +1,5 @@
-import type { Mode } from "@/features/match-setup/slots"
 import { durationLabel } from "../../lib/duration-label"
+import { type Mode, modeLabel } from "../../lib/modes"
 
 const clock = new Intl.DateTimeFormat("cs-CZ", {
 	timeZone: "Europe/Prague",
@@ -20,6 +20,6 @@ export const formatMatchMeta = ({
 }: FormatMatchMetaParams) =>
 	[
 		clock.format(playedAt),
-		mode === "1v1" ? "1 na 1" : "2 na 2",
+		modeLabel(mode),
 		...(durationMs === null ? [] : [durationLabel(durationMs)]),
 	].join(" · ")
