@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
 	chosenIds,
+	grownSide,
 	resizeSlots,
 	seatCount,
 	shuffleSeats,
@@ -92,6 +93,23 @@ describe("slotsForMode", () => {
 		})
 	})
 
+	it("keeps a player whose side has an empty first slot", () => {
+		expect(
+			slotsForMode({
+				mode: "2v1",
+				blue: [seat("a"), seat("b")],
+				orange: [null, seat("c")],
+			}),
+		).toEqual({ blue: [seat("a"), seat("b")], orange: [seat("c")] })
+		expect(
+			slotsForMode({
+				mode: "2v1",
+				blue: [null, seat("a")],
+				orange: [seat("b"), seat("c")],
+			}),
+		).toEqual({ blue: [seat("a")], orange: [seat("b"), seat("c")] })
+	})
+
 	it("grows a 2 na 1 into 2 na 2", () => {
 		expect(
 			slotsForMode({
@@ -108,5 +126,37 @@ describe("seatCount", () => {
 		expect(seatCount("1v1")).toBe(2)
 		expect(seatCount("2v2")).toBe(4)
 		expect(seatCount("2v1")).toBe(3)
+	})
+})
+
+describe("grownSide", () => {
+	it("names orange when only orange got a new slot", () => {
+		expect(
+			grownSide({
+				before: { blue: [seat("a"), seat("b")], orange: [seat("c")] },
+				after: { blue: [seat("a"), seat("b")], orange: [seat("c"), null] },
+			}),
+		).toBe("orange")
+	})
+
+	it("names blue first when both sides got a new slot", () => {
+		expect(
+			grownSide({
+				before: { blue: [seat("a")], orange: [seat("b")] },
+				after: { blue: [seat("a"), null], orange: [seat("b"), null] },
+			}),
+		).toBe("blue")
+	})
+
+	it("names no side when none grew", () => {
+		expect(
+			grownSide({
+				before: {
+					blue: [seat("a"), seat("b")],
+					orange: [seat("c"), seat("d")],
+				},
+				after: { blue: [seat("a"), seat("b")], orange: [seat("c")] },
+			}),
+		).toBeNull()
 	})
 })

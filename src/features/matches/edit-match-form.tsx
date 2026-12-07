@@ -16,6 +16,7 @@ import {
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import {
 	chosenIds,
+	grownSide,
 	idsOf,
 	type Mode,
 	type Slots,
@@ -131,7 +132,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		setMode(next)
 		setBlue(resized.blue)
 		setOrange(resized.orange)
-		setChanging(resized.blue.length > blue.length ? "blue" : null)
+		setChanging(grownSide({ before: { blue, orange }, after: resized }))
 	}
 
 	const swap = () => {
