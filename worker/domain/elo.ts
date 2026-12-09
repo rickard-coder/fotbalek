@@ -36,7 +36,9 @@ export const computeRatings = ({ matches }: ComputeRatingsParams) => {
 				: [match.orange, match.blue]
 		const expected =
 			1 / (1 + 10 ** ((teamRating(losers) - teamRating(winners)) / 400))
-		const delta = K * (1 - expected)
+		// A bigger win moves more: 10:9 gives ×0.69, 10:5 ×1.79, 10:0 ×2.40.
+		const margin = Math.log(Math.abs(match.scoreBlue - match.scoreOrange) + 1)
+		const delta = K * margin * (1 - expected)
 		const matchDeltas = new Map([
 			...winners.map((playerId) => [playerId, delta] as const),
 			...losers.map((playerId) => [playerId, -delta] as const),

@@ -73,7 +73,7 @@ describe("elo history", () => {
 		const adam = body.points.filter((point) => point.playerId === ids.Adam)
 		expect(adam.map((point) => point.matchId)).toEqual(matchIds)
 		expect(adam.map((point) => point.playedAt)).toEqual([1_000, 2_000])
-		expect(adam[0]!.rating).toBe(1016)
+		expect(adam[0]!.rating).toBe(1031)
 		const rows = await get<LeaderboardRow[]>("/api/leaderboard")
 		for (const player of body.players) {
 			const last = body.points

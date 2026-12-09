@@ -3,33 +3,69 @@ import { finishedMatch } from "../__support__/finished-match"
 import { computeRatingHistory, computeRatings } from "./elo"
 
 describe("computeRatings", () => {
-	it("moves 16 points from loser to winner between two new players", () => {
-		const { ratings, deltas } = computeRatings({
-			matches: [
-				finishedMatch({
-					id: "m1",
-					playedAt: 1,
-					blue: ["a"],
-					orange: ["b"],
-					scoreBlue: 10,
-					scoreOrange: 5,
-				}),
-			],
-		})
+	it.each([
+		{ scoreOrange: 9, change: 11.0904 },
+		{ scoreOrange: 5, change: 28.6682 },
+		{ scoreOrange: 0, change: 38.3663 },
+	])(
+		"moves $change points from loser to winner after a 10:$scoreOrange between two new players",
+		({ scoreOrange, change }) => {
+			const { ratings, deltas } = computeRatings({
+				matches: [
+					finishedMatch({
+						id: "m1",
+						playedAt: 1,
+						blue: ["a"],
+						orange: ["b"],
+						scoreBlue: 10,
+						scoreOrange,
+					}),
+				],
+			})
 
-		expect(ratings).toEqual(
-			new Map([
-				["a", 1016],
-				["b", 984],
-			]),
-		)
-		expect(deltas.get("m1")).toEqual(
-			new Map([
-				["a", 16],
-				["b", -16],
-			]),
-		)
-	})
+			expect(Object.fromEntries(ratings)).toEqual({
+				a: expect.closeTo(1000 + change, 3),
+				b: expect.closeTo(1000 - change, 3),
+			})
+			expect(Object.fromEntries(deltas.get("m1")!)).toEqual({
+				a: expect.closeTo(change, 3),
+				b: expect.closeTo(-change, 3),
+			})
+		},
+	)
+
+	it.each([
+		{ winner: "b", change: 13.5006 },
+		{ winner: "a", change: 8.6801 },
+	])(
+		"still weighs who was expected to win: a 10:9 by $winner moves $change",
+		({ winner, change }) => {
+			const loser = winner === "a" ? "b" : "a"
+			const { deltas } = computeRatings({
+				matches: [
+					finishedMatch({
+						id: "m1",
+						playedAt: 1,
+						blue: ["a"],
+						orange: ["b"],
+						scoreBlue: 10,
+						scoreOrange: 0,
+					}),
+					finishedMatch({
+						id: "m2",
+						playedAt: 2,
+						blue: [winner],
+						orange: [loser],
+						scoreBlue: 10,
+						scoreOrange: 9,
+					}),
+				],
+			})
+
+			expect(deltas.get("m2")?.get(winner)).toBeCloseTo(change, 3)
+			expect(deltas.get("m2")?.get(loser)).toBeCloseTo(-change, 3)
+		},
+	)
 
 	it("rates a 2v2 team by its average and gives each player the team's change", () => {
 		const { ratings, deltas } = computeRatings({
@@ -46,22 +82,18 @@ describe("computeRatings", () => {
 			],
 		})
 
-		expect(deltas.get("m2")).toEqual(
-			new Map([
-				["c", -16],
-				["d", -16],
-				["a", 16],
-				["b", 16],
-			]),
-		)
-		expect(ratings).toEqual(
-			new Map([
-				["a", 1032],
-				["b", 1000],
-				["c", 984],
-				["d", 984],
-			]),
-		)
+		expect(Object.fromEntries(deltas.get("m2")!)).toEqual({
+			c: expect.closeTo(-22.1807, 3),
+			d: expect.closeTo(-22.1807, 3),
+			a: expect.closeTo(22.1807, 3),
+			b: expect.closeTo(22.1807, 3),
+		})
+		expect(Object.fromEntries(ratings)).toEqual({
+			a: expect.closeTo(1050.8489, 3),
+			b: expect.closeTo(993.5126, 3),
+			c: expect.closeTo(977.8193, 3),
+			d: expect.closeTo(977.8193, 3),
+		})
 	})
 
 	it("replays matches in played-at order whatever order they come in", () => {
@@ -102,10 +134,30 @@ describe("computeRatingHistory", () => {
 		const history = computeRatingHistory({ matches })
 
 		expect(history).toEqual([
-			{ playerId: "a", matchId: "m1", playedAt: 1, rating: 1016 },
-			{ playerId: "b", matchId: "m1", playedAt: 1, rating: 984 },
-			{ playerId: "c", matchId: "m2", playedAt: 2, rating: 1016 },
-			{ playerId: "d", matchId: "m2", playedAt: 2, rating: 984 },
+			{
+				playerId: "a",
+				matchId: "m1",
+				playedAt: 1,
+				rating: expect.closeTo(1028.6682, 3),
+			},
+			{
+				playerId: "b",
+				matchId: "m1",
+				playedAt: 1,
+				rating: expect.closeTo(971.3318, 3),
+			},
+			{
+				playerId: "c",
+				matchId: "m2",
+				playedAt: 2,
+				rating: expect.closeTo(1028.6682, 3),
+			},
+			{
+				playerId: "d",
+				matchId: "m2",
+				playedAt: 2,
+				rating: expect.closeTo(971.3318, 3),
+			},
 		])
 		const { ratings } = computeRatings({ matches })
 		for (const [playerId, rating] of ratings) {
