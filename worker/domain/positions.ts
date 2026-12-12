@@ -4,23 +4,27 @@ export const ROLES = ["defense", "attack"] as const
 
 export type Role = (typeof ROLES)[number]
 export type Side = "blue" | "orange"
-export type GoalDefenders = { blue: string | null; orange: string | null }
-export type GoalEntry = { side: Side; defenders: GoalDefenders }
+
+// That side's two players swapped positions when the score was scoreBlue:scoreOrange.
+export type RoleSwap = { side: Side; scoreBlue: number; scoreOrange: number }
 
 export type PositionedMatch = FinishedMatch & {
-	// The role each player held at the end of the match; players without one are absent.
+	// The starting position of each player; players without one are absent.
 	roles: Record<string, Role>
-	// Who defended on each side when each goal fell; empty when not recorded.
-	goals: GoalEntry[]
+	// Swap points in the order they happened.
+	swaps: RoleSwap[]
 }
 
-type GoalsOfParams = { goalLog: Side[]; goalDefenders: GoalDefenders[] }
+export const otherRole = (role: Role): Role =>
+	role === "defense" ? "attack" : "defense"
 
-// The per-goal positions only count while they line up one-to-one with the goal log.
-export const goalsOf = ({ goalLog, goalDefenders }: GoalsOfParams) =>
-	goalLog.length === goalDefenders.length
-		? goalLog.map((side, index) => ({
-				side,
-				defenders: goalDefenders[index]!,
-			}))
-		: []
+type SwapCountParams = { swaps: RoleSwap[]; side: Side }
+
+export const swapCount = ({ swaps, side }: SwapCountParams) =>
+	swaps.filter((swap) => swap.side === side).length
+
+type CurrentRoleParams = { role: Role; side: Side; swaps: RoleSwap[] }
+
+// The position a player holds now: their starting one, flipped once per swap of their side.
+export const currentRole = ({ role, side, swaps }: CurrentRoleParams) =>
+	swapCount({ swaps, side }) % 2 === 0 ? role : otherRole(role)
