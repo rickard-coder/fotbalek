@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers"
+import { eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import { finishedMatch } from "../__support__/finished-match"
 import {
@@ -7,6 +8,7 @@ import {
 	signInAdmin,
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
+import { matchPlayer } from "../db/schema"
 import { computeRatings } from "../domain/elo"
 import { loadFinishedMatches } from "../services/load-finished-matches"
 
@@ -24,6 +26,14 @@ type Row = {
 
 type Seat = { id: string; name: string }
 
+type PositionLine = {
+	played: number
+	won: number
+	lost: number
+	goalsFor: number
+	goalsAgainst: number
+}
+
 type ProfileBody = {
 	name: string
 	rank: number | null
@@ -37,6 +47,7 @@ type ProfileBody = {
 	shortestMs: number | null
 	longestMs: number | null
 	handicap: { won: number; lost: number } | null
+	positions: { defense: PositionLine; attack: PositionLine } | null
 	recent: {
 		id: string
 		mode: string
@@ -366,6 +377,65 @@ describe("2 na 1", () => {
 			played: 0,
 			rating: 1000,
 			handicap: { won: 1, lost: 0 },
+		})
+	})
+})
+
+describe("positions on the profile", () => {
+	const positionsOf = async (name: string) =>
+		(await get<ProfileBody>(`/api/players/${ids[name]}/profile`)).positions
+
+	beforeAll(async () => {
+		for (const name of ["Hana", "Ivan", "Jana", "Libor"]) {
+			ids[name] = (await send("/api/players", "POST", { name })).id
+		}
+	})
+
+	it("are null without a 2 na 2 match that has positions", async () => {
+		await send("/api/matches", "POST", {
+			mode: "1v1",
+			blue: [ids.Hana],
+			orange: [ids.Ivan],
+			scoreBlue: 10,
+			scoreOrange: 2,
+		})
+		const old = await send("/api/matches", "POST", {
+			mode: "2v2",
+			blue: [ids.Hana, ids.Ivan],
+			orange: [ids.Jana, ids.Libor],
+			scoreBlue: 10,
+			scoreOrange: 5,
+		})
+		// Matches from before positions existed have no roles. Nothing reads the
+		// ranking between the recording and this, so its cache is not stale.
+		await db
+			.update(matchPlayer)
+			.set({ role: null })
+			.where(eq(matchPlayer.matchId, old.id))
+
+		expect(await positionsOf("Hana")).toBeNull()
+		expect(await positionsOf("Libor")).toBeNull()
+	})
+
+	it("count games under the match position and goals under the position held", async () => {
+		await send("/api/matches", "POST", {
+			mode: "2v2",
+			blue: [ids.Hana, ids.Ivan],
+			orange: [ids.Jana, ids.Libor],
+			scoreBlue: 10,
+			scoreOrange: 6,
+			roleSwaps: [{ side: "orange", scoreBlue: 4, scoreOrange: 2 }],
+		})
+
+		const none = { played: 0, won: 0, lost: 0, goalsFor: 0, goalsAgainst: 0 }
+		expect(await positionsOf("Hana")).toEqual({
+			defense: { played: 1, won: 1, lost: 0, goalsFor: 10, goalsAgainst: 6 },
+			attack: none,
+		})
+		// Jana starts in Obrana and swaps at 4:2, so the game counts in Útok.
+		expect(await positionsOf("Jana")).toEqual({
+			defense: { played: 0, won: 0, lost: 0, goalsFor: 2, goalsAgainst: 4 },
+			attack: { played: 1, won: 0, lost: 1, goalsFor: 4, goalsAgainst: 6 },
 		})
 	})
 })

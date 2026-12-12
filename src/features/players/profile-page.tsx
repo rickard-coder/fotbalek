@@ -9,6 +9,7 @@ import { formatPercent, formatScore } from "@/lib/format"
 import { plural } from "@/lib/plural"
 import { EloChart } from "./elo-chart"
 import { LengthStats } from "./length-stats"
+import { PositionStats } from "./position-stats"
 import { ProfileRelations } from "./profile-relations"
 import { RecentMatches } from "./recent-matches"
 import { winStreakLabel } from "./win-streak"
@@ -129,6 +130,7 @@ export const ProfilePage = () => {
 						bestTeammate={data.bestTeammate}
 						toughestOpponent={data.toughestOpponent}
 					/>
+					<PositionStats positions={data.positions} />
 					<RecentMatches playerId={data.playerId} matches={data.recent} />
 					<LengthStats
 						avgDurationMs={data.avgDurationMs}

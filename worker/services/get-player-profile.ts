@@ -2,7 +2,7 @@ import type { Db } from "../db/get-db"
 import { inPlayOrder, START_RATING } from "../domain/elo"
 import { initialsOf } from "../domain/initials"
 import { handicapRecord, playerStats } from "../domain/player-stats"
-import type { Role } from "../domain/positions"
+import { positionStats, type Role } from "../domain/positions"
 import { Refusal } from "../refusal"
 import { loadRanking } from "./list-leaderboard"
 
@@ -44,6 +44,7 @@ export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
 		bestTeammate: named(stats.bestTeammate),
 		toughestOpponent: named(stats.toughestOpponent),
 		handicap: handicapRecord({ playerId: id, matches }),
+		positions: positionStats({ playerId: id, matches: ranked }),
 		recent: recent.map((played) => ({
 			id: played.id,
 			mode: played.mode,

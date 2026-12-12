@@ -35,3 +35,7 @@ export type AdminUser = InferResponseType<
 	typeof api.api.admin.users.$get,
 	200
 >[number]
+export type PositionEloRow = InferResponseType<
+	(typeof api.api)["elo-positions"]["$get"],
+	200
+>["defense"][number]

@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import { ChevronRight } from "lucide-react"
 import { useState } from "react"
 import { Card } from "@/components/ui/card"
 import {
@@ -54,11 +56,17 @@ export const EloHistoryPage = () => {
 	return (
 		<Card className="gap-0 overflow-hidden py-0 shadow-xs">
 			<div className="flex flex-col gap-2.5 px-4 pt-3.5 pb-3">
-				<div className="flex items-baseline justify-between">
+				<div className="flex items-center justify-between gap-3">
 					<h1 className="text-[15px] font-semibold tracking-tight">
 						ELO v čase
 					</h1>
-					<span className="text-xs text-muted-foreground">podle zápasů</span>
+					<Link
+						to="/elo/pozice"
+						className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-medium"
+					>
+						Podle pozice
+						<ChevronRight className="size-3.5" aria-hidden="true" />
+					</Link>
 				</div>
 				{series.length > 0 && (
 					<Select value={active} onValueChange={setSelected}>
