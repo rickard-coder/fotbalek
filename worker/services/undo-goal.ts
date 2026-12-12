@@ -4,6 +4,7 @@ import { match } from "../db/schema"
 import { STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
 import { getLiveRow } from "./check-live-status"
+import { clampRoleSwaps } from "./clamp-role-swaps"
 import { getLiveMatch } from "./list-live-matches"
 
 type UndoGoalParams = { db: Db; id: string }
@@ -11,12 +12,15 @@ type UndoGoalParams = { db: Db; id: string }
 export const undoGoal = async ({ db, id }: UndoGoalParams) => {
 	const now = Date.now()
 	const last = sql`json_extract(${match.goalLog}, '$[#-1]')`
+	const scoreBlue = sql`${match.scoreBlue} - (${last} = 'blue')`
+	const scoreOrange = sql`${match.scoreOrange} - (${last} = 'orange')`
 	const [undone] = await db
 		.update(match)
 		.set({
-			scoreBlue: sql`${match.scoreBlue} - (${last} = 'blue')`,
-			scoreOrange: sql`${match.scoreOrange} - (${last} = 'orange')`,
+			scoreBlue,
+			scoreOrange,
 			goalLog: sql`json_remove(${match.goalLog}, '$[#-1]')`,
+			roleSwaps: clampRoleSwaps({ scoreBlue, scoreOrange }),
 			lastScoreAt: now,
 			updatedAt: now,
 			version: sql`${match.version} + 1`,

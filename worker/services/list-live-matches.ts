@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { match, matchPlayer, matchSegment, player } from "../db/schema"
 import { playingTimeMs } from "../domain/playing-time"
+import { currentRole, type Side } from "../domain/positions"
 import { Refusal } from "../refusal"
 import { finishStuckMatches } from "./finish-stuck-matches"
 import { hasWinner } from "./finish-won-match"
@@ -10,6 +11,7 @@ import { MATCH_MISSING } from "./get-finished-match"
 type LoadLiveParams = { db: Db; which: SQL }
 type ListLiveMatchesParams = { db: Db }
 type GetLiveMatchParams = { db: Db; id: string }
+type LiveRow = typeof match.$inferSelect
 
 const loadLive = async ({ db, which }: LoadLiveParams) => {
 	const shown = and(isNull(match.deletedAt), which)
@@ -22,6 +24,7 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 				side: matchPlayer.side,
 				id: player.id,
 				name: player.name,
+				role: matchPlayer.role,
 			})
 			.from(matchPlayer)
 			.innerJoin(player, eq(player.id, matchPlayer.playerId))
@@ -37,10 +40,19 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 			.where(inArray(matchSegment.matchId, shownIds)),
 	])
 	const now = Date.now()
-	const sideOf = (matchId: string, side: "blue" | "orange") =>
+	// Each seat shows the position held now, Obrana first, so a rematch starts
+	// from where the match ended.
+	const sideOf = (row: LiveRow, side: Side) =>
 		seats
-			.filter((seat) => seat.matchId === matchId && seat.side === side)
-			.map(({ id, name }) => ({ id, name }))
+			.filter((seat) => seat.matchId === row.id && seat.side === side)
+			.map(({ id, name, role }) => ({
+				id,
+				name,
+				role: role && currentRole({ role, side, swaps: row.roleSwaps }),
+			}))
+			.toSorted(
+				(a, b) => Number(a.role === "attack") - Number(b.role === "attack"),
+			)
 	return rows.map((row) => ({
 		id: row.id,
 		mode: row.mode,
@@ -49,6 +61,7 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 		scoreBlue: row.scoreBlue,
 		scoreOrange: row.scoreOrange,
 		goalLog: row.goalLog,
+		roleSwaps: row.roleSwaps,
 		lastScoreAt: row.lastScoreAt,
 		playingTimeMs: playingTimeMs({
 			segments: segments.filter((segment) => segment.matchId === row.id),
@@ -58,8 +71,8 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 		blueEntrantId: row.blueEntrantId,
 		orangeEntrantId: row.orangeEntrantId,
 		version: row.version,
-		blue: sideOf(row.id, "blue"),
-		orange: sideOf(row.id, "orange"),
+		blue: sideOf(row, "blue"),
+		orange: sideOf(row, "orange"),
 	}))
 }
 

@@ -6,6 +6,7 @@ import {
 	checkLineup,
 	type MatchMode,
 } from "../domain/game-rules"
+import { checkRoleSwaps } from "../domain/role-swaps"
 import { Refusal } from "../refusal"
 
 type CheckSeatsParams = {
@@ -19,6 +20,8 @@ type CheckMatchParams = CheckSeatsParams & {
 	scoreBlue: number
 	scoreOrange: number
 }
+type CheckSwapsParams = Parameters<typeof checkRoleSwaps>[0]
+
 export const checkSeats = async ({
 	db,
 	mode,
@@ -53,4 +56,9 @@ export const checkMatch = async ({
 	const score = checkFinalScore({ scoreBlue, scoreOrange })
 	if (!score.ok) throw new Refusal(400, score.message)
 	await checkSeats(seats)
+}
+
+export const checkSwaps = (params: CheckSwapsParams) => {
+	const swaps = checkRoleSwaps(params)
+	if (!swaps.ok) throw new Refusal(400, swaps.message)
 }

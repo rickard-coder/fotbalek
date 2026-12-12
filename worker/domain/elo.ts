@@ -14,7 +14,7 @@ export type FinishedMatch = {
 	durationMs: number | null
 }
 
-export const inPlayOrder = (matches: FinishedMatch[]) =>
+export const inPlayOrder = <Match extends FinishedMatch>(matches: Match[]) =>
 	matches.toSorted(
 		(x, y) => x.playedAt - y.playedAt || x.id.localeCompare(y.id),
 	)

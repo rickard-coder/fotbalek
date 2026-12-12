@@ -17,7 +17,7 @@ const LINEUPS = {
 	},
 } satisfies Record<MatchMode, { sizes: [number, number]; message: string }>
 
-const refuse = (message: string) => ({ ok: false, message }) as const
+export const refuse = (message: string) => ({ ok: false, message }) as const
 
 type CheckFinalScoreParams = { scoreBlue: number; scoreOrange: number }
 

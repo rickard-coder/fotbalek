@@ -25,7 +25,8 @@ export type TournamentListItem = InferResponseType<
 	typeof api.api.tournaments.$get,
 	200
 >[number]
-export type Seat = LiveMatch["blue"][number]
+// A picked player; in a setup form the slot index, not the seat, says the position.
+export type Seat = Pick<LiveMatch["blue"][number], "id" | "name">
 export type TournamentDetail = InferResponseType<
 	(typeof api.api.tournaments)[":id"]["$get"],
 	200

@@ -2,6 +2,7 @@ import type { Db } from "../db/get-db"
 import { inPlayOrder, START_RATING } from "../domain/elo"
 import { initialsOf } from "../domain/initials"
 import { handicapRecord, playerStats } from "../domain/player-stats"
+import type { Role } from "../domain/positions"
 import { Refusal } from "../refusal"
 import { loadRanking } from "./list-leaderboard"
 
@@ -19,8 +20,12 @@ export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
 	)
 	if (!found) throw new Refusal(404, "Hráč neexistuje.")
 	const names = new Map(players.map((known) => [known.id, known.name]))
-	const seated = (playerIds: string[]) =>
-		playerIds.map((playerId) => ({ id: playerId, name: names.get(playerId)! }))
+	const seated = (playerIds: string[], roles: Record<string, Role>) =>
+		playerIds.map((playerId) => ({
+			id: playerId,
+			name: names.get(playerId)!,
+			role: roles[playerId] ?? null,
+		}))
 	const named = <Ref extends PlayerRef>(ref: Ref | null) =>
 		ref && { ...ref, name: names.get(ref.playerId)! }
 	const stats = playerStats({ playerId: id, matches: ranked, ratings, deltas })
@@ -47,8 +52,9 @@ export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
 			scoreOrange: played.scoreOrange,
 			durationMs: played.durationMs,
 			won: played.blue.includes(id) === played.scoreBlue > played.scoreOrange,
-			blue: seated(played.blue),
-			orange: seated(played.orange),
+			blue: seated(played.blue, played.roles),
+			orange: seated(played.orange, played.roles),
+			roleSwaps: played.swaps,
 		})),
 	}
 }

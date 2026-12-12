@@ -16,7 +16,9 @@ import {
 	tournament,
 } from "../db/schema"
 
-type Seat = { id: string; name: string }
+type Side = "blue" | "orange"
+type Seat = { id: string; name: string; role: "defense" | "attack" | null }
+type RoleSwap = { side: Side; scoreBlue: number; scoreOrange: number }
 
 type MatchBody = {
 	id: string
@@ -29,6 +31,7 @@ type MatchBody = {
 	version: number
 	blue: Seat[]
 	orange: Seat[]
+	roleSwaps: RoleSwap[]
 	edited: boolean
 }
 
@@ -43,6 +46,7 @@ type RecordParams = {
 	tournamentId?: string
 	blueEntrantId?: string
 	orangeEntrantId?: string
+	roleSwaps?: RoleSwap[]
 	cookie?: string
 }
 
@@ -825,6 +829,245 @@ describe("list", () => {
 				{ id: ids.Adam, name: "Adam" },
 			],
 			edited: false,
+		})
+	})
+})
+
+describe("positions", () => {
+	const NO_ROLES = "Tenhle tým nemá pozice."
+	const NOT_THERE = "Prohození pozic musí být při stavu, který v zápase nastal."
+	const OUT_OF_ORDER = "Prohození pozic musí jít po sobě podle skóre."
+
+	const SWAPS: RoleSwap[] = [
+		{ side: "blue", scoreBlue: 3, scoreOrange: 2 },
+		{ side: "orange", scoreBlue: 5, scoreOrange: 4 },
+	]
+
+	const recordedTwoOnTwo = (roleSwaps?: RoleSwap[]) =>
+		recorded({
+			blue: [ids.Tereza!, ids.Filip!],
+			orange: [ids.Ondra!, ids.Adam!],
+			roleSwaps,
+		})
+
+	const shown = async (id: string) => (await getMatch(id)).json<MatchBody>()
+
+	it("stores the starting positions and the swaps of a logged match", async () => {
+		const id = await recordedTwoOnTwo(SWAPS)
+
+		expect(await shown(id)).toMatchObject({
+			roleSwaps: SWAPS,
+			blue: [
+				{ id: ids.Tereza, role: "defense" },
+				{ id: ids.Filip, role: "attack" },
+			],
+			orange: [
+				{ id: ids.Ondra, role: "defense" },
+				{ id: ids.Adam, role: "attack" },
+			],
+		})
+		const [created] = await changesOf(id)
+		expect(created!.after).toMatchObject({
+			rows: {
+				match: [{ roleSwaps: SWAPS }],
+				matchPlayer: [
+					{ playerId: ids.Tereza, role: "defense" },
+					{ playerId: ids.Filip, role: "attack" },
+					{ playerId: ids.Ondra, role: "defense" },
+					{ playerId: ids.Adam, role: "attack" },
+				],
+			},
+		})
+		const listed = await listMatches("?mode=2v2")
+		expect(listed.find((found) => found.id === id)).toEqual(await shown(id))
+	})
+
+	it("gives positions only to a pair", async () => {
+		const twoOnOne = await recorded({
+			mode: "2v1",
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!, ids.Filip!],
+			roleSwaps: [{ side: "orange", scoreBlue: 1, scoreOrange: 1 }],
+		})
+		const oneOnOne = await recorded({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+		})
+
+		expect(await shown(twoOnOne)).toMatchObject({
+			blue: [{ id: ids.Tereza, role: null }],
+			orange: [
+				{ id: ids.Ondra, role: "defense" },
+				{ id: ids.Filip, role: "attack" },
+			],
+		})
+		expect(await shown(oneOnOne)).toMatchObject({
+			roleSwaps: [],
+			blue: [{ role: null }],
+			orange: [{ role: null }],
+		})
+	})
+
+	it("refuses swaps that could not have happened", async () => {
+		const cases = [
+			{
+				lineup: { blue: [ids.Tereza!], orange: [ids.Ondra!] },
+				roleSwaps: [{ side: "blue", scoreBlue: 1, scoreOrange: 0 }],
+				message: NO_ROLES,
+			},
+			{
+				lineup: {
+					mode: "2v1",
+					blue: [ids.Tereza!, ids.Filip!],
+					orange: [ids.Ondra!],
+				},
+				roleSwaps: [{ side: "orange", scoreBlue: 1, scoreOrange: 0 }],
+				message: NO_ROLES,
+			},
+			{
+				lineup: {
+					blue: [ids.Tereza!, ids.Filip!],
+					orange: [ids.Ondra!, ids.Adam!],
+				},
+				roleSwaps: [{ side: "blue", scoreBlue: 3, scoreOrange: 8 }],
+				message: NOT_THERE,
+			},
+			{
+				lineup: {
+					blue: [ids.Tereza!, ids.Filip!],
+					orange: [ids.Ondra!, ids.Adam!],
+				},
+				roleSwaps: [
+					{ side: "blue", scoreBlue: 5, scoreOrange: 4 },
+					{ side: "orange", scoreBlue: 4, scoreOrange: 4 },
+				],
+				message: OUT_OF_ORDER,
+			},
+		] satisfies {
+			lineup: Omit<RecordParams, "roleSwaps">
+			roleSwaps: RoleSwap[]
+			message: string
+		}[]
+		const matchesBefore = await db.$count(match)
+
+		for (const { lineup, roleSwaps, message } of cases) {
+			const response = await recordMatch({ ...lineup, roleSwaps })
+
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({ message })
+		}
+		expect(await db.$count(match)).toBe(matchesBefore)
+	})
+
+	it("keeps the stored swaps when an edit leaves them out", async () => {
+		const id = await recordedTwoOnTwo(SWAPS)
+
+		const response = await editMatch(id, { durationMinutes: 6, version: 1 })
+
+		expect(response.status).toBe(200)
+		expect(await shown(id)).toMatchObject({
+			roleSwaps: SWAPS,
+			durationMs: 360_000,
+			blue: [{ role: "defense" }, { role: "attack" }],
+		})
+	})
+
+	it("replaces the swaps and the starting positions with edited ones", async () => {
+		const id = await recordedTwoOnTwo(SWAPS)
+		const edited: RoleSwap[] = [
+			{ side: "orange", scoreBlue: 0, scoreOrange: 0 },
+		]
+
+		const response = await editMatch(id, {
+			blue: [ids.Filip, ids.Tereza],
+			roleSwaps: edited,
+			version: 1,
+		})
+
+		expect(response.status).toBe(200)
+		expect(await shown(id)).toMatchObject({
+			roleSwaps: edited,
+			blue: [
+				{ id: ids.Filip, role: "defense" },
+				{ id: ids.Tereza, role: "attack" },
+			],
+			orange: [
+				{ id: ids.Ondra, role: "defense" },
+				{ id: ids.Adam, role: "attack" },
+			],
+		})
+		const [, logged] = await changesOf(id)
+		expect(logged).toMatchObject({
+			before: { rows: { match: [{ roleSwaps: SWAPS }] } },
+			after: {
+				rows: {
+					match: [{ roleSwaps: edited }],
+					matchPlayer: [
+						{ playerId: ids.Filip, role: "defense" },
+						{ playerId: ids.Tereza, role: "attack" },
+						{ playerId: ids.Ondra, role: "defense" },
+						{ playerId: ids.Adam, role: "attack" },
+					],
+				},
+			},
+		})
+	})
+
+	it("refuses an edit that leaves the kept swaps impossible", async () => {
+		const id = await recordedTwoOnTwo(SWAPS)
+
+		const lowered = await editMatch(id, { scoreOrange: 3, version: 1 })
+		const solo = await editMatch(id, {
+			mode: "2v1",
+			orange: [ids.Ondra],
+			version: 1,
+		})
+		const cleared = await editMatch(id, {
+			mode: "2v1",
+			orange: [ids.Ondra],
+			roleSwaps: [],
+			version: 1,
+		})
+
+		expect(lowered.status).toBe(400)
+		expect(await lowered.json()).toEqual({ message: NOT_THERE })
+		expect(solo.status).toBe(400)
+		expect(await solo.json()).toEqual({ message: NO_ROLES })
+		expect(cleared.status).toBe(200)
+		expect(await shown(id)).toMatchObject({
+			mode: "2v1",
+			roleSwaps: [],
+			blue: [{ role: "defense" }, { role: "attack" }],
+			orange: [{ id: ids.Ondra, role: null }],
+		})
+	})
+
+	it("does not guess positions for a match from before them", async () => {
+		const id = await recordedTwoOnTwo()
+		await db
+			.update(matchPlayer)
+			.set({ role: null })
+			.where(eq(matchPlayer.matchId, id))
+
+		await editMatch(id, { scoreOrange: 8, version: 1 })
+		const kept = await shown(id)
+		await editMatch(id, {
+			blue: [ids.Tereza, ids.Filip],
+			orange: [ids.Adam, ids.Ondra],
+			version: 2,
+		})
+		const given = await shown(id)
+
+		expect(kept).toMatchObject({
+			scoreOrange: 8,
+			blue: [{ role: null }, { role: null }],
+			orange: [{ role: null }, { role: null }],
+		})
+		expect(given).toMatchObject({
+			orange: [
+				{ id: ids.Adam, role: "defense" },
+				{ id: ids.Ondra, role: "attack" },
+			],
 		})
 	})
 })

@@ -13,7 +13,9 @@ import worker from "../index"
 import { autoPause } from "../jobs/auto-pause"
 
 type Side = "blue" | "orange"
-type Seat = { id: string; name: string }
+type Role = "defense" | "attack"
+type Seat = { id: string; name: string; role: Role | null }
+type RoleSwap = { side: Side; scoreBlue: number; scoreOrange: number }
 
 type LiveBody = {
 	id: string
@@ -22,6 +24,7 @@ type LiveBody = {
 	scoreBlue: number
 	scoreOrange: number
 	goalLog: Side[]
+	roleSwaps: RoleSwap[]
 	playingTimeMs: number
 	version: number
 	blue: Seat[]
@@ -98,6 +101,18 @@ const listLive = async () =>
 
 const matchRow = (id: string) =>
 	db.select().from(match).where(eq(match.id, id)).get()
+
+const seatRows = (id: string) =>
+	db
+		.select({
+			side: matchPlayer.side,
+			position: matchPlayer.position,
+			playerId: matchPlayer.playerId,
+			role: matchPlayer.role,
+		})
+		.from(matchPlayer)
+		.where(eq(matchPlayer.matchId, id))
+		.orderBy(matchPlayer.side, matchPlayer.position)
 
 const segmentsOf = (id: string) =>
 	db
@@ -849,5 +864,286 @@ describe("autoPause", () => {
 		)
 
 		expect(await matchRow(id)).toMatchObject({ status: "paused" })
+	})
+})
+
+describe("positions", () => {
+	it("takes the starting positions from the lineup order", async () => {
+		const twoOnTwo = await started({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+		const pairBlue = await started({
+			mode: "2v1",
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!],
+		})
+		const pairOrange = await started({
+			mode: "2v1",
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!, ids.Filip!],
+		})
+		const oneOnOne = await started({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+		})
+
+		expect(await seatRows(twoOnTwo)).toEqual([
+			{ side: "blue", position: 0, playerId: ids.Tereza, role: "defense" },
+			{ side: "blue", position: 1, playerId: ids.Ondra, role: "attack" },
+			{ side: "orange", position: 0, playerId: ids.Filip, role: "defense" },
+			{ side: "orange", position: 1, playerId: ids.Adam, role: "attack" },
+		])
+		expect(await seatRows(pairBlue)).toMatchObject([
+			{ playerId: ids.Tereza, role: "defense" },
+			{ playerId: ids.Ondra, role: "attack" },
+			{ playerId: ids.Filip, role: null },
+		])
+		expect(await seatRows(pairOrange)).toMatchObject([
+			{ playerId: ids.Tereza, role: null },
+			{ playerId: ids.Ondra, role: "defense" },
+			{ playerId: ids.Filip, role: "attack" },
+		])
+		expect(await seatRows(oneOnOne)).toMatchObject([
+			{ role: null },
+			{ role: null },
+		])
+		const body = await (
+			await apiRequest({ path: `/api/live/${pairOrange}` })
+		).json<LiveBody>()
+		expect(body).toMatchObject({
+			roleSwaps: [],
+			blue: [{ id: ids.Tereza, role: null }],
+			orange: [
+				{ id: ids.Ondra, role: "defense" },
+				{ id: ids.Filip, role: "attack" },
+			],
+		})
+	})
+})
+
+describe("swap roles", () => {
+	const swap = (id: string, side: Side) => act(id, "swap-roles", { side })
+
+	const startedTwoOnTwo = () =>
+		started({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+
+	it("corrects the starting positions at 0:0", async () => {
+		const id = await startedTwoOnTwo()
+
+		const response = await swap(id, "blue")
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			roleSwaps: [],
+			version: 2,
+			blue: [
+				{ id: ids.Ondra, role: "defense" },
+				{ id: ids.Tereza, role: "attack" },
+			],
+			orange: [
+				{ id: ids.Filip, role: "defense" },
+				{ id: ids.Adam, role: "attack" },
+			],
+		})
+		expect(await seatRows(id)).toEqual([
+			{ side: "blue", position: 0, playerId: ids.Ondra, role: "defense" },
+			{ side: "blue", position: 1, playerId: ids.Tereza, role: "attack" },
+			{ side: "orange", position: 0, playerId: ids.Filip, role: "defense" },
+			{ side: "orange", position: 1, playerId: ids.Adam, role: "attack" },
+		])
+		expect(await matchRow(id)).toMatchObject({ roleSwaps: [], version: 2 })
+	})
+
+	it("adds a swap point at the current score and shows the current positions", async () => {
+		const id = await startedTwoOnTwo()
+		for (const side of ["blue", "orange", "blue"] as const) {
+			await goal(id, side)
+		}
+		const { lastScoreAt, version } = (await matchRow(id))!
+
+		const first = await swap(id, "orange")
+		await goal(id, "orange")
+		const second = await swap(id, "blue")
+
+		expect(first.status).toBe(200)
+		expect(await first.json()).toMatchObject({
+			roleSwaps: [{ side: "orange", scoreBlue: 2, scoreOrange: 1 }],
+			version: version + 1,
+			orange: [
+				{ id: ids.Adam, role: "defense" },
+				{ id: ids.Filip, role: "attack" },
+			],
+		})
+		expect(await second.json()).toMatchObject({
+			blue: [
+				{ id: ids.Ondra, role: "defense" },
+				{ id: ids.Tereza, role: "attack" },
+			],
+			orange: [
+				{ id: ids.Adam, role: "defense" },
+				{ id: ids.Filip, role: "attack" },
+			],
+		})
+		const row = (await matchRow(id))!
+		expect(row.roleSwaps).toEqual([
+			{ side: "orange", scoreBlue: 2, scoreOrange: 1 },
+			{ side: "blue", scoreBlue: 2, scoreOrange: 2 },
+		])
+		expect(row.version).toBe(version + 3)
+		expect(row.lastScoreAt).toBeGreaterThanOrEqual(lastScoreAt!)
+		expect(await seatRows(id)).toMatchObject([
+			{ playerId: ids.Tereza, role: "defense" },
+			{ playerId: ids.Ondra, role: "attack" },
+			{ playerId: ids.Filip, role: "defense" },
+			{ playerId: ids.Adam, role: "attack" },
+		])
+		expect((await listLive()).running).toMatchObject({
+			id,
+			blue: [{ id: ids.Ondra }, { id: ids.Tereza }],
+			orange: [{ id: ids.Adam }, { id: ids.Filip }],
+		})
+		expect(await changesOf(id)).toEqual([])
+	})
+
+	it("leaves the last goal time alone", async () => {
+		const id = await startedTwoOnTwo()
+		await goal(id, "blue")
+		const { lastScoreAt } = (await matchRow(id))!
+		await new Promise((resolve) => setTimeout(resolve, 5))
+
+		await swap(id, "blue")
+
+		expect(await matchRow(id)).toMatchObject({ lastScoreAt })
+	})
+
+	it("refuses a side without positions", async () => {
+		const oneOnOne = await started({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+		})
+		const twoOnOne = await started({
+			mode: "2v1",
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!],
+		})
+		await goal(twoOnOne, "blue")
+
+		const responses = [
+			await swap(oneOnOne, "blue"),
+			await swap(twoOnOne, "orange"),
+		]
+
+		for (const response of responses) {
+			expect(response.status).toBe(409)
+			expect(await response.json()).toEqual({
+				message: "Tenhle tým nemá pozice.",
+			})
+		}
+		expect(await matchRow(twoOnOne)).toMatchObject({ roleSwaps: [] })
+	})
+
+	it("swaps while paused and refuses once the match is over", async () => {
+		const paused = await startedTwoOnTwo()
+		await goal(paused, "orange")
+		await act(paused, "pause")
+		const over = await startedTwoOnTwo()
+		await setScore(over, 9, 2)
+		await goal(over, "blue")
+
+		const whilePaused = await swap(paused, "blue")
+		const afterEnd = await swap(over, "blue")
+
+		expect(whilePaused.status).toBe(200)
+		expect(await whilePaused.json()).toMatchObject({
+			status: "paused",
+			roleSwaps: [{ side: "blue", scoreBlue: 0, scoreOrange: 1 }],
+		})
+		expect(afterEnd.status).toBe(409)
+		expect(await afterEnd.json()).toEqual({ message: OVER })
+	})
+
+	it("needs a signed-in user and an existing match", async () => {
+		const id = await startedTwoOnTwo()
+
+		const anonymous = await apiRequest({
+			path: `/api/live/${id}/swap-roles`,
+			method: "POST",
+			body: { side: "blue" },
+		})
+		const missing = await swap("missing", "blue")
+
+		expect(anonymous.status).toBe(401)
+		expect(missing.status).toBe(404)
+	})
+
+	it("keeps the starting positions and swaps once finished", async () => {
+		const id = await startedTwoOnTwo()
+		await goal(id, "orange")
+		await swap(id, "blue")
+		await setScore(id, 9, 1)
+		await goal(id, "blue")
+
+		const response = await apiRequest({ path: `/api/matches/${id}` })
+
+		expect(await response.json()).toMatchObject({
+			roleSwaps: [{ side: "blue", scoreBlue: 0, scoreOrange: 1 }],
+			blue: [
+				{ id: ids.Tereza, role: "defense" },
+				{ id: ids.Ondra, role: "attack" },
+			],
+		})
+	})
+
+	it("pulls swap points down when a goal is undone", async () => {
+		const untouched = await startedTwoOnTwo()
+		await goal(untouched, "blue")
+		await act(untouched, "undo-goal")
+		const id = await startedTwoOnTwo()
+		await goal(id, "blue")
+		await goal(id, "orange")
+		await swap(id, "blue")
+		await swap(id, "orange")
+
+		const response = await act(id, "undo-goal")
+
+		expect(await response.json()).toMatchObject({
+			scoreBlue: 1,
+			scoreOrange: 0,
+			roleSwaps: [
+				{ side: "blue", scoreBlue: 1, scoreOrange: 0 },
+				{ side: "orange", scoreBlue: 1, scoreOrange: 0 },
+			],
+		})
+		expect(await matchRow(untouched)).toMatchObject({ roleSwaps: [] })
+	})
+
+	it("pulls swap points down when a team's earlier goal is removed", async () => {
+		const id = await startedTwoOnTwo()
+		await goal(id, "blue")
+		await goal(id, "orange")
+		await swap(id, "blue")
+		await goal(id, "blue")
+		await swap(id, "orange")
+		await goal(id, "blue")
+
+		const response = await act(id, "remove-goal", { side: "orange" })
+
+		expect(await response.json()).toMatchObject({
+			scoreBlue: 3,
+			scoreOrange: 0,
+			goalLog: ["blue", "blue", "blue"],
+			roleSwaps: [
+				{ side: "blue", scoreBlue: 1, scoreOrange: 0 },
+				{ side: "orange", scoreBlue: 2, scoreOrange: 0 },
+			],
+		})
+		expect((await matchRow(id))!.roleSwaps).toEqual([
+			{ side: "blue", scoreBlue: 1, scoreOrange: 0 },
+			{ side: "orange", scoreBlue: 2, scoreOrange: 0 },
+		])
 	})
 })

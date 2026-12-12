@@ -12,6 +12,7 @@ import {
 	startLiveMatch,
 	startLiveMatchInput,
 } from "../services/start-live-match"
+import { swapRoles } from "../services/swap-roles"
 import { undoGoal } from "../services/undo-goal"
 import { validated } from "../validated"
 
@@ -55,6 +56,19 @@ export const live = new Hono<{ Bindings: Env }>()
 		async (c) =>
 			c.json(
 				await removeGoal({
+					db: getDb(c.env),
+					id: c.req.param("id"),
+					...c.req.valid("json"),
+				}),
+			),
+	)
+	.post(
+		"/:id/swap-roles",
+		requireUser,
+		validated({ target: "json", schema: scoreGoalInput }),
+		async (c) =>
+			c.json(
+				await swapRoles({
 					db: getDb(c.env),
 					id: c.req.param("id"),
 					...c.req.valid("json"),

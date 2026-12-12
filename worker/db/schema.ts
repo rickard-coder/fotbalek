@@ -7,10 +7,12 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core"
+import type { RoleSwap } from "../domain/positions"
 
 const MATCH_MODES = ["1v1", "2v2", "2v1"] as const
 const TOURNAMENT_MODES = ["1v1", "2v2"] as const
 const SIDES = ["blue", "orange"] as const
+const ROLES = ["defense", "attack"] as const
 
 const id = () =>
 	text("id")
@@ -91,6 +93,10 @@ export const match = sqliteTable(
 			.$type<(typeof SIDES)[number][]>()
 			.notNull()
 			.default([]),
+		roleSwaps: text("role_swaps", { mode: "json" })
+			.$type<RoleSwap[]>()
+			.notNull()
+			.default([]),
 		lastScoreAt: integer("last_score_at"),
 		playedAt: integer("played_at").notNull(),
 		durationMs: integer("duration_ms"),
@@ -132,6 +138,8 @@ export const matchPlayer = sqliteTable(
 		playerId: text("player_id")
 			.notNull()
 			.references(() => player.id),
+		// The starting position, set only on a two-player side of a 2v2 / 2v1 match.
+		role: text("role", { enum: ROLES }),
 	},
 	(t) => [
 		primaryKey({ columns: [t.matchId, t.side, t.position] }),

@@ -47,7 +47,7 @@ export const startLiveMatch = async (params: StartLiveMatchParams) => {
 			createdAt: now,
 			updatedAt: now,
 		}),
-		db.insert(matchPlayer).values(seatsOf({ matchId: id, blue, orange })),
+		db.insert(matchPlayer).values(seatsOf({ matchId: id, mode, blue, orange })),
 		db.insert(matchSegment).values({ matchId: id, startedAt: now }),
 	])
 	return getLiveMatch({ db, id })

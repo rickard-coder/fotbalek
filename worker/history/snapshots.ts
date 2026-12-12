@@ -115,6 +115,9 @@ const restoreMatch = ({ db, snapshot, from }: RestoreParams<MatchSnapshot>) => {
 			.update(match)
 			.set({
 				...row,
+				// Snapshots from before migration 0005 have no swaps; seats inserted
+				// without a role get null.
+				roleSwaps: row.roleSwaps ?? [],
 				version: bumpVersion({
 					column: match.version,
 					from,

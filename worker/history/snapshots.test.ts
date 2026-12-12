@@ -125,6 +125,66 @@ describe("restoreSnapshot", () => {
 		)
 	})
 
+	it("restores a snapshot from before positions with no roles and no swaps", async () => {
+		await db.insert(match).values({
+			id: "match-2",
+			mode: "2v1",
+			status: "finished",
+			scoreBlue: 10,
+			scoreOrange: 3,
+			roleSwaps: [{ side: "blue", scoreBlue: 4, scoreOrange: 1 }],
+			playedAt: 2_000,
+			createdBy: actor.id,
+			updatedAt: 2_000,
+		})
+		await db.insert(matchPlayer).values([
+			{
+				matchId: "match-2",
+				side: "blue",
+				position: 0,
+				playerId: "tereza",
+				role: "defense",
+			},
+			{
+				matchId: "match-2",
+				side: "blue",
+				position: 1,
+				playerId: "filip",
+				role: "attack",
+			},
+			{ matchId: "match-2", side: "orange", position: 0, playerId: "ondra" },
+		])
+		const current = (await snapshotOf({ db, entity: "match", id: "match-2" }))!
+		const { roleSwaps: _, ...row } = current.rows.match[0]
+		const old = {
+			...current,
+			version: 2,
+			rows: {
+				...current.rows,
+				match: [row],
+				matchPlayer: current.rows.matchPlayer.map(
+					({ role: _, ...seat }) => seat,
+				),
+			},
+		} as unknown as typeof current
+
+		const [first, ...rest] = restoreSnapshot({ db, snapshot: old, from: 1 })
+		await db.batch([first, ...rest])
+
+		const restored = await snapshotOf({ db, entity: "match", id: "match-2" })
+		expect(restored).toMatchObject({
+			version: 2,
+			rows: {
+				match: [{ roleSwaps: [] }],
+				matchPlayer: [
+					{ playerId: "tereza", role: null },
+					{ playerId: "filip", role: null },
+					{ playerId: "ondra", role: null },
+				],
+			},
+		})
+	})
+
 	it("rolls back the whole batch when the version moved on", async () => {
 		const current = (await snapshotOf({ db, entity: "player", id: "ondra" }))!
 		const renamed = {

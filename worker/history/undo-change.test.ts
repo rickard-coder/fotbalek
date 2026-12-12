@@ -130,6 +130,55 @@ describe("undo", () => {
 		})
 	})
 
+	it("undoes an edit logged before positions to no roles and no swaps", async () => {
+		const blue = [await createPlayer("Obránce"), await createPlayer("Útočník")]
+		const orange = [
+			await createPlayer("Brankář"),
+			await createPlayer("Střelec"),
+		]
+		const { id } = await send("/api/matches", "POST", {
+			mode: "2v2",
+			blue,
+			orange,
+			scoreBlue: 10,
+			scoreOrange: 6,
+			roleSwaps: [{ side: "blue", scoreBlue: 2, scoreOrange: 2 }],
+		})
+		await editMatch(id!, 7, 1)
+		const edit = await lastChangeOf(id!)
+		const before = edit.before as {
+			rows: { match: Record<string, unknown>[]; matchPlayer: object[] }
+		}
+		const { roleSwaps: _, ...row } = before.rows.match[0]!
+		await db
+			.update(change)
+			.set({
+				before: {
+					...before,
+					rows: {
+						...before.rows,
+						match: [row],
+						matchPlayer: before.rows.matchPlayer.map((seat) => {
+							const { role: _, ...old } = seat as { role: unknown }
+							return old
+						}),
+					},
+				},
+			})
+			.where(eq(change.id, edit.id))
+
+		const response = await undo(edit.id)
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(id!)).toMatchObject({ scoreOrange: 6, roleSwaps: [] })
+		expect(
+			await db
+				.select({ role: matchPlayer.role })
+				.from(matchPlayer)
+				.where(eq(matchPlayer.matchId, id!)),
+		).toEqual([{ role: null }, { role: null }, { role: null }, { role: null }])
+	})
+
 	it("refuses once the same match was edited again", async () => {
 		const filip = await createPlayer("Filip")
 		const adam = await createPlayer("Adam")

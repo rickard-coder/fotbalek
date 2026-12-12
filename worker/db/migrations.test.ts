@@ -19,19 +19,14 @@ it("keeps every match's players and segments when the match table is rebuilt", a
 	await db
 		.insert(user)
 		.values({ id: "u1", name: "Adam", email: "u1@fotbalek.invalid" })
-	await db.insert(match).values({
-		id: "m1",
-		mode: "1v1",
-		status: "finished",
-		scoreBlue: 10,
-		scoreOrange: 4,
-		playedAt: 1,
-		createdBy: "u1",
-		updatedAt: 1,
-	})
-	await db.insert(matchPlayer).values([
-		{ matchId: "m1", side: "blue", position: 0, playerId: "p1" },
-		{ matchId: "m1", side: "orange", position: 0, playerId: "p2" },
+	// Raw SQL: the schema already has columns these early migrations lack.
+	await env.DB.batch([
+		env.DB.prepare(
+			"INSERT INTO match (id, mode, status, score_blue, score_orange, played_at, created_by, created_at, updated_at) VALUES ('m1', '1v1', 'finished', 10, 4, 1, 'u1', 1, 1)",
+		),
+		env.DB.prepare(
+			"INSERT INTO match_player (match_id, side, position, player_id) VALUES ('m1', 'blue', 0, 'p1'), ('m1', 'orange', 0, 'p2')",
+		),
 	])
 	await db
 		.insert(matchSegment)
@@ -39,12 +34,12 @@ it("keeps every match's players and segments when the match table is rebuilt", a
 
 	await applyD1Migrations(env.DB, after)
 
-	expect(await db.select().from(match).where(eq(match.id, "m1"))).toHaveLength(
-		1,
+	expect(await db.select().from(match).where(eq(match.id, "m1"))).toMatchObject(
+		[{ roleSwaps: [] }],
 	)
 	expect(
 		await db.select().from(matchPlayer).where(eq(matchPlayer.matchId, "m1")),
-	).toHaveLength(2)
+	).toMatchObject([{ role: null }, { role: null }])
 	expect(
 		await db.select().from(matchSegment).where(eq(matchSegment.matchId, "m1")),
 	).toHaveLength(1)

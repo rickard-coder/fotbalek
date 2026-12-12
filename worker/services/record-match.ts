@@ -5,7 +5,7 @@ import { describeMatch } from "../history/describe-match"
 import { type Actor, changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import type { MatchSnapshot } from "../history/snapshots"
-import { checkMatch } from "./check-match"
+import { checkMatch, checkSwaps } from "./check-match"
 import { placeInTournament } from "./place-in-tournament"
 import { planTournamentEdit } from "./plan-tournament-edit"
 import { seatsOf } from "./seats-of"
@@ -21,6 +21,15 @@ export const recordMatchInput = z.object({
 	tournamentId: z.string().min(1).optional(),
 	blueEntrantId: z.string().min(1).optional(),
 	orangeEntrantId: z.string().min(1).optional(),
+	roleSwaps: z
+		.array(
+			z.object({
+				side: z.enum(matchPlayer.side.enumValues),
+				scoreBlue: z.number().int(),
+				scoreOrange: z.number().int(),
+			}),
+		)
+		.optional(),
 })
 
 export type RecordMatchInput = z.infer<typeof recordMatchInput>
@@ -45,6 +54,9 @@ export const recordMatch = async (params: RecordMatchParams) => {
 	})
 	const now = Date.now()
 	const id = crypto.randomUUID()
+	const seats = seatsOf({ matchId: id, mode, blue, orange })
+	const roleSwaps = params.roleSwaps ?? []
+	checkSwaps({ seats, scoreBlue, scoreOrange, swaps: roleSwaps })
 	const after = {
 		entity: "match",
 		version: 1,
@@ -57,6 +69,7 @@ export const recordMatch = async (params: RecordMatchParams) => {
 					scoreBlue,
 					scoreOrange,
 					goalLog: [],
+					roleSwaps,
 					lastScoreAt: null,
 					playedAt: params.playedAt ?? now,
 					durationMs: durationMsOf(params.durationMinutes ?? null),
@@ -67,7 +80,7 @@ export const recordMatch = async (params: RecordMatchParams) => {
 					deletedAt: null,
 				},
 			],
-			matchPlayer: seatsOf({ matchId: id, blue, orange }),
+			matchPlayer: seats,
 			matchSegment: [],
 		},
 	} satisfies MatchSnapshot

@@ -4,6 +4,7 @@ import { match } from "../db/schema"
 import { STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
 import { getLiveRow } from "./check-live-status"
+import { clampRoleSwaps } from "./clamp-role-swaps"
 import { getLiveMatch } from "./list-live-matches"
 import { type ScoreGoalInput, shiftScore } from "./score-goal"
 
@@ -13,12 +14,18 @@ export const removeGoal = async (params: RemoveGoalParams) => {
 	const { db, id, side } = params
 	const score = side === "blue" ? match.scoreBlue : match.scoreOrange
 	const lastOfSide = sql`(select max(key) from json_each(${match.goalLog}) where value = ${side})`
+	const shifted = shiftScore({ side, by: -1 })
 	const now = Date.now()
 	const [removed] = await db
 		.update(match)
 		.set({
-			...shiftScore({ side, by: -1 }),
+			...shifted,
 			goalLog: sql`json_remove(${match.goalLog}, '$[' || ${lastOfSide} || ']')`,
+			roleSwaps: clampRoleSwaps({
+				scoreBlue: match.scoreBlue,
+				scoreOrange: match.scoreOrange,
+				...shifted,
+			}),
 			lastScoreAt: now,
 			updatedAt: now,
 			version: sql`${match.version} + 1`,

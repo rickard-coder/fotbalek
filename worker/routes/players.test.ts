@@ -428,8 +428,20 @@ describe("merge", () => {
 		expect(moved).toHaveLength(2)
 		expect(moved).toEqual(
 			expect.arrayContaining([
-				{ matchId: first, side: "blue", position: 0, playerId: source.id },
-				{ matchId: second, side: "orange", position: 0, playerId: source.id },
+				{
+					matchId: first,
+					side: "blue",
+					position: 0,
+					playerId: source.id,
+					role: null,
+				},
+				{
+					matchId: second,
+					side: "orange",
+					position: 0,
+					playerId: source.id,
+					role: null,
+				},
 			]),
 		)
 	})

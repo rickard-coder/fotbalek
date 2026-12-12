@@ -162,6 +162,13 @@ describe("loadFinishedMatches", () => {
 			scoreBlue: 10,
 			scoreOrange: 6,
 			durationMs: 7 * MINUTE_MS,
+			roles: {
+				[ids.Tereza!]: "defense",
+				[ids.Kuba!]: "attack",
+				[ids.Ondra!]: "defense",
+				[ids.Filip!]: "attack",
+			},
+			swaps: [],
 		})
 		await send(`/api/live/${live.id}/cancel`, "POST")
 	})
@@ -238,9 +245,10 @@ describe("profile", () => {
 			scoreBlue: 10,
 			scoreOrange: 6,
 			blue: [
-				{ id: ids.Tereza, name: "Tereza Nováková" },
-				{ id: ids.Kuba, name: "Kuba" },
+				{ id: ids.Tereza, name: "Tereza Nováková", role: "defense" },
+				{ id: ids.Kuba, name: "Kuba", role: "attack" },
 			],
+			roleSwaps: [],
 		})
 	})
 
@@ -297,6 +305,7 @@ describe("after changes", () => {
 		expect(tereza.recent[0]!.blue).toContainEqual({
 			id: ids.Kuba,
 			name: "Kuba",
+			role: "attack",
 		})
 	})
 })

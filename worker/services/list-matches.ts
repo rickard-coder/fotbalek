@@ -33,6 +33,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 				side: matchPlayer.side,
 				id: player.id,
 				name: player.name,
+				role: matchPlayer.role,
 			})
 			.from(matchPlayer)
 			.innerJoin(player, eq(player.id, matchPlayer.playerId))
@@ -50,10 +51,11 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 			),
 	])
 	const edited = new Set(updates.map((update) => update.matchId))
+	// Seats come in starting positions, Obrana first; roleSwaps tells the rest.
 	const sideOf = (matchId: string, side: "blue" | "orange") =>
 		seats
 			.filter((seat) => seat.matchId === matchId && seat.side === side)
-			.map(({ id, name }) => ({ id, name }))
+			.map(({ id, name, role }) => ({ id, name, role }))
 	return rows.map((row) => ({
 		id: row.id,
 		mode: row.mode,
@@ -66,6 +68,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 		version: row.version,
 		blue: sideOf(row.id, "blue"),
 		orange: sideOf(row.id, "orange"),
+		roleSwaps: row.roleSwaps,
 		edited: edited.has(row.id),
 	}))
 }

@@ -7,7 +7,7 @@ import { changeInsert } from "../history/record-change"
 import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { type MatchSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
-import { checkMatch } from "./check-match"
+import { checkMatch, checkSwaps } from "./check-match"
 import { getFinishedMatch } from "./get-finished-match"
 import { type Acting, matchFactsOf, permit } from "./permit"
 import { placeInTournament } from "./place-in-tournament"
@@ -49,6 +49,7 @@ export const editMatch = async (params: EditMatchParams) => {
 			params.durationMinutes === undefined
 				? row.durationMs
 				: durationMsOf(params.durationMinutes),
+		roleSwaps: params.roleSwaps ?? row.roleSwaps,
 		updatedAt: Date.now(),
 	}
 	await checkMatch({
@@ -58,6 +59,18 @@ export const editMatch = async (params: EditMatchParams) => {
 		orange,
 		keepHidden: [...seated.blue, ...seated.orange],
 	})
+	// A side left out keeps its stored seats, so a match from before positions
+	// does not get them guessed from its seat order.
+	const seats = seatsOf({ matchId: id, mode: scored.mode, blue, orange }).map(
+		(seat) =>
+			params[seat.side] === undefined
+				? before.rows.matchPlayer.find(
+						(kept) =>
+							kept.side === seat.side && kept.position === seat.position,
+					)!
+				: seat,
+	)
+	checkSwaps({ ...scored, seats, swaps: scored.roleSwaps })
 	const tournamentId =
 		params.tournamentId === undefined ? row.tournamentId : params.tournamentId
 	const replaced =
@@ -94,7 +107,7 @@ export const editMatch = async (params: EditMatchParams) => {
 		version: version + 1,
 		rows: {
 			match: [edited],
-			matchPlayer: seatsOf({ matchId: id, blue, orange }),
+			matchPlayer: seats,
 			matchSegment: before.rows.matchSegment,
 		},
 	} satisfies MatchSnapshot
