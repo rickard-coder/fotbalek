@@ -62,6 +62,11 @@ export const grownSide = ({ before, after }: GrownSideParams) => {
 
 export const emptySlots = (size: number) => resizeSlots({ slots: [], size })
 
+// Only a pair has positions: its first slot is Obrana, the second Útok.
+export const hasPositions = (slots: Slots) => slots.length === 2
+
+export const swapPositions = (slots: Slots) => slots.toReversed()
+
 export const chosenIds = (...sides: Slots[]) =>
 	sides.flat().flatMap((seat) => (seat ? [seat.id] : []))
 

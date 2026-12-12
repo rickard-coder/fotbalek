@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
+import { PositionedNames } from "@/components/positioned-names"
 import { Button } from "@/components/ui/button"
 import { CancelMatchDialog } from "@/features/live/cancel-match-dialog"
 import { api, failure } from "@/lib/api"
@@ -62,11 +63,11 @@ export const PausedList = ({ matches }: PausedListProps) => {
 					className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1 border-t py-1.5"
 				>
 					<span className="min-w-0 flex-[1_1_14rem] text-[13px]">
-						{teamNames(match.blue)}
+						<PositionedNames seats={match.blue} />
 						<span className="px-1.5 font-mono font-semibold">
 							{formatScore(match.scoreBlue, match.scoreOrange)}
 						</span>
-						{teamNames(match.orange)}
+						<PositionedNames seats={match.orange} />
 					</span>
 					{me.data && (
 						<div className="ml-auto flex items-center gap-2.5">

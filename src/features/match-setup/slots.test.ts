@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest"
 import {
 	chosenIds,
 	grownSide,
+	hasPositions,
 	resizeSlots,
 	seatCount,
 	shuffleSeats,
 	slotsForMode,
+	swapPositions,
 } from "./slots"
 
 const seat = (id: string) => ({ id, name: id.toUpperCase() })
@@ -158,5 +160,22 @@ describe("grownSide", () => {
 				after: { blue: [seat("a"), seat("b")], orange: [seat("c")] },
 			}),
 		).toBeNull()
+	})
+})
+
+describe("hasPositions", () => {
+	it("gives positions only to a side of two slots", () => {
+		expect(hasPositions([seat("a"), null])).toBe(true)
+		expect(hasPositions([seat("a")])).toBe(false)
+	})
+})
+
+describe("swapPositions", () => {
+	it("swaps a pair, an empty slot included", () => {
+		expect(swapPositions([seat("a"), seat("b")])).toEqual([
+			seat("b"),
+			seat("a"),
+		])
+		expect(swapPositions([seat("a"), null])).toEqual([null, seat("a")])
 	})
 })

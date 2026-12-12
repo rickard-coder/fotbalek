@@ -18,9 +18,6 @@ import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
 import { useLiveClock } from "./use-live-clock"
 
-const names = (seats: { name: string }[]) =>
-	seats.map((seat) => seat.name).join(" · ")
-
 export const LivePage = () => {
 	const { id } = useParams({ from: "/zapas/zivy/$id" })
 	const me = useMe()
@@ -76,6 +73,7 @@ export const LivePage = () => {
 		actions.goal.isPending ||
 		actions.undoGoal.isPending ||
 		actions.removeGoal.isPending ||
+		actions.swapRoles.isPending ||
 		actions.pause.isPending ||
 		actions.resume.isPending
 	const { lead, remaining } = leadLine(match)
@@ -103,13 +101,16 @@ export const LivePage = () => {
 			</div>
 			<ScorePanel
 				side="blue"
-				names={names(match.blue)}
+				seats={match.blue}
 				score={match.scoreBlue}
 				showControls={signedIn && playing}
+				showSwap={signedIn && !finished}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreBlue > 0}
+				canSwap={!busy}
 				onAdd={() => actions.goal.mutate("blue")}
 				onRemove={() => actions.removeGoal.mutate("blue")}
+				onSwap={() => actions.swapRoles.mutate("blue")}
 			/>
 			{playing && (
 				<div className="flex flex-col gap-2 rounded-xl border px-4 py-3">
@@ -179,13 +180,16 @@ export const LivePage = () => {
 			)}
 			<ScorePanel
 				side="orange"
-				names={names(match.orange)}
+				seats={match.orange}
 				score={match.scoreOrange}
 				showControls={signedIn && playing}
+				showSwap={signedIn && !finished}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreOrange > 0}
+				canSwap={!busy}
 				onAdd={() => actions.goal.mutate("orange")}
 				onRemove={() => actions.removeGoal.mutate("orange")}
+				onSwap={() => actions.swapRoles.mutate("orange")}
 			/>
 			{signedIn && !finished && (
 				<div className="grid grid-cols-2 gap-2">

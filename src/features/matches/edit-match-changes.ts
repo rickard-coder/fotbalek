@@ -1,6 +1,8 @@
 import type { Mode } from "@/features/match-setup/slots"
 import type { MatchItem } from "@/lib/api-types"
+import type { RoleSwap, Side } from "../../../worker/domain/positions"
 import { fromLocalInput, toLocalInput } from "../../lib/local-datetime"
+import { inPlayOrder, sameSwaps } from "./role-swaps"
 
 type EditForm = {
 	mode: Mode
@@ -11,6 +13,7 @@ type EditForm = {
 	playedAt: string
 	minutes: string
 	tournamentId: string | null
+	roleSwaps: RoleSwap[]
 }
 
 type EditMatchChangesParams = { match: MatchItem; form: EditForm }
@@ -22,20 +25,22 @@ export const originalMinutes = (durationMs: number | null) =>
 	durationMs === null ? "" : String(Math.round(durationMs / 60_000))
 
 export const editMatchChanges = ({ match, form }: EditMatchChangesParams) => {
-	const lineupChanged =
-		form.mode !== match.mode ||
+	const roleSwaps = inPlayOrder(form.roleSwaps)
+	// Only a side that changed is sent; the other keeps its stored seats, so a
+	// match from before positions gets none guessed. A swap on such a side saves
+	// the positions the form shows for it.
+	const sends = (side: Side) =>
 		!same(
-			form.blue,
-			match.blue.map(({ id }) => id),
+			form[side],
+			match[side].map(({ id }) => id),
 		) ||
-		!same(
-			form.orange,
-			match.orange.map(({ id }) => id),
-		)
+		(roleSwaps.some((swap) => swap.side === side) &&
+			match[side].every((seat) => seat.role === null))
 	const duration = Number.parseInt(form.minutes, 10)
 	return {
 		...(form.mode !== match.mode ? { mode: form.mode } : {}),
-		...(lineupChanged ? { blue: form.blue, orange: form.orange } : {}),
+		...(sends("blue") ? { blue: form.blue } : {}),
+		...(sends("orange") ? { orange: form.orange } : {}),
 		...(form.scoreBlue !== match.scoreBlue
 			? { scoreBlue: form.scoreBlue }
 			: {}),
@@ -51,5 +56,6 @@ export const editMatchChanges = ({ match, form }: EditMatchChangesParams) => {
 		...(form.tournamentId !== match.tournamentId
 			? { tournamentId: form.tournamentId }
 			: {}),
+		...(sameSwaps(roleSwaps, match.roleSwaps) ? {} : { roleSwaps }),
 	}
 }

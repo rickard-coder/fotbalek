@@ -1,6 +1,14 @@
 import { Link } from "@tanstack/react-router"
-import { MoreHorizontal, Pencil, RotateCcw, Trash2, Trophy } from "lucide-react"
-import { useState } from "react"
+import {
+	ArrowDownUp,
+	MoreHorizontal,
+	Pencil,
+	RotateCcw,
+	Trash2,
+	Trophy,
+} from "lucide-react"
+import { type ReactNode, useState } from "react"
+import { PositionedNames } from "@/components/positioned-names"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,26 +22,50 @@ import { useStartLive } from "@/features/match-setup/use-start-live"
 import type { MatchItem } from "@/lib/api-types"
 import { matchSummary } from "@/lib/match-summary"
 import { mayChangeMatch } from "@/lib/permissions"
-import { teamLabel } from "@/lib/team-label"
 import { cn } from "@/lib/utils"
 import type { Viewer } from "../../../worker/domain/permissions"
+import type { RoleSwap } from "../../../worker/domain/positions"
 import { AssignTournamentDialog } from "./assign-tournament-dialog"
 import { DeleteMatchDialog } from "./delete-match-dialog"
+import { endLineup } from "./end-lineup"
 import { formatMatchMeta } from "./format-match-meta"
+import { swapHint } from "./swap-hint"
 import { useDeleteMatch } from "./use-delete-match"
+
+type SwapHintProps = { swaps: RoleSwap[] }
+
+const SwapHint = ({ swaps }: SwapHintProps) => {
+	if (swaps.length === 0) return null
+	const hint = swapHint(swaps)
+	return (
+		<span className="shrink-0 text-xs text-muted-foreground">
+			<span
+				aria-hidden="true"
+				title={hint.full}
+				className="inline-flex items-center gap-0.5"
+			>
+				<ArrowDownUp className="size-3" />
+				{hint.short}
+			</span>
+			<span className="sr-only">{hint.full}</span>
+		</span>
+	)
+}
 
 type TeamLineProps = {
 	color: string
-	names: string
+	names: ReactNode
+	swaps: RoleSwap[]
 	score: number
 	won: boolean
 }
 
-const TeamLine = ({ color, names, score, won }: TeamLineProps) => (
-	<div className="flex items-center justify-between py-[2px]">
+const TeamLine = ({ color, names, swaps, score, won }: TeamLineProps) => (
+	<div className="flex items-center justify-between gap-2 py-[2px]">
 		<span className="flex min-w-0 items-center gap-2 text-sm font-medium">
 			<span className={cn("size-2 shrink-0 rounded-[2px]", color)} />
 			<span className={cn("truncate", won && "font-semibold")}>{names}</span>
+			<SwapHint swaps={swaps} />
 		</span>
 		<span
 			className={cn(
@@ -51,9 +83,6 @@ type MatchRowProps = {
 	tournamentName: string | null
 	viewer: Viewer | null | undefined
 }
-
-const joined = (seats: { name: string }[]) =>
-	teamLabel(seats.map((seat) => seat.name))
 
 export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 	const signedIn = viewer != null
@@ -84,13 +113,15 @@ export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 				</div>
 				<TeamLine
 					color="bg-team-blue"
-					names={joined(match.blue)}
+					names={<PositionedNames seats={match.blue} />}
+					swaps={match.roleSwaps.filter((swap) => swap.side === "blue")}
 					score={match.scoreBlue}
 					won={match.scoreBlue > match.scoreOrange}
 				/>
 				<TeamLine
 					color="bg-team-orange"
-					names={joined(match.orange)}
+					names={<PositionedNames seats={match.orange} />}
+					swaps={match.roleSwaps.filter((swap) => swap.side === "orange")}
 					score={match.scoreOrange}
 					won={match.scoreOrange > match.scoreBlue}
 				/>
@@ -120,11 +151,7 @@ export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 							)}
 							<DropdownMenuItem
 								onSelect={() =>
-									rematch.mutate({
-										mode: match.mode,
-										blue: match.blue.map((seat) => seat.id),
-										orange: match.orange.map((seat) => seat.id),
-									})
+									rematch.mutate({ mode: match.mode, ...endLineup(match) })
 								}
 							>
 								<RotateCcw />

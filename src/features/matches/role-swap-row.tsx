@@ -1,0 +1,68 @@
+import { X } from "lucide-react"
+import { useId } from "react"
+import { Button } from "@/components/ui/button"
+import { formatScore } from "@/lib/format"
+import type { RoleSwap } from "../../../worker/domain/positions"
+import { GoalButtons } from "./score-stepper"
+
+type RoleSwapRowProps = {
+	swap: RoleSwap
+	scoreBlue: number
+	scoreOrange: number
+	onChange: (swap: RoleSwap) => void
+	onRemove: () => void
+}
+
+export const RoleSwapRow = ({
+	swap,
+	scoreBlue,
+	scoreOrange,
+	onChange,
+	onRemove,
+}: RoleSwapRowProps) => {
+	const titleId = useId()
+	const score = formatScore(swap.scoreBlue, swap.scoreOrange)
+
+	return (
+		<fieldset
+			aria-labelledby={titleId}
+			className="flex min-w-0 flex-col gap-1 rounded-lg border p-3"
+		>
+			<div className="flex items-center justify-between gap-2">
+				<span id={titleId} className="text-sm">
+					Prohodili při stavu{" "}
+					<span className="font-mono font-semibold">{score}</span>
+				</span>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					className="-my-1.5 -mr-1.5 size-11"
+					aria-label={`Odebrat prohození při stavu ${score}`}
+					onClick={onRemove}
+				>
+					<X />
+				</Button>
+			</div>
+			<div className="flex items-center justify-between gap-2">
+				<GoalButtons
+					value={swap.scoreBlue}
+					max={scoreBlue}
+					label="gól při prohození: Modří"
+					className="w-7 text-xl text-team-blue"
+					onChange={(value) => onChange({ ...swap, scoreBlue: value })}
+				/>
+				<span aria-hidden="true" className="font-mono text-muted-foreground">
+					:
+				</span>
+				<GoalButtons
+					value={swap.scoreOrange}
+					max={scoreOrange}
+					label="gól při prohození: Oranžoví"
+					className="w-7 text-xl text-team-orange"
+					onChange={(value) => onChange({ ...swap, scoreOrange: value })}
+				/>
+			</div>
+		</fieldset>
+	)
+}

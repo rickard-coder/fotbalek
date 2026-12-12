@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeftRight, Pencil, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { PositionedNames } from "@/components/positioned-names"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -17,6 +18,7 @@ import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import {
 	chosenIds,
 	grownSide,
+	hasPositions,
 	idsOf,
 	type Mode,
 	type Slots,
@@ -33,9 +35,12 @@ import { matchSummary } from "@/lib/match-summary"
 import { MATCH_MODES } from "@/lib/modes"
 import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
+import { ROLES, type RoleSwap } from "../../../worker/domain/positions"
 import { DeleteMatchDialog } from "./delete-match-dialog"
 import { editMatchChanges, originalMinutes } from "./edit-match-changes"
 import { formatMatchMeta } from "./format-match-meta"
+import { checkFormSwaps, mirrorSwaps, pairSides, pairSwaps } from "./role-swaps"
+import { RoleSwapsEditor } from "./role-swaps-editor"
 import { ScoreStepper } from "./score-stepper"
 import { useDeleteMatch } from "./use-delete-match"
 import { useTournaments } from "./use-tournaments"
@@ -43,9 +48,6 @@ import { useTournaments } from "./use-tournaments"
 type EditMatchFormProps = { match: MatchItem }
 
 const NO_TOURNAMENT = "none"
-
-const sameIds = (left: string[], right: string[]) =>
-	left.length === right.length && left.every((id, i) => id === right[i])
 
 export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const navigate = useNavigate()
@@ -60,6 +62,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const [orange, setOrange] = useState<Slots>(match.orange)
 	const [scoreBlue, setScoreBlue] = useState(match.scoreBlue)
 	const [scoreOrange, setScoreOrange] = useState(match.scoreOrange)
+	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>(match.roleSwaps)
 	const [changing, setChanging] = useState<"blue" | "orange" | null>(null)
 	const [playedAt, setPlayedAt] = useState(toLocalInput(match.playedAt))
 	const [minutes, setMinutes] = useState(originalMinutes(match.durationMs))
@@ -70,27 +73,26 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 
 	const chosenTournament =
 		mode === "2v1" || tournamentId === NO_TOURNAMENT ? null : tournamentId
+	const changes = editMatchChanges({
+		match,
+		form: {
+			mode,
+			blue: idsOf(blue),
+			orange: idsOf(orange),
+			scoreBlue,
+			scoreOrange,
+			playedAt,
+			minutes,
+			tournamentId: chosenTournament,
+			roleSwaps,
+		},
+	})
 
 	const save = useMutation({
 		mutationFn: async () => {
 			const response = await api.api.matches[":id"].$patch({
 				param: { id: match.id },
-				json: {
-					version: match.version,
-					...editMatchChanges({
-						match,
-						form: {
-							mode,
-							blue: idsOf(blue),
-							orange: idsOf(orange),
-							scoreBlue,
-							scoreOrange,
-							playedAt,
-							minutes,
-							tournamentId: chosenTournament,
-						},
-					}),
-				},
+				json: { version: match.version, ...changes },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
@@ -106,32 +108,26 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	})
 
 	const check = checkFinalScore({ scoreBlue, scoreOrange })
+	const swapsCheck = checkFormSwaps({
+		blue,
+		orange,
+		scoreBlue,
+		scoreOrange,
+		swaps: roleSwaps,
+	})
 	const taken = chosenIds(blue, orange)
 	const lineupFull = taken.length === seatCount(mode)
 	const validDate = !Number.isNaN(fromLocalInput(playedAt))
 	const names = (slots: Slots) =>
 		slots.flatMap((seat) => (seat ? [seat.name] : []))
-	const unchanged =
-		mode === match.mode &&
-		scoreBlue === match.scoreBlue &&
-		scoreOrange === match.scoreOrange &&
-		sameIds(
-			idsOf(blue),
-			match.blue.map((seat) => seat.id),
-		) &&
-		sameIds(
-			idsOf(orange),
-			match.orange.map((seat) => seat.id),
-		) &&
-		playedAt === toLocalInput(match.playedAt) &&
-		minutes === originalMinutes(match.durationMs) &&
-		tournamentId === (match.tournamentId ?? NO_TOURNAMENT)
+	const unchanged = Object.keys(changes).length === 0
 
 	const changeMode = (next: Mode) => {
 		const resized = slotsForMode({ mode: next, blue, orange })
 		setMode(next)
 		setBlue(resized.blue)
 		setOrange(resized.orange)
+		setRoleSwaps(pairSwaps({ swaps: roleSwaps, ...resized }))
 		setChanging(grownSide({ before: { blue, orange }, after: resized }))
 	}
 
@@ -140,17 +136,30 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		setOrange(blue)
 		setScoreBlue(scoreOrange)
 		setScoreOrange(scoreBlue)
+		setRoleSwaps(mirrorSwaps(roleSwaps))
 		setChanging(null)
 	}
 
 	const teamRow = (side: "blue" | "orange") => {
 		const slots = side === "blue" ? blue : orange
 		const setSlots = side === "blue" ? setBlue : setOrange
+		// A side left as stored keeps the positions it had, none for an old match.
+		const positioned =
+			hasPositions(slots) &&
+			(changes[side] !== undefined ||
+				match[side].some((seat) => seat.role !== null))
+		const seated = slots.flatMap((seat, index) =>
+			seat ? [{ ...seat, role: positioned ? ROLES[index] : null }] : [],
+		)
 		return (
 			<div className="flex flex-col gap-2 rounded-xl border p-3.5">
 				<div className="flex items-center justify-between gap-2">
 					<span className="truncate text-sm text-muted-foreground">
-						{names(slots).join(", ") || "Vyber hráče"}
+						{seated.length > 0 ? (
+							<PositionedNames seats={seated} />
+						) : (
+							"Vyber hráče"
+						)}
 					</span>
 					<Button
 						variant="ghost"
@@ -214,6 +223,14 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 					Prohodit týmy
 				</Button>
 			</div>
+			<RoleSwapsEditor
+				sides={pairSides({ blue, orange })}
+				swaps={roleSwaps}
+				scoreBlue={scoreBlue}
+				scoreOrange={scoreOrange}
+				error={swapsCheck.ok ? null : swapsCheck.message}
+				onChange={setRoleSwaps}
+			/>
 			<div className="grid grid-cols-2 gap-3">
 				<div className="flex flex-col gap-1.5">
 					<Label htmlFor="played-at">Kdy se hrálo</Label>
@@ -264,6 +281,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 					className="h-11"
 					disabled={
 						!check.ok ||
+						!swapsCheck.ok ||
 						!lineupFull ||
 						!validDate ||
 						unchanged ||

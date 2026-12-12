@@ -1,22 +1,24 @@
 import { Link } from "@tanstack/react-router"
 import { ChevronRight } from "lucide-react"
+import { PositionedNames } from "@/components/positioned-names"
 import type { LiveMatch } from "@/lib/api-types"
 import { modeLabel } from "@/lib/modes"
 import { cn } from "@/lib/utils"
-import { teamNames } from "./team-names"
 
 type TeamLineProps = {
 	color: string
-	names: string
+	seats: LiveMatch["blue"]
 	score: number
 	leading: boolean
 }
 
-const TeamLine = ({ color, names, score, leading }: TeamLineProps) => (
-	<div className="flex items-center justify-between py-[3px]">
+const TeamLine = ({ color, seats, score, leading }: TeamLineProps) => (
+	<div className="flex items-center justify-between gap-2 py-[3px]">
 		<span className="flex min-w-0 items-center gap-2 font-medium">
 			<span className={cn("size-2 shrink-0 rounded-[2px]", color)} />
-			<span className="truncate">{names}</span>
+			<span className="truncate">
+				<PositionedNames seats={seats} />
+			</span>
 		</span>
 		<span
 			className={cn(
@@ -49,13 +51,13 @@ export const LiveCard = ({ match }: LiveCardProps) => (
 		</div>
 		<TeamLine
 			color="bg-team-blue"
-			names={teamNames(match.blue)}
+			seats={match.blue}
 			score={match.scoreBlue}
 			leading={match.scoreBlue >= match.scoreOrange}
 		/>
 		<TeamLine
 			color="bg-team-orange"
-			names={teamNames(match.orange)}
+			seats={match.orange}
 			score={match.scoreOrange}
 			leading={match.scoreOrange >= match.scoreBlue}
 		/>

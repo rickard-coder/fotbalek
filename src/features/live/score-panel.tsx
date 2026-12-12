@@ -1,31 +1,41 @@
+import { ArrowDownUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import type { LiveMatch } from "@/lib/api-types"
+import { positionLabel } from "@/lib/positions"
 import { cn } from "@/lib/utils"
 
 type ScorePanelProps = {
 	side: "blue" | "orange"
-	names: string
+	seats: LiveMatch["blue"]
 	score: number
 	showControls: boolean
+	showSwap: boolean
 	canAdd: boolean
 	canRemove: boolean
+	canSwap: boolean
 	onAdd: () => void
 	onRemove: () => void
+	onSwap: () => void
 }
 
 const GOAL = 10
 
 export const ScorePanel = ({
 	side,
-	names,
+	seats,
 	score,
 	showControls,
+	showSwap,
 	canAdd,
 	canRemove,
+	canSwap,
 	onAdd,
 	onRemove,
+	onSwap,
 }: ScorePanelProps) => {
 	const blue = side === "blue"
 	const label = blue ? "Modří" : "Oranžoví"
+	const paired = seats.some((seat) => seat.role !== null)
 
 	return (
 		<section className="flex flex-col gap-2 rounded-xl border p-4">
@@ -39,10 +49,39 @@ export const ScorePanel = ({
 					/>
 					{label}
 				</span>
-				<span className="truncate text-[13px] text-muted-foreground">
-					{names}
-				</span>
+				{paired ? (
+					showSwap && (
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-label={`Prohodit pozice: ${label}`}
+							disabled={!canSwap}
+							onClick={onSwap}
+						>
+							<ArrowDownUp />
+							Prohodit pozice
+						</Button>
+					)
+				) : (
+					<span className="truncate text-[13px] text-muted-foreground">
+						{seats.map((seat) => seat.name).join(" · ")}
+					</span>
+				)}
 			</div>
+			{paired && (
+				<div className="grid grid-cols-2 gap-2 text-[13px]">
+					{seats.map((seat) => (
+						<span key={seat.id} className="truncate">
+							{seat.role && (
+								<span className="text-muted-foreground">
+									{positionLabel(seat.role)}{" "}
+								</span>
+							)}
+							<span className="font-medium">{seat.name}</span>
+						</span>
+					))}
+				</div>
+			)}
 			<div
 				role="status"
 				aria-label={`Skóre: ${label}`}

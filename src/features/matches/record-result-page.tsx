@@ -24,6 +24,15 @@ import { MATCH_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
+import type { RoleSwap } from "../../../worker/domain/positions"
+import {
+	checkFormSwaps,
+	inPlayOrder,
+	mirrorSwaps,
+	pairSides,
+	pairSwaps,
+} from "./role-swaps"
+import { RoleSwapsEditor } from "./role-swaps-editor"
 import { ScoreStepper } from "./score-stepper"
 
 export const RecordResultPage = () => {
@@ -36,6 +45,7 @@ export const RecordResultPage = () => {
 	const [orange, setOrange] = useState<Slots>(emptySlots(2))
 	const [scoreBlue, setScoreBlue] = useState(10)
 	const [scoreOrange, setScoreOrange] = useState(0)
+	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>([])
 	const [minutes, setMinutes] = useState("")
 	const [playedAt, setPlayedAt] = useState(() => toLocalInput(Date.now()))
 
@@ -51,6 +61,7 @@ export const RecordResultPage = () => {
 					scoreOrange,
 					playedAt: fromLocalInput(playedAt),
 					...(duration > 0 ? { durationMinutes: duration } : {}),
+					roleSwaps: inPlayOrder(roleSwaps),
 				},
 			})
 			if (!response.ok) throw await failure(response)
@@ -78,6 +89,7 @@ export const RecordResultPage = () => {
 		setMode(next)
 		setBlue(resized.blue)
 		setOrange(resized.orange)
+		setRoleSwaps(pairSwaps({ swaps: roleSwaps, ...resized }))
 	}
 
 	const swap = () => {
@@ -85,10 +97,18 @@ export const RecordResultPage = () => {
 		setOrange(blue)
 		setScoreBlue(scoreOrange)
 		setScoreOrange(scoreBlue)
+		setRoleSwaps(mirrorSwaps(roleSwaps))
 	}
 
 	const takenIds = chosenIds(blue, orange)
 	const check = checkFinalScore({ scoreBlue, scoreOrange })
+	const swapsCheck = checkFormSwaps({
+		blue,
+		orange,
+		scoreBlue,
+		scoreOrange,
+		swaps: roleSwaps,
+	})
 	const complete = takenIds.length === seatCount(mode)
 	const validDate = !Number.isNaN(fromLocalInput(playedAt))
 
@@ -138,6 +158,14 @@ export const RecordResultPage = () => {
 						})
 					: check.message}
 			</p>
+			<RoleSwapsEditor
+				sides={pairSides({ blue, orange })}
+				swaps={roleSwaps}
+				scoreBlue={scoreBlue}
+				scoreOrange={scoreOrange}
+				error={swapsCheck.ok ? null : swapsCheck.message}
+				onChange={setRoleSwaps}
+			/>
 			<div className="grid grid-cols-2 gap-3">
 				<div className="flex flex-col gap-1.5">
 					<Label htmlFor="duration">Délka (min)</Label>
@@ -163,7 +191,13 @@ export const RecordResultPage = () => {
 			</div>
 			<Button
 				className="h-11"
-				disabled={!check.ok || !complete || !validDate || record.isPending}
+				disabled={
+					!check.ok ||
+					!swapsCheck.ok ||
+					!complete ||
+					!validDate ||
+					record.isPending
+				}
 				onClick={() => record.mutate()}
 			>
 				Zapsat výsledek
