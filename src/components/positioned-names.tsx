@@ -5,7 +5,7 @@ import type { Role } from "../../worker/domain/positions"
 type PositionTagProps = { role: Role }
 
 export const PositionTag = ({ role }: PositionTagProps) => (
-	<span className="ml-0.5 text-[11px] font-semibold text-muted-foreground">
+	<span className="ml-1 inline-flex h-4 translate-y-[-1px] items-center rounded-[4px] bg-muted px-1 align-middle text-[10px] font-semibold text-muted-foreground">
 		<span aria-hidden="true" title={positionLabel(role)}>
 			{positionShort(role)}
 		</span>

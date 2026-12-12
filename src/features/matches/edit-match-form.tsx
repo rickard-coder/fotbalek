@@ -231,7 +231,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				error={swapsCheck.ok ? null : swapsCheck.message}
 				onChange={setRoleSwaps}
 			/>
-			<div className="grid grid-cols-2 gap-3">
+			<div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
 				<div className="flex flex-col gap-1.5">
 					<Label htmlFor="played-at">Kdy se hrálo</Label>
 					<Input
