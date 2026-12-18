@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
+import { lastMatchesLabel } from "./last-matches"
 
 type EloChartProps = { history: number[]; played: number }
 
@@ -42,7 +43,7 @@ export const EloChart = ({ history, played }: EloChartProps) => {
 		<div ref={box} className="w-full">
 			<svg
 				role="img"
-				aria-label={`Vývoj ELO za posledních ${count} zápasů: z ${history[0]} na ${last.value}`}
+				aria-label={`Vývoj ELO za ${lastMatchesLabel(count)}: z ${history[0]} na ${last.value}`}
 				width={width}
 				height={HEIGHT}
 				viewBox={`0 0 ${width} ${HEIGHT}`}
