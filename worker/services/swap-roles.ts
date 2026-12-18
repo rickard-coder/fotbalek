@@ -59,7 +59,7 @@ const toggleSwap = ({ side }: Pick<SwapRolesParams, "side">) => {
 	end`
 }
 
-const appendSwap = async ({ db, id, side }: SwapRolesParams) => {
+const swapAtScore = async ({ db, id, side }: SwapRolesParams) => {
 	const [swapped] = await db
 		.update(match)
 		.set({
@@ -100,7 +100,7 @@ export const swapRoles = async (params: SwapRolesParams) => {
 	if (row.scoreBlue === 0 && row.scoreOrange === 0) {
 		await correctStart({ ...params, version: row.version })
 	} else {
-		await appendSwap(params)
+		await swapAtScore(params)
 	}
 	return getLiveMatch({ db, id, viewerId: actor.id })
 }
