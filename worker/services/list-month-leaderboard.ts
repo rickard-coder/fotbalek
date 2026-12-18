@@ -5,7 +5,8 @@ import { leagueInput, loadRanking } from "./list-leaderboard"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// The month starts at midnight on the viewer's device, so the client sends it.
+// The month starts at midnight on the 1st in Prague; the client sends it, so
+// the month it names and the one counted are the same.
 export const monthInput = leagueInput.extend({
 	since: z.coerce
 		.number()
@@ -26,7 +27,13 @@ export const listMonthLeaderboard = async ({
 	since,
 }: ListMonthLeaderboardParams) => {
 	const { matches, deltas, rows } = (await loadRanking({ db })).leagues[mode]
-	const inMonth = matches.filter((found) => found.playedAt >= since)
+	const ranked = new Set(rows.map((row) => row.playerId))
+	// A match of only hidden players adds no row, so it isn't counted either.
+	const inMonth = matches.filter(
+		(found) =>
+			found.playedAt >= since &&
+			[...found.blue, ...found.orange].some((id) => ranked.has(id)),
+	)
 	const tallies = new Map<string, Tally>()
 	for (const found of inMonth) {
 		const blueWon = found.scoreBlue > found.scoreOrange

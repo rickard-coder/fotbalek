@@ -802,4 +802,22 @@ describe("monthly table", () => {
 			expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
 		}
 	})
+
+	it("counts no match whose players are all hidden, so the caption agrees with the table", async () => {
+		for (const name of ["Otakar", "Zbyněk"]) {
+			ids[name] = (await send("/api/players", "POST", { name })).id
+		}
+		await oneOnOne("Otakar", "Zbyněk", since + 3_000)
+		const before = await monthOf(`mode=1v1&since=${since}`)
+		expect(before.matchCount).toBe(4)
+
+		// Players who have played are hidden rather than deleted.
+		await send(`/api/players/${ids.Otakar}`, "DELETE")
+		await send(`/api/players/${ids.Zbyněk}`, "DELETE")
+
+		const after = await monthOf(`mode=1v1&since=${since}`)
+		expect(after.matchCount).toBe(3)
+		expect(after.rows.map((row) => row.name)).not.toContain("Otakar")
+		expect(after.rows).toHaveLength(5)
+	})
 })
