@@ -6,6 +6,7 @@ import {
 	apiRequest,
 	applyTestMigrations,
 	signInAdmin,
+	signInMember,
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
 import { change, match, matchPlayer, matchSegment } from "../db/schema"
@@ -1145,5 +1146,84 @@ describe("swap roles", () => {
 			{ side: "blue", scoreBlue: 1, scoreOrange: 0 },
 			{ side: "orange", scoreBlue: 2, scoreOrange: 0 },
 		])
+	})
+})
+
+describe("who drives a live match", () => {
+	const DRIVERS_ONLY =
+		"Živý zápas může řídit jen jeho hráč, kdo ho založil, nebo správce."
+	let player: { cookie: string; playerId: string }
+	let outsider: { cookie: string; playerId: string }
+
+	beforeAll(async () => {
+		player = await signInMember({ adminCookie: admin.cookie, name: "Hráčka" })
+		outsider = await signInMember({ adminCookie: admin.cookie, name: "Cizí" })
+	})
+
+	const actAs = (cookie: string, id: string, action: string, body?: unknown) =>
+		apiRequest({
+			path: `/api/live/${id}/${action}`,
+			method: "POST",
+			cookie,
+			body,
+		})
+
+	it("refuses every control to a signed-in outsider", async () => {
+		const id = await started({
+			blue: [player.playerId, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+		await goal(id, "blue")
+		const before = (await matchRow(id))!
+
+		const refused = [
+			await actAs(outsider.cookie, id, "goal", { side: "blue" }),
+			await actAs(outsider.cookie, id, "remove-goal", { side: "blue" }),
+			await actAs(outsider.cookie, id, "swap-roles", { side: "blue" }),
+			await actAs(outsider.cookie, id, "undo-goal"),
+			await actAs(outsider.cookie, id, "pause"),
+		]
+		await act(id, "pause")
+		refused.push(await actAs(outsider.cookie, id, "resume"))
+
+		for (const response of refused) {
+			expect(response.status).toBe(403)
+			expect(await response.json()).toEqual({ message: DRIVERS_ONLY })
+		}
+		expect(await matchRow(id)).toMatchObject({
+			status: "paused",
+			scoreBlue: before.scoreBlue,
+			goalLog: before.goalLog,
+			roleSwaps: [],
+		})
+	})
+
+	it("lets a player of the match and the one who started it drive it", async () => {
+		const id = await started({
+			cookie: outsider.cookie,
+			blue: [player.playerId, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+
+		const byPlayer = await actAs(player.cookie, id, "goal", { side: "blue" })
+		const swapByPlayer = await actAs(player.cookie, id, "swap-roles", {
+			side: "blue",
+		})
+		const byCreator = await actAs(outsider.cookie, id, "goal", {
+			side: "orange",
+		})
+
+		expect(byPlayer.status).toBe(200)
+		expect(swapByPlayer.status).toBe(200)
+		expect(byCreator.status).toBe(200)
+		expect(await matchRow(id)).toMatchObject({ scoreBlue: 1, scoreOrange: 1 })
+	})
+
+	it("answers 404 before the permission for a match that does not exist", async () => {
+		const response = await actAs(outsider.cookie, "missing", "goal", {
+			side: "blue",
+		})
+
+		expect(response.status).toBe(404)
 	})
 })

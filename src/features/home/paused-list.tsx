@@ -69,17 +69,15 @@ export const PausedList = ({ matches }: PausedListProps) => {
 						</span>
 						<PositionedNames seats={match.orange} />
 					</span>
-					{me.data && (
+					{mayCancelLive({ viewer: me.data, match }) && (
 						<div className="ml-auto flex items-center gap-2.5">
-							{mayCancelLive({ viewer: me.data, match }) && (
-								<CancelMatchDialog
-									compact
-									label="Zrušit"
-									ariaLabel={`Zrušit: ${nameOf(match)}`}
-									disabled={cancel.isPending}
-									onConfirm={() => cancel.mutate(match.id)}
-								/>
-							)}
+							<CancelMatchDialog
+								compact
+								label="Zrušit"
+								ariaLabel={`Zrušit: ${nameOf(match)}`}
+								disabled={cancel.isPending}
+								onConfirm={() => cancel.mutate(match.id)}
+							/>
 							<Button
 								variant="outline"
 								size="sm"

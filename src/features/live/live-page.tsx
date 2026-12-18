@@ -74,6 +74,9 @@ export const LivePage = () => {
 	if (!match) return null
 
 	const signedIn = Boolean(me.data)
+	// Only a player of the match, the one who started it, or the admin drives it;
+	// everyone else follows the score.
+	const mayDrive = mayCancelLive({ viewer: me.data, match })
 	const finished = match.status === "finished"
 	const paused = match.status === "paused"
 	const playing = match.status === "live"
@@ -84,11 +87,9 @@ export const LivePage = () => {
 		actions.swapRoles.isPending ||
 		actions.pause.isPending ||
 		actions.resume.isPending
-	const mayCancel = mayCancelLive({ viewer: me.data, match })
 	const pairedSides = (["blue", "orange"] as const).filter((side) =>
 		match[side].some((seat) => seat.role !== null),
 	)
-	const hasActions = pairedSides.length > 0 || playing || mayCancel
 	const seatNames = (seats: typeof match.blue) => seats.map((seat) => seat.name)
 
 	return (
@@ -102,7 +103,7 @@ export const LivePage = () => {
 				>
 					{paused ? `Přerušeno · ${formatClock(clock)}` : formatClock(clock)}
 				</span>
-				{signedIn && !finished && hasActions && (
+				{mayDrive && !finished && (
 					<ActionsMenu>
 						{pairedSides.map((side) => (
 							<DropdownMenuItem
@@ -123,21 +124,15 @@ export const LivePage = () => {
 								Přerušit zápas
 							</DropdownMenuItem>
 						)}
-						{mayCancel && (
-							<>
-								{(pairedSides.length > 0 || playing) && (
-									<DropdownMenuSeparator />
-								)}
-								<DropdownMenuItem
-									variant="destructive"
-									disabled={actions.cancel.isPending}
-									onSelect={() => setCancelling(true)}
-								>
-									<X />
-									Zrušit zápas…
-								</DropdownMenuItem>
-							</>
-						)}
+						{(pairedSides.length > 0 || playing) && <DropdownMenuSeparator />}
+						<DropdownMenuItem
+							variant="destructive"
+							disabled={actions.cancel.isPending}
+							onSelect={() => setCancelling(true)}
+						>
+							<X />
+							Zrušit zápas…
+						</DropdownMenuItem>
 					</ActionsMenu>
 				)}
 			</PageTitle>
@@ -145,13 +140,13 @@ export const LivePage = () => {
 				side="blue"
 				seats={match.blue}
 				score={match.scoreBlue}
-				showControls={signedIn && playing}
+				showControls={mayDrive && playing}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreBlue > 0}
 				onAdd={() => actions.goal.mutate("blue")}
 				onRemove={() => actions.removeGoal.mutate("blue")}
 			/>
-			{playing && signedIn && (
+			{playing && mayDrive && (
 				<Button
 					variant="outline"
 					className="h-11"
@@ -199,7 +194,7 @@ export const LivePage = () => {
 					</div>
 				</div>
 			)}
-			{paused && signedIn && (
+			{paused && mayDrive && (
 				<Button
 					className="h-11"
 					disabled={busy}
@@ -213,13 +208,13 @@ export const LivePage = () => {
 				side="orange"
 				seats={match.orange}
 				score={match.scoreOrange}
-				showControls={signedIn && playing}
+				showControls={mayDrive && playing}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreOrange > 0}
 				onAdd={() => actions.goal.mutate("orange")}
 				onRemove={() => actions.removeGoal.mutate("orange")}
 			/>
-			{signedIn && mayCancel && (
+			{mayDrive && (
 				<CancelMatchDialog
 					open={cancelling}
 					onOpenChange={setCancelling}

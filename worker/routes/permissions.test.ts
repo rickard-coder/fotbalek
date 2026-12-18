@@ -17,6 +17,7 @@ import {
 	PLAYER_ONLY,
 	TOURNAMENT_ONLY,
 } from "../domain/permissions"
+import { LIVE_DRIVERS_ONLY } from "./live"
 
 type Member = { cookie: string; userId: string; playerId: string }
 type HistoryItem = { id: string; summary: string; canUndo: boolean }
@@ -194,7 +195,7 @@ describe("matches", () => {
 })
 
 describe("live matches", () => {
-	it("lets anyone score but only its players, its starter and the admin cancel", async () => {
+	it("lets only its players, its starter and the admin score or cancel", async () => {
 		const id = await idOf(
 			call(admin.cookie, "/api/live", "POST", {
 				mode: "1v1",
@@ -203,13 +204,21 @@ describe("live matches", () => {
 			}),
 		)
 
-		const goal = await call(ivan.cookie, `/api/live/${id}/goal`, "POST", {
+		const outsiderGoal = await call(
+			ivan.cookie,
+			`/api/live/${id}/goal`,
+			"POST",
+			{ side: "blue" },
+		)
+		const playerGoal = await call(eva.cookie, `/api/live/${id}/goal`, "POST", {
 			side: "blue",
 		})
 		const outsider = await call(ivan.cookie, `/api/live/${id}/cancel`, "POST")
 		const player = await call(eva.cookie, `/api/live/${id}/cancel`, "POST")
 
-		expect(goal.status).toBe(200)
+		expect(outsiderGoal.status).toBe(403)
+		expect(await outsiderGoal.json()).toEqual({ message: LIVE_DRIVERS_ONLY })
+		expect(playerGoal.status).toBe(200)
 		expect(outsider.status).toBe(403)
 		expect(await outsider.json()).toEqual({ message: LIVE_ONLY })
 		expect(player.status).toBe(200)
