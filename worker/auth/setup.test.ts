@@ -67,17 +67,23 @@ it("makes the first account the admin and signs it in", async () => {
 	])
 })
 
-it("refuses the setup token once there is an admin", async () => {
-	const response = await redeem({
-		token: env.SETUP_TOKEN,
-		newPlayerName: "Druhý",
-	})
-	const preview = await apiRequest({ path: `/api/invites/${env.SETUP_TOKEN}` })
+it("answers the setup token like an unknown token once there is an admin", async () => {
+	const answers = async (token: string) => {
+		const redeemed = await redeem({ token, newPlayerName: "Druhý" })
+		const preview = await apiRequest({ path: `/api/invites/${token}` })
+		return [
+			{ status: redeemed.status, body: await redeemed.json() },
+			{ status: preview.status, body: await preview.json() },
+		]
+	}
 
-	expect(response.status).toBe(409)
-	expect(await response.json()).toMatchObject({
-		message: "Fotbálek už má správce.",
+	const setup = await answers(env.SETUP_TOKEN)
+	const unknown = await answers("not-a-real-token")
+
+	expect(setup).toEqual(unknown)
+	expect(setup[0]).toEqual({
+		status: 404,
+		body: expect.objectContaining({ message: "Pozvánka neexistuje." }),
 	})
-	expect(preview.status).toBe(409)
 	expect(await db.$count(user)).toBe(1)
 })

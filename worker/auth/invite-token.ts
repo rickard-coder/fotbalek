@@ -19,9 +19,10 @@ export const newInviteToken = () =>
 export const hashInviteToken = async (token: string) =>
 	toBase64Url(await sha256(token))
 
-export const isSetupToken = async ({ env, token }: IsSetupTokenParams) =>
-	Boolean(env.SETUP_TOKEN) &&
-	crypto.subtle.timingSafeEqual(
+export const isSetupToken = async ({ env, token }: IsSetupTokenParams) => {
+	if (!env.SETUP_TOKEN) return false
+	return crypto.subtle.timingSafeEqual(
 		await sha256(token),
 		await sha256(env.SETUP_TOKEN),
 	)
+}
