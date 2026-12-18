@@ -5,7 +5,10 @@ import { useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LeaderboardList } from "@/features/leaderboard/leaderboard-list"
+import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import { api, failure } from "@/lib/api"
+import { leagueCaption, useLeague } from "@/lib/league"
+import { MATCH_MODES, modeLabel } from "@/lib/modes"
 import { plural } from "@/lib/plural"
 import { LIVE_POLL_MS, SLOW_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
@@ -14,6 +17,7 @@ import { PausedList } from "./paused-list"
 
 export const HomePage = () => {
 	const me = useMe()
+	const [league, setLeague] = useLeague()
 	const queryClient = useQueryClient()
 	const liveIds = useRef<string | null>(null)
 	const live = useQuery({
@@ -26,9 +30,9 @@ export const HomePage = () => {
 		refetchInterval: LIVE_POLL_MS,
 	})
 	const home = useQuery({
-		queryKey: ["home"],
+		queryKey: ["home", league],
 		queryFn: async () => {
-			const response = await api.api.home.$get({ query: { mode: "2v2" } })
+			const response = await api.api.home.$get({ query: { mode: league } })
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
@@ -86,9 +90,22 @@ export const HomePage = () => {
 						</span>
 					)}
 				</div>
+				<div className="flex flex-col gap-2 px-4 pb-3">
+					<ModeToggle
+						label="Liga"
+						modes={MATCH_MODES}
+						value={league}
+						onChange={setLeague}
+					/>
+					{data && (
+						<span className="text-xs text-muted-foreground">
+							{leagueCaption({ mode: league, matchCount: data.matchCount })}
+						</span>
+					)}
+				</div>
 				{data?.leaderboard.length === 0 && (
 					<p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
-						Zatím nikdo neodehrál zápas.
+						Zatím nikdo neodehrál zápas {modeLabel(league)}.
 					</p>
 				)}
 				{data && <LeaderboardList rows={data.leaderboard} />}
