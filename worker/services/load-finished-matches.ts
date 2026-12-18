@@ -15,6 +15,7 @@ export const loadFinishedMatches = async ({
 			.select({
 				id: match.id,
 				playedAt: match.playedAt,
+				createdAt: match.createdAt,
 				mode: match.mode,
 				scoreBlue: match.scoreBlue,
 				scoreOrange: match.scoreOrange,

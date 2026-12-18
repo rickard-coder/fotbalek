@@ -43,6 +43,13 @@
       "when": 1797102694021,
       "tag": "0005_match_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797608978838,
+      "tag": "0006_index_match_entry_order",
+      "breakpoints": true
     }
   ]
 }

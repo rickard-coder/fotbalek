@@ -6,6 +6,8 @@ export const K = 32
 export type FinishedMatch = {
 	id: string
 	playedAt: number
+	// When it was logged; orders matches logged with the same time.
+	createdAt: number
 	mode: MatchMode
 	blue: string[]
 	orange: string[]
@@ -16,7 +18,10 @@ export type FinishedMatch = {
 
 export const inPlayOrder = <Match extends FinishedMatch>(matches: Match[]) =>
 	matches.toSorted(
-		(x, y) => x.playedAt - y.playedAt || x.id.localeCompare(y.id),
+		(x, y) =>
+			x.playedAt - y.playedAt ||
+			x.createdAt - y.createdAt ||
+			x.id.localeCompare(y.id),
 	)
 
 type ComputeRatingsParams = { matches: FinishedMatch[] }

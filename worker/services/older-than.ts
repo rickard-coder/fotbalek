@@ -1,14 +1,21 @@
-import { type AnyColumn, lt, sql } from "drizzle-orm"
+import { type AnyColumn, lt, type SQL, sql } from "drizzle-orm"
 
-type OlderThanParams = {
-	time: AnyColumn
-	id: AnyColumn
-	before: number | undefined
-	beforeId: string | undefined
-}
+type CursorKey = { column: AnyColumn; value: number | string | undefined }
 
-export const olderThan = ({ time, id, before, beforeId }: OlderThanParams) => {
-	if (before === undefined) return undefined
-	if (beforeId === undefined) return lt(time, before)
-	return sql`(${time}, ${id}) < (${before}, ${beforeId})`
+// The rows after a cursor in a list ordered newest first by the keys' columns.
+// The first key starts the cursor; a tie-breaker that was not sent is left out.
+export const olderThan = (keys: CursorKey[]): SQL | undefined => {
+	const [first] = keys
+	if (first?.value === undefined) return undefined
+	const sent = keys.filter((key) => key.value !== undefined)
+	if (sent.length === 1) return lt(first.column, first.value)
+	const columns = sql.join(
+		sent.map((key) => sql`${key.column}`),
+		sql`, `,
+	)
+	const values = sql.join(
+		sent.map((key) => sql`${key.value}`),
+		sql`, `,
+	)
+	return sql`(${columns}) < (${values})`
 }

@@ -4,11 +4,17 @@ type FinishedMatchParams = Pick<
 	FinishedMatch,
 	"id" | "playedAt" | "blue" | "orange"
 > &
-	Partial<Pick<FinishedMatch, "scoreBlue" | "scoreOrange" | "durationMs">>
+	Partial<
+		Pick<
+			FinishedMatch,
+			"createdAt" | "scoreBlue" | "scoreOrange" | "durationMs"
+		>
+	>
 
 export const finishedMatch = ({
 	id,
 	playedAt,
+	createdAt = playedAt,
 	blue,
 	orange,
 	scoreBlue = 10,
@@ -18,6 +24,7 @@ export const finishedMatch = ({
 	({
 		id,
 		playedAt,
+		createdAt,
 		mode:
 			blue.length !== orange.length ? "2v1" : blue.length === 2 ? "2v2" : "1v1",
 		blue,

@@ -11,6 +11,7 @@ export const listMatchesInput = z.object({
 	tournamentId: z.string().min(1).optional(),
 	tournament: z.literal("any").optional(),
 	before: z.coerce.number().int().positive().optional(),
+	beforeCreatedAt: z.coerce.number().int().nonnegative().optional(),
 	beforeId: z.string().min(1).optional(),
 })
 
@@ -62,6 +63,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 		scoreBlue: row.scoreBlue,
 		scoreOrange: row.scoreOrange,
 		playedAt: row.playedAt,
+		createdAt: row.createdAt,
 		durationMs: row.durationMs,
 		tournamentId: row.tournamentId,
 		createdBy: row.createdBy,
@@ -74,7 +76,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 }
 
 export const listMatches = async (params: ListMatchesParams) => {
-	const { db, mode, tournamentId, tournament, before, beforeId } = params
+	const { db, mode, tournamentId, tournament } = params
 	const rows = await db
 		.select()
 		.from(match)
@@ -86,10 +88,15 @@ export const listMatches = async (params: ListMatchesParams) => {
 					? undefined
 					: eq(match.tournamentId, tournamentId),
 				tournament === "any" ? isNotNull(match.tournamentId) : undefined,
-				olderThan({ time: match.playedAt, id: match.id, before, beforeId }),
+				olderThan([
+					{ column: match.playedAt, value: params.before },
+					{ column: match.createdAt, value: params.beforeCreatedAt },
+					{ column: match.id, value: params.beforeId },
+				]),
 			),
 		)
-		.orderBy(desc(match.playedAt), desc(match.id))
+		// Matches logged with the same time come newest entered first.
+		.orderBy(desc(match.playedAt), desc(match.createdAt), desc(match.id))
 		.limit(PAGE_SIZE)
 	return withPlayers({ db, rows })
 }

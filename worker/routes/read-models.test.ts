@@ -183,6 +183,7 @@ describe("loadFinishedMatches", () => {
 		expect(matches.find((loaded) => loaded.id === matchIds[2])).toEqual({
 			id: matchIds[2],
 			playedAt: AT + 3_000,
+			createdAt: expect.any(Number),
 			mode: "2v2",
 			blue: [ids.Tereza, ids.Kuba],
 			orange: [ids.Ondra, ids.Filip],

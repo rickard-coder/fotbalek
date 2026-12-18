@@ -23,7 +23,12 @@ export const listHistory = async (params: ListHistoryParams) => {
 	const rows = await db
 		.select()
 		.from(change)
-		.where(olderThan({ time: change.at, id: change.id, before, beforeId }))
+		.where(
+			olderThan([
+				{ column: change.at, value: before },
+				{ column: change.id, value: beforeId },
+			]),
+		)
 		.orderBy(desc(change.at), desc(change.id))
 		.limit(PAGE_SIZE)
 	const versions = await versionsOf({

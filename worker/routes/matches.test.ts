@@ -34,6 +34,7 @@ type MatchBody = {
 	scoreBlue: number
 	scoreOrange: number
 	playedAt: number
+	createdAt: number
 	durationMs: number | null
 	tournamentId: string | null
 	version: number
@@ -862,7 +863,7 @@ describe("list", () => {
 		const first = await listMatches()
 		const last = first.at(-1)!
 		const next = await listMatches(
-			`?before=${last.playedAt}&beforeId=${last.id}`,
+			`?before=${last.playedAt}&beforeCreatedAt=${last.createdAt}&beforeId=${last.id}`,
 		)
 
 		const seen = [...first, ...next]
@@ -870,6 +871,38 @@ describe("list", () => {
 			.filter((id) => tied.includes(id))
 		expect(first).toHaveLength(50)
 		expect(seen.toSorted()).toEqual(tied.toSorted())
+	})
+
+	it("rates and lists matches logged with the same time in the order they were entered", async () => {
+		const at = Date.now()
+		const entered: string[] = []
+		for (let index = 0; index < 3; index++) {
+			entered.push(
+				await recorded({
+					blue: [ids.Adam!],
+					orange: [ids.Filip!],
+					playedAt: at,
+				}),
+			)
+			// Each gets its own entry time, as when they are logged one by one.
+			await new Promise((resolve) => setTimeout(resolve, 2))
+		}
+
+		const listed = (await listMatches())
+			.map(({ id }) => id)
+			.filter((id) => entered.includes(id))
+		const history = await (
+			await apiRequest({ path: "/api/elo-history?mode=1v1" })
+		).json<{ points: { playerId: string; matchId: string }[] }>()
+		const rated = history.points
+			.filter(
+				(point) =>
+					point.playerId === ids.Adam && entered.includes(point.matchId),
+			)
+			.map((point) => point.matchId)
+
+		expect(listed).toEqual(entered.toReversed())
+		expect(rated).toEqual(entered)
 	})
 
 	it("lists only 2 na 1 matches for ?mode=2v1", async () => {
