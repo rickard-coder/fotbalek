@@ -117,7 +117,13 @@ export const live = new Hono<{ Bindings: Env }>()
 			),
 	)
 	.post("/:id/undo-goal", requireUser, drivesLive, async (c) =>
-		c.json(await undoGoal({ db: getDb(c.env), id: c.req.param("id") })),
+		c.json(
+			await undoGoal({
+				db: getDb(c.env),
+				actor: c.var.user,
+				id: c.req.param("id"),
+			}),
+		),
 	)
 	.post("/:id/pause", requireUser, drivesLive, async (c) =>
 		c.json(await pauseMatch({ db: getDb(c.env), id: c.req.param("id") })),

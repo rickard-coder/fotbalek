@@ -19,11 +19,13 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 
 	const settle = async (match: LiveMatch) => {
 		await hold()
+		const before = queryClient.getQueryData<LiveMatch>(["live", id])
 		queryClient.setQueryData<LiveMatch>(["live", id], (cached) =>
 			newestLive({ cached, incoming: match }),
 		)
 		await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
-		if (match.status === "finished") {
+		// Finishing records the match; taking the winning goal back un-records it.
+		if (match.status === "finished" || before?.status === "finished") {
 			await queryClient.invalidateQueries({
 				predicate: (query) => query.queryKey[0] !== "live",
 			})

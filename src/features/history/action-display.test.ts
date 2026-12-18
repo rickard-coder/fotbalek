@@ -1,4 +1,4 @@
-import { Plus, Trophy, User } from "lucide-react"
+import { Plus, Trophy, Undo2, User } from "lucide-react"
 import { describe, expect, it } from "vitest"
 import { actionIcon, undoLabel } from "./action-display"
 
@@ -20,6 +20,12 @@ describe("actionIcon", () => {
 		expect(
 			actionIcon({ action: "create", summary: "Zapsán zápas A 10:8 B" }),
 		).toBe(Plus)
+	})
+
+	it("shows a taken-back winning goal as an undo", () => {
+		expect(
+			actionIcon({ action: "reopen", summary: "Vrácen vítězný gól: A 10:8 B" }),
+		).toBe(Undo2)
 	})
 
 	it("falls back to the account icon", () => {

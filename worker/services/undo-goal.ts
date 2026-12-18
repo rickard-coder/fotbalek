@@ -1,15 +1,153 @@
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, desc, eq, gte, isNull, ne, sql } from "drizzle-orm"
 import type { Db } from "../db/get-db"
-import { match } from "../db/schema"
-import { STALE_VERSION } from "../history/refuse-conflict"
+import { change, match } from "../db/schema"
+import { reopenOpen } from "../domain/reopen-window"
+import { describeMatch } from "../history/describe-match"
+import { type Actor, changeInsert } from "../history/record-change"
+import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
+import {
+	type MatchSnapshot,
+	restoreSnapshot,
+	snapshotOf,
+} from "../history/snapshots"
 import { Refusal } from "../refusal"
-import { getLiveRow } from "./check-live-status"
+import { checkLiveStatus } from "./check-live-status"
 import { clampRoleSwaps } from "./clamp-role-swaps"
+import { MATCH_MISSING } from "./get-finished-match"
 import { getLiveMatch } from "./list-live-matches"
+import { pauseLive } from "./pause-match"
+import { lineupOf } from "./seats-of"
 
-type UndoGoalParams = { db: Db; id: string }
+type UndoGoalParams = { db: Db; actor: Actor; id: string }
+type ReopenedParams = { snapshot: MatchSnapshot; now: number }
+type FollowedUpParams = { db: Db; row: MatchSnapshot["rows"]["match"][0] }
 
-export const undoGoal = async ({ db, id }: UndoGoalParams) => {
+export const REOPEN_REFUSED = "Vítězný gól už nejde vrátit."
+export const FOLLOWED_UP = "Na tenhle zápas už v turnaji navazuje další."
+
+// The match as it was just before its winning goal: live again, in a new segment.
+const reopened = ({ snapshot, now }: ReopenedParams) => {
+	const [row] = snapshot.rows.match
+	const winner = row.goalLog.at(-1)
+	const scoreBlue = row.scoreBlue - Number(winner === "blue")
+	const scoreOrange = row.scoreOrange - Number(winner === "orange")
+	return {
+		...snapshot,
+		version: snapshot.version + 1,
+		rows: {
+			...snapshot.rows,
+			match: [
+				{
+					...row,
+					status: "live",
+					scoreBlue,
+					scoreOrange,
+					goalLog: row.goalLog.slice(0, -1),
+					roleSwaps: row.roleSwaps.map((swap) => ({
+						...swap,
+						scoreBlue: Math.min(swap.scoreBlue, scoreBlue),
+						scoreOrange: Math.min(swap.scoreOrange, scoreOrange),
+					})),
+					playedAt: snapshot.rows.matchSegment[0]?.startedAt ?? row.playedAt,
+					durationMs: null,
+					lastScoreAt: now,
+					updatedAt: now,
+				},
+			],
+			matchSegment: [
+				...snapshot.rows.matchSegment,
+				{
+					id: crypto.randomUUID(),
+					matchId: row.id,
+					startedAt: now,
+					endedAt: null,
+				},
+			],
+		},
+	} satisfies MatchSnapshot
+}
+
+// A tournament match entered after this one finished may depend on its result.
+const followedUp = async ({ db, row }: FollowedUpParams) =>
+	row.tournamentId !== null &&
+	(await db
+		.select({ id: match.id })
+		.from(match)
+		.where(
+			and(
+				eq(match.tournamentId, row.tournamentId),
+				ne(match.id, row.id),
+				isNull(match.deletedAt),
+				gte(match.createdAt, row.playedAt),
+			),
+		)
+		.limit(1)
+		.get()) !== undefined
+
+// Taking back the winning goal reopens a match finished by live scoring, while
+// nothing has changed since and the finish is recent; its recording is reverted.
+const reopenMatch = async ({ db, actor, id }: UndoGoalParams) => {
+	const before = await snapshotOf({ db, entity: "match", id })
+	const [row] = before?.rows.match ?? []
+	if (!before || !row || row.deletedAt !== null) {
+		throw new Refusal(404, MATCH_MISSING)
+	}
+	const recorded = await db
+		.select({ id: change.id, at: change.at, after: change.after })
+		.from(change)
+		.where(
+			and(
+				eq(change.entity, "match"),
+				eq(change.entityId, id),
+				eq(change.action, "create"),
+				isNull(change.revertedAt),
+			),
+		)
+		.orderBy(desc(change.at))
+		.limit(1)
+		.get()
+	const now = Date.now()
+	if (
+		row.goalLog.length === 0 ||
+		!recorded ||
+		(recorded.after as MatchSnapshot | null)?.version !== before.version ||
+		!reopenOpen({ finishedAt: recorded.at, now })
+	) {
+		throw new Refusal(409, REOPEN_REFUSED)
+	}
+	if (await followedUp({ db, row })) throw new Refusal(409, FOLLOWED_UP)
+	const after = reopened({ snapshot: before, now })
+	const description = await describeMatch({
+		db,
+		...row,
+		...lineupOf(before.rows.matchPlayer),
+	})
+	await db
+		.batch([
+			...pauseLive({ db, now, matches: ne(match.id, id) }),
+			...restoreSnapshot({ db, snapshot: after, from: before.version }),
+			db
+				.update(change)
+				.set({ revertedAt: now, revertedBy: actor.id })
+				.where(and(eq(change.id, recorded.id), isNull(change.revertedAt))),
+			changeInsert({
+				db,
+				actor,
+				entity: "match",
+				entityId: id,
+				action: "reopen",
+				summary: `Vrácen vítězný gól: ${description}`,
+				before,
+				after,
+			}),
+		])
+		.catch((error) => {
+			throw refuseConflict({ error })
+		})
+	return getLiveMatch({ db, id })
+}
+
+export const undoGoal = async ({ db, actor, id }: UndoGoalParams) => {
 	const now = Date.now()
 	const last = sql`json_extract(${match.goalLog}, '$[#-1]')`
 	const scoreBlue = sql`${match.scoreBlue} - (${last} = 'blue')`
@@ -34,12 +172,14 @@ export const undoGoal = async ({ db, id }: UndoGoalParams) => {
 			),
 		)
 		.returning({ id: match.id })
-	if (!undone) {
-		const row = await getLiveRow({ db, id, allowed: ["live"] })
-		throw new Refusal(
-			409,
-			row.goalLog.length === 0 ? "Zatím nepadl žádný gól." : STALE_VERSION,
-		)
+	if (undone) return getLiveMatch({ db, id })
+	const row = await db.select().from(match).where(eq(match.id, id)).get()
+	if (row?.status === "finished" && row.deletedAt === null) {
+		return reopenMatch({ db, actor, id })
 	}
-	return getLiveMatch({ db, id })
+	const live = checkLiveStatus({ row, allowed: ["live"] })
+	throw new Refusal(
+		409,
+		live.goalLog.length === 0 ? "Zatím nepadl žádný gól." : STALE_VERSION,
+	)
 }

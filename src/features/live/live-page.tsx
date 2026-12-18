@@ -24,6 +24,7 @@ import { newestLive } from "./newest-live"
 import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
 import { useLiveClock } from "./use-live-clock"
+import { useReopenWindow } from "./use-reopen-window"
 
 export const LivePage = () => {
 	const { id } = useParams({ from: "/zapas/zivy/$id" })
@@ -55,6 +56,13 @@ export const LivePage = () => {
 		playingTimeMs: match?.playingTimeMs ?? 0,
 		running: match?.status === "live",
 		fetchedAt: query.dataUpdatedAt,
+	})
+	// A match finished by live scoring keeps its last goal time as the finish.
+	const reopenable = useReopenWindow({
+		finishedAt:
+			match?.status === "finished" && match.goalLog.length > 0
+				? match.lastScoreAt
+				: null,
 	})
 
 	if (query.isError) {
@@ -191,6 +199,17 @@ export const LivePage = () => {
 						>
 							<Link to="/">Zpět na přehled</Link>
 						</Button>
+						{mayDrive && reopenable && (
+							<Button
+								variant="secondary"
+								className="col-span-2 h-11"
+								disabled={busy}
+								onClick={() => actions.undoGoal.mutate()}
+							>
+								<Undo2 />
+								Vrátit gól
+							</Button>
+						)}
 					</div>
 				</div>
 			)}

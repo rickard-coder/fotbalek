@@ -17,7 +17,7 @@ export const actionIcon = ({ action, summary }: ActionIconParams) => {
 	if (action === "delete" || action === "cancel" || action === "hide")
 		return Trash2
 	if (action === "merge" || action === "split") return GitMerge
-	if (action === "undo") return Undo2
+	if (action === "undo" || action === "reopen") return Undo2
 	return User
 }
 
