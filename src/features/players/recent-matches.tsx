@@ -35,16 +35,16 @@ export const RecentMatches = ({ playerId, matches }: RecentMatchesProps) => {
 				return (
 					<div
 						key={match.id}
-						className="flex h-11 items-center gap-2.5 border-t"
+						className="flex min-h-11 items-center gap-2.5 border-t py-1.5"
 					>
 						<FormChip result={match.won ? "V" : "P"} size="md" />
 						<span className="w-12 font-mono font-semibold">
 							{formatScore(own, other)}
 						</span>
-						<span className="min-w-0 flex-1 truncate text-[13px] text-foreground/80">
+						<span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug break-words text-foreground/80">
 							{detail}
 						</span>
-						<span className="text-xs text-muted-foreground">
+						<span className="shrink-0 text-xs text-muted-foreground">
 							{dayLabel({ ts: match.playedAt, now }).toLocaleLowerCase("cs")}
 							{` · ${modeLabel(match.mode)}`}
 						</span>
