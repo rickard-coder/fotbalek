@@ -10,10 +10,14 @@ import {
 
 type MaybeViewer = Viewer | null | undefined
 type Seats = { id: string }[]
-type MatchLike = { createdBy: string; blue: Seats; orange: Seats }
+// mine: the signed-in user created it; the app is never told who else did.
+type MatchLike = { mine: boolean; blue: Seats; orange: Seats }
+type CreatorParams = { viewer: Viewer; mine: boolean }
 
 const playerIdsOf = (match: MatchLike) =>
 	[...match.blue, ...match.orange].map((seat) => seat.id)
+
+const createdBy = ({ viewer, mine }: CreatorParams) => (mine ? viewer.id : null)
 
 type MayChangeMatchParams = {
 	viewer: MaybeViewer
@@ -29,7 +33,7 @@ export const matchVerdict = ({ viewer, match }: MatchVerdictParams) =>
 	canChangeMatch({
 		viewer,
 		match: {
-			createdBy: match.createdBy,
+			createdBy: createdBy({ viewer, mine: match.mine }),
 			playedAt: match.playedAt,
 			playerIds: playerIdsOf(match),
 		},
@@ -45,7 +49,10 @@ export const mayCancelLive = ({ viewer, match }: MayCancelLiveParams) =>
 	viewer != null &&
 	canCancelLive({
 		viewer,
-		match: { createdBy: match.createdBy, playerIds: playerIdsOf(match) },
+		match: {
+			createdBy: createdBy({ viewer, mine: match.mine }),
+			playerIds: playerIdsOf(match),
+		},
 	}).ok
 
 type MayEditPlayerParams = {
@@ -58,11 +65,15 @@ export const mayEditPlayer = ({ viewer, player }: MayEditPlayerParams) =>
 
 type MayRunTournamentParams = {
 	viewer: MaybeViewer
-	tournament: { createdBy: string }
+	tournament: { mine: boolean }
 }
 
 export const mayRunTournament = ({
 	viewer,
 	tournament,
 }: MayRunTournamentParams) =>
-	viewer != null && canRunTournament({ viewer, tournament }).ok
+	viewer != null &&
+	canRunTournament({
+		viewer,
+		tournament: { createdBy: createdBy({ viewer, mine: tournament.mine }) },
+	}).ok

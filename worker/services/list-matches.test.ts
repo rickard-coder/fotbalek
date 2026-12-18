@@ -34,7 +34,7 @@ beforeAll(async () => {
 it("reads one page of matches, not every finished match", async () => {
 	const recording = recordingDb()
 
-	const page = await listMatches({ db: recording.db })
+	const page = await listMatches({ db: recording.db, viewerId: null })
 
 	expect(page).toHaveLength(50)
 	expect(page[0]!.id).toBe("m299")
@@ -57,10 +57,11 @@ it("lists matches logged with the same time newest entered first, and pages thro
 		})
 	}
 
-	const page = await listMatches({ db })
+	const page = await listMatches({ db, viewerId: null })
 	const [newest] = page
 	const rest = await listMatches({
 		db,
+		viewerId: null,
 		before: newest!.playedAt,
 		beforeCreatedAt: newest!.createdAt,
 		beforeId: newest!.id,

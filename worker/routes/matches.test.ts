@@ -1307,3 +1307,107 @@ describe("positions", () => {
 		})
 	})
 })
+
+describe("who created it", () => {
+	let member: { cookie: string; userId: string; playerId: string }
+
+	beforeAll(async () => {
+		member = await signInMember({ adminCookie: admin.cookie, name: "Zdena" })
+	})
+
+	const getAs = async <Body>(path: string, cookie?: string) =>
+		(await apiRequest({ path, cookie })).json<Body>()
+
+	it("tells the creator a match is theirs and shows nobody the creator's id", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		const pathOf = `/api/matches/${id}`
+
+		const forAdmin = await getAs<Record<string, unknown>>(pathOf, admin.cookie)
+		const forMember = await getAs<Record<string, unknown>>(
+			pathOf,
+			member.cookie,
+		)
+		const signedOut = await getAs<Record<string, unknown>>(pathOf)
+		const listed = (
+			await getAs<Record<string, unknown>[]>("/api/matches", admin.cookie)
+		).find((found) => found.id === id)
+
+		expect(forAdmin).toMatchObject({ mine: true })
+		expect(listed).toMatchObject({ mine: true })
+		expect(forMember).toMatchObject({ mine: false })
+		expect(signedOut).toMatchObject({ mine: false })
+		for (const body of [forAdmin, forMember, signedOut, listed]) {
+			expect(body).not.toHaveProperty("createdBy")
+		}
+	})
+
+	it("does the same for a live match, from the list and from each action", async () => {
+		const started = await apiRequest({
+			path: "/api/live",
+			method: "POST",
+			cookie: member.cookie,
+			body: { mode: "1v1", blue: [ids.Filip], orange: [ids.Adam] },
+		})
+		const created = await started.json<Record<string, unknown>>()
+		const scored = await (
+			await apiRequest({
+				path: `/api/live/${created.id}/goal`,
+				method: "POST",
+				cookie: member.cookie,
+				body: { side: "blue" },
+			})
+		).json<Record<string, unknown>>()
+		const forMember = await getAs<{ running: Record<string, unknown> }>(
+			"/api/live",
+			member.cookie,
+		)
+		const signedOut = await getAs<Record<string, unknown>>(
+			`/api/live/${created.id}`,
+		)
+		const forAdmin = await getAs<Record<string, unknown>>(
+			`/api/live/${created.id}`,
+			admin.cookie,
+		)
+		await apiRequest({
+			path: `/api/live/${created.id}/cancel`,
+			method: "POST",
+			cookie: member.cookie,
+		})
+
+		expect(created).toMatchObject({ mine: true })
+		expect(scored).toMatchObject({ mine: true })
+		expect(forMember.running).toMatchObject({ id: created.id, mine: true })
+		expect(signedOut).toMatchObject({ mine: false })
+		expect(forAdmin).toMatchObject({ mine: false })
+		for (const body of [created, scored, forMember.running, signedOut]) {
+			expect(body).not.toHaveProperty("createdBy")
+		}
+	})
+
+	it("does the same for a tournament", async () => {
+		const { id } = await (
+			await apiRequest({
+				path: "/api/tournaments",
+				method: "POST",
+				cookie: member.cookie,
+				body: {
+					name: "Čí je",
+					format: "round_robin",
+					mode: "1v1",
+					entrants: [{ players: [ids.Tereza] }, { players: [ids.Ondra] }],
+				},
+			})
+		).json<{ id: string }>()
+		type Detail = { tournament: Record<string, unknown> }
+
+		const forMember = await getAs<Detail>(
+			`/api/tournaments/${id}`,
+			member.cookie,
+		)
+		const signedOut = await getAs<Detail>(`/api/tournaments/${id}`)
+
+		expect(forMember.tournament).toMatchObject({ mine: true })
+		expect(signedOut.tournament).toMatchObject({ mine: false })
+		expect(signedOut.tournament).not.toHaveProperty("createdBy")
+	})
+})

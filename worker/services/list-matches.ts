@@ -16,15 +16,20 @@ export const listMatchesInput = z.object({
 })
 
 export type ListMatchesInput = z.infer<typeof listMatchesInput>
-type ListMatchesParams = ListMatchesInput & { db: Db }
-type GetMatchParams = { db: Db; id: string }
-type WithPlayersParams = { db: Db; rows: (typeof match.$inferSelect)[] }
+// The signed-in viewer, if any, so each match can say whether they logged it.
+type ForViewer = { viewerId: string | null }
+type ListMatchesParams = ListMatchesInput & ForViewer & { db: Db }
+type GetMatchParams = ForViewer & { db: Db; id: string }
+type WithPlayersParams = ForViewer & {
+	db: Db
+	rows: (typeof match.$inferSelect)[]
+}
 
 const PAGE_SIZE = 50
 
 const isListed = and(eq(match.status, "finished"), isNull(match.deletedAt))
 
-const withPlayers = async ({ db, rows }: WithPlayersParams) => {
+const withPlayers = async ({ db, rows, viewerId }: WithPlayersParams) => {
 	if (rows.length === 0) return []
 	const matchIds = rows.map((row) => row.id)
 	const [seats, updates] = await db.batch([
@@ -68,7 +73,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 		createdAt: row.createdAt,
 		durationMs: row.durationMs,
 		tournamentId: row.tournamentId,
-		createdBy: row.createdBy,
+		mine: viewerId !== null && row.createdBy === viewerId,
 		version: row.version,
 		blue: sideOf(row.id, "blue"),
 		orange: sideOf(row.id, "orange"),
@@ -78,7 +83,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 }
 
 export const listMatches = async (params: ListMatchesParams) => {
-	const { db, mode, tournamentId, tournament } = params
+	const { db, viewerId, mode, tournamentId, tournament } = params
 	const rows = await db
 		.select()
 		.from(match)
@@ -100,15 +105,15 @@ export const listMatches = async (params: ListMatchesParams) => {
 		// Matches logged with the same time come newest entered first.
 		.orderBy(desc(match.playedAt), desc(match.createdAt), desc(match.id))
 		.limit(PAGE_SIZE)
-	return withPlayers({ db, rows })
+	return withPlayers({ db, rows, viewerId })
 }
 
-export const getMatch = async ({ db, id }: GetMatchParams) => {
+export const getMatch = async ({ db, id, viewerId }: GetMatchParams) => {
 	const rows = await db
 		.select()
 		.from(match)
 		.where(and(eq(match.id, id), isListed))
-	const [found] = await withPlayers({ db, rows })
+	const [found] = await withPlayers({ db, rows, viewerId })
 	if (!found) throw new Refusal(404, MATCH_MISSING)
 	return found
 }

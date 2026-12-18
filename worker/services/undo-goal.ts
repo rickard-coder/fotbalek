@@ -6,10 +6,11 @@ import { Refusal } from "../refusal"
 import { getLiveRow } from "./check-live-status"
 import { clampRoleSwaps } from "./clamp-role-swaps"
 import { getLiveMatch } from "./list-live-matches"
+import type { Acting } from "./permit"
 
-type UndoGoalParams = { db: Db; id: string }
+type UndoGoalParams = { db: Db; actor: Acting; id: string }
 
-export const undoGoal = async ({ db, id }: UndoGoalParams) => {
+export const undoGoal = async ({ db, actor, id }: UndoGoalParams) => {
 	const now = Date.now()
 	const last = sql`json_extract(${match.goalLog}, '$[#-1]')`
 	const scoreBlue = sql`${match.scoreBlue} - (${last} = 'blue')`
@@ -41,5 +42,5 @@ export const undoGoal = async ({ db, id }: UndoGoalParams) => {
 			row.goalLog.length === 0 ? "Zatím nepadl žádný gól." : STALE_VERSION,
 		)
 	}
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }

@@ -56,7 +56,7 @@ beforeAll(async () => {
 it("reads only the unfinished matches, however many are finished", async () => {
 	const recording = recordingDb()
 
-	const live = await listLiveMatches({ db: recording.db })
+	const live = await listLiveMatches({ db: recording.db, viewerId: null })
 
 	expect(live.running).toMatchObject({
 		id: "now",
@@ -69,7 +69,11 @@ it("reads only the unfinished matches, however many are finished", async () => {
 it("reads one live match without touching the finished ones", async () => {
 	const recording = recordingDb()
 
-	const live = await getLiveMatch({ db: recording.db, id: "now" })
+	const live = await getLiveMatch({
+		db: recording.db,
+		id: "now",
+		viewerId: null,
+	})
 
 	expect(live.id).toBe("now")
 	expect(await recording.rowsRead()).toBeLessThanOrEqual(POLL_BUDGET)

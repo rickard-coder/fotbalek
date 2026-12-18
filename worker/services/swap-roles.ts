@@ -7,9 +7,10 @@ import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
 import { getLiveRow } from "./check-live-status"
 import { getLiveMatch } from "./list-live-matches"
+import type { Acting } from "./permit"
 import type { ScoreGoalInput } from "./score-goal"
 
-type SwapRolesParams = ScoreGoalInput & { db: Db; id: string }
+type SwapRolesParams = ScoreGoalInput & { db: Db; actor: Acting; id: string }
 type SwapParams = SwapRolesParams & { version: number }
 
 const UNFINISHED: ("live" | "paused")[] = ["live", "paused"]
@@ -82,7 +83,7 @@ const appendSwap = async ({ db, id, side }: SwapRolesParams) => {
 }
 
 export const swapRoles = async (params: SwapRolesParams) => {
-	const { db, id, side } = params
+	const { db, actor, id, side } = params
 	const row = await getLiveRow({ db, id, allowed: UNFINISHED })
 	const roled = await db
 		.select({ role: matchPlayer.role })
@@ -101,5 +102,5 @@ export const swapRoles = async (params: SwapRolesParams) => {
 	} else {
 		await appendSwap(params)
 	}
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }
