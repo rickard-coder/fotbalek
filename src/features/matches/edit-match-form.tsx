@@ -1,11 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { ArrowLeftRight, Pencil, Trash2 } from "lucide-react"
+import { ArrowLeftRight, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { PositionedNames } from "@/components/positioned-names"
+import { ActionsMenu } from "@/components/actions-menu"
+import { MoreOptions } from "@/components/more-options"
+import { PageTitle } from "@/components/page-title"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import {
 	Select,
@@ -17,15 +22,13 @@ import {
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import {
 	chosenIds,
-	grownSide,
-	hasPositions,
 	idsOf,
 	type Mode,
 	type Slots,
 	seatCount,
 	slotsForMode,
 } from "@/features/match-setup/slots"
-import { TeamSlots } from "@/features/match-setup/team-slots"
+import { SwapPositionsItem, TeamSlots } from "@/features/match-setup/team-slots"
 import { usePlayers } from "@/features/match-setup/use-players"
 import { api, failure } from "@/lib/api"
 import type { MatchItem } from "@/lib/api-types"
@@ -35,15 +38,17 @@ import { matchSummary } from "@/lib/match-summary"
 import { MATCH_MODES } from "@/lib/modes"
 import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
-import { ROLES, type RoleSwap } from "../../../worker/domain/positions"
+import type { RoleSwap } from "../../../worker/domain/positions"
 import { DeleteMatchDialog } from "./delete-match-dialog"
 import { editMatchChanges, originalMinutes } from "./edit-match-changes"
 import { formatMatchMeta } from "./format-match-meta"
+import { mustOpenOptions, optionsSummary } from "./options-summary"
 import { checkFormSwaps, mirrorSwaps, pairSides, pairSwaps } from "./role-swaps"
 import { RoleSwapsEditor } from "./role-swaps-editor"
 import { ScoreStepper } from "./score-stepper"
 import { useDeleteMatch } from "./use-delete-match"
 import { useTournaments } from "./use-tournaments"
+import { WhenFields } from "./when-fields"
 
 type EditMatchFormProps = { match: MatchItem }
 
@@ -63,13 +68,13 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const [scoreBlue, setScoreBlue] = useState(match.scoreBlue)
 	const [scoreOrange, setScoreOrange] = useState(match.scoreOrange)
 	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>(match.roleSwaps)
-	const [changing, setChanging] = useState<"blue" | "orange" | null>(null)
 	const [playedAt, setPlayedAt] = useState(toLocalInput(match.playedAt))
 	const [minutes, setMinutes] = useState(originalMinutes(match.durationMs))
 	const [tournamentId, setTournamentId] = useState(
 		match.tournamentId ?? NO_TOURNAMENT,
 	)
 	const [deleting, setDeleting] = useState(false)
+	const [optionsOpen, setOptionsOpen] = useState(false)
 
 	const chosenTournament =
 		mode === "2v1" || tournamentId === NO_TOURNAMENT ? null : tournamentId
@@ -117,7 +122,13 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	})
 	const taken = chosenIds(blue, orange)
 	const lineupFull = taken.length === seatCount(mode)
-	const validDate = !Number.isNaN(fromLocalInput(playedAt))
+	const playedAtMs = fromLocalInput(playedAt)
+	const validDate = !Number.isNaN(playedAtMs)
+	const duration = Number.parseInt(minutes, 10)
+	const sides = pairSides({ blue, orange })
+	const tournamentName =
+		tournaments.data?.find((listed) => listed.id === chosenTournament)?.name ??
+		null
 	const names = (slots: Slots) =>
 		slots.flatMap((seat) => (seat ? [seat.name] : []))
 	const unchanged = Object.keys(changes).length === 0
@@ -128,7 +139,6 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		setBlue(resized.blue)
 		setOrange(resized.orange)
 		setRoleSwaps(pairSwaps({ swaps: roleSwaps, ...resized }))
-		setChanging(grownSide({ before: { blue, orange }, after: resized }))
 	}
 
 	const swap = () => {
@@ -137,61 +147,32 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		setScoreBlue(scoreOrange)
 		setScoreOrange(scoreBlue)
 		setRoleSwaps(mirrorSwaps(roleSwaps))
-		setChanging(null)
-	}
-
-	const teamRow = (side: "blue" | "orange") => {
-		const slots = side === "blue" ? blue : orange
-		const setSlots = side === "blue" ? setBlue : setOrange
-		// A side left as stored keeps the positions it had, none for an old match.
-		const positioned =
-			hasPositions(slots) &&
-			(changes[side] !== undefined ||
-				match[side].some((seat) => seat.role !== null))
-		const seated = slots.flatMap((seat, index) =>
-			seat ? [{ ...seat, role: positioned ? ROLES[index] : null }] : [],
-		)
-		return (
-			<div className="flex flex-col gap-2 rounded-xl border p-3.5">
-				<div className="flex items-center justify-between gap-2">
-					<span className="truncate text-sm text-muted-foreground">
-						{seated.length > 0 ? (
-							<PositionedNames seats={seated} />
-						) : (
-							"Vyber hráče"
-						)}
-					</span>
-					<Button
-						variant="ghost"
-						size="sm"
-						aria-label={`Změnit hráče: ${side === "blue" ? "Modří" : "Oranžoví"}`}
-						onClick={() => setChanging(changing === side ? null : side)}
-					>
-						<Pencil />
-					</Button>
-				</div>
-				{changing === side && (
-					<TeamSlots
-						side={side}
-						slots={slots}
-						players={players.data ?? []}
-						takenIds={taken}
-						canAddPlayer={false}
-						onChange={setSlots}
-					/>
-				)}
-				<ScoreStepper
-					side={side}
-					score={side === "blue" ? scoreBlue : scoreOrange}
-					onChange={side === "blue" ? setScoreBlue : setScoreOrange}
-				/>
-			</div>
-		)
 	}
 
 	return (
 		<>
-			<h1 className="text-lg font-semibold">Upravit zápas</h1>
+			<PageTitle title="Upravit zápas">
+				<ActionsMenu>
+					<SwapPositionsItem side="blue" slots={blue} onChange={setBlue} />
+					<SwapPositionsItem
+						side="orange"
+						slots={orange}
+						onChange={setOrange}
+					/>
+					<DropdownMenuItem onSelect={swap}>
+						<ArrowLeftRight />
+						Prohodit týmy
+					</DropdownMenuItem>
+					<DropdownMenuSeparator />
+					<DropdownMenuItem
+						variant="destructive"
+						onSelect={() => setDeleting(true)}
+					>
+						<Trash2 />
+						Smazat zápas…
+					</DropdownMenuItem>
+				</ActionsMenu>
+			</PageTitle>
 			<span className="text-[13px] text-muted-foreground">
 				Odehráno{" "}
 				{dayLabel({ ts: match.playedAt, now: Date.now() }).toLocaleLowerCase(
@@ -201,105 +182,110 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				{match.edited ? " · upraveno" : ""}
 			</span>
 			<ModeToggle value={mode} modes={MATCH_MODES} onChange={changeMode} />
-			{teamRow("blue")}
-			{teamRow("orange")}
-			<div className="flex items-center justify-between gap-2">
-				<span
-					className={
-						check.ok ? "text-sm text-foreground/80" : "text-sm text-destructive"
-					}
-				>
-					{check.ok
-						? winLine({
-								blue: names(blue),
-								orange: names(orange),
-								scoreBlue,
-								scoreOrange,
-							})
-						: check.message}
-				</span>
-				<Button variant="outline" size="sm" onClick={swap}>
-					<ArrowLeftRight />
-					Prohodit týmy
-				</Button>
-			</div>
-			<RoleSwapsEditor
-				sides={pairSides({ blue, orange })}
-				swaps={roleSwaps}
-				scoreBlue={scoreBlue}
-				scoreOrange={scoreOrange}
-				error={swapsCheck.ok ? null : swapsCheck.message}
-				onChange={setRoleSwaps}
+			<TeamSlots
+				side="blue"
+				slots={blue}
+				players={players.data ?? []}
+				takenIds={taken}
+				canAddPlayer={false}
+				aside={
+					<ScoreStepper side="blue" score={scoreBlue} onChange={setScoreBlue} />
+				}
+				onChange={setBlue}
 			/>
-			<div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="played-at">Kdy se hrálo</Label>
-					<Input
-						id="played-at"
-						type="datetime-local"
-						value={playedAt}
-						onChange={(event) => setPlayedAt(event.target.value)}
+			<TeamSlots
+				side="orange"
+				slots={orange}
+				players={players.data ?? []}
+				takenIds={taken}
+				canAddPlayer={false}
+				aside={
+					<ScoreStepper
+						side="orange"
+						score={scoreOrange}
+						onChange={setScoreOrange}
 					/>
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="duration">Délka (min)</Label>
-					<Input
-						id="duration"
-						type="number"
-						inputMode="numeric"
-						min={1}
-						placeholder="nepovinné"
-						value={minutes}
-						onChange={(event) => setMinutes(event.target.value)}
-					/>
-				</div>
-			</div>
-			{mode === "2v1" ? (
-				<p className="text-[13px] text-muted-foreground">
-					Zápas 2 na 1 nemůže být v turnaji.
-				</p>
-			) : (
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="tournament">Turnaj</Label>
-					<Select value={tournamentId} onValueChange={setTournamentId}>
-						<SelectTrigger id="tournament" className="w-full">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={NO_TOURNAMENT}>Bez turnaje</SelectItem>
-							{(tournaments.data ?? []).map((listed) => (
-								<SelectItem key={listed.id} value={listed.id}>
-									{listed.name}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
-			)}
-			<div className="flex flex-col gap-2 pt-2">
-				<Button
-					className="h-11"
-					disabled={
-						!check.ok ||
-						!swapsCheck.ok ||
-						!lineupFull ||
-						!validDate ||
-						unchanged ||
-						save.isPending
-					}
-					onClick={() => save.mutate()}
-				>
-					Uložit změny
-				</Button>
-				<Button
-					variant="ghost"
-					className="h-11 text-destructive"
-					onClick={() => setDeleting(true)}
-				>
-					<Trash2 />
-					Smazat zápas
-				</Button>
-			</div>
+				}
+				onChange={setOrange}
+			/>
+			<p
+				className={
+					check.ok ? "text-sm text-foreground/80" : "text-sm text-destructive"
+				}
+			>
+				{check.ok
+					? winLine({
+							blue: names(blue),
+							orange: names(orange),
+							scoreBlue,
+							scoreOrange,
+						})
+					: check.message}
+			</p>
+			<MoreOptions
+				summary={optionsSummary({
+					playedAt: playedAtMs,
+					now: Date.now(),
+					minutes: duration > 0 ? duration : null,
+					swaps: sides.length > 0 ? roleSwaps.length : null,
+					tournament: tournamentName,
+				})}
+				open={
+					optionsOpen || mustOpenOptions({ validDate, swapsOk: swapsCheck.ok })
+				}
+				onOpenChange={setOptionsOpen}
+			>
+				<WhenFields
+					playedAt={playedAt}
+					minutes={minutes}
+					onPlayedAtChange={setPlayedAt}
+					onMinutesChange={setMinutes}
+				/>
+				{mode === "2v1" ? (
+					<p className="text-[13px] text-muted-foreground">
+						Zápas 2 na 1 nemůže být v turnaji.
+					</p>
+				) : (
+					<div className="flex flex-col gap-1.5">
+						<Label htmlFor="tournament">Turnaj</Label>
+						<Select value={tournamentId} onValueChange={setTournamentId}>
+							<SelectTrigger id="tournament" className="w-full">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={NO_TOURNAMENT}>Bez turnaje</SelectItem>
+								{(tournaments.data ?? []).map((listed) => (
+									<SelectItem key={listed.id} value={listed.id}>
+										{listed.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+				)}
+				<RoleSwapsEditor
+					sides={sides}
+					swaps={roleSwaps}
+					scoreBlue={scoreBlue}
+					scoreOrange={scoreOrange}
+					error={swapsCheck.ok ? null : swapsCheck.message}
+					onChange={setRoleSwaps}
+				/>
+			</MoreOptions>
+			<Button
+				className="h-11"
+				disabled={
+					!check.ok ||
+					!swapsCheck.ok ||
+					!lineupFull ||
+					!validDate ||
+					unchanged ||
+					save.isPending
+				}
+				onClick={() => save.mutate()}
+			>
+				Uložit změny
+			</Button>
 			<DeleteMatchDialog
 				open={deleting}
 				summary={matchSummary({

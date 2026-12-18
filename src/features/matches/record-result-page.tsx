@@ -3,9 +3,11 @@ import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeftRight } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { ActionsMenu } from "@/components/actions-menu"
+import { MoreOptions } from "@/components/more-options"
+import { PageTitle } from "@/components/page-title"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import {
 	chosenIds,
@@ -16,7 +18,7 @@ import {
 	seatCount,
 	slotsForMode,
 } from "@/features/match-setup/slots"
-import { TeamSlots } from "@/features/match-setup/team-slots"
+import { SwapPositionsItem, TeamSlots } from "@/features/match-setup/team-slots"
 import { usePlayers } from "@/features/match-setup/use-players"
 import { api, failure } from "@/lib/api"
 import { fromLocalInput, toLocalInput } from "@/lib/local-datetime"
@@ -25,6 +27,7 @@ import { useMe } from "@/lib/use-me"
 import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
 import type { RoleSwap } from "../../../worker/domain/positions"
+import { mustOpenOptions, optionsSummary } from "./options-summary"
 import {
 	checkFormSwaps,
 	inPlayOrder,
@@ -34,6 +37,7 @@ import {
 } from "./role-swaps"
 import { RoleSwapsEditor } from "./role-swaps-editor"
 import { ScoreStepper } from "./score-stepper"
+import { WhenFields } from "./when-fields"
 
 export const RecordResultPage = () => {
 	const me = useMe()
@@ -48,6 +52,7 @@ export const RecordResultPage = () => {
 	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>([])
 	const [minutes, setMinutes] = useState("")
 	const [playedAt, setPlayedAt] = useState(() => toLocalInput(Date.now()))
+	const [optionsOpen, setOptionsOpen] = useState(false)
 
 	const record = useMutation({
 		mutationFn: async () => {
@@ -110,11 +115,32 @@ export const RecordResultPage = () => {
 		swaps: roleSwaps,
 	})
 	const complete = takenIds.length === seatCount(mode)
-	const validDate = !Number.isNaN(fromLocalInput(playedAt))
+	const playedAtMs = fromLocalInput(playedAt)
+	const validDate = !Number.isNaN(playedAtMs)
+	const duration = Number.parseInt(minutes, 10)
+	const sides = pairSides({ blue, orange })
+	const hasActions = sides.length > 0 || mode === "2v1"
 
 	return (
 		<>
-			<h1 className="text-lg font-semibold">Zapsat výsledek</h1>
+			<PageTitle title="Zapsat výsledek">
+				{hasActions && (
+					<ActionsMenu>
+						<SwapPositionsItem side="blue" slots={blue} onChange={setBlue} />
+						<SwapPositionsItem
+							side="orange"
+							slots={orange}
+							onChange={setOrange}
+						/>
+						{mode === "2v1" && (
+							<DropdownMenuItem onSelect={swap}>
+								<ArrowLeftRight />
+								Prohodit týmy
+							</DropdownMenuItem>
+						)}
+					</ActionsMenu>
+				)}
+			</PageTitle>
 			<ModeToggle value={mode} modes={MATCH_MODES} onChange={changeMode} />
 			<TeamSlots
 				side="blue"
@@ -122,6 +148,9 @@ export const RecordResultPage = () => {
 				players={players.data ?? []}
 				takenIds={takenIds}
 				canAddPlayer
+				aside={
+					<ScoreStepper side="blue" score={scoreBlue} onChange={setScoreBlue} />
+				}
 				onChange={setBlue}
 			/>
 			<TeamSlots
@@ -130,19 +159,14 @@ export const RecordResultPage = () => {
 				players={players.data ?? []}
 				takenIds={takenIds}
 				canAddPlayer
+				aside={
+					<ScoreStepper
+						side="orange"
+						score={scoreOrange}
+						onChange={setScoreOrange}
+					/>
+				}
 				onChange={setOrange}
-			/>
-			{mode === "2v1" && (
-				<Button type="button" variant="outline" className="h-11" onClick={swap}>
-					<ArrowLeftRight />
-					Prohodit týmy
-				</Button>
-			)}
-			<ScoreStepper side="blue" score={scoreBlue} onChange={setScoreBlue} />
-			<ScoreStepper
-				side="orange"
-				score={scoreOrange}
-				onChange={setScoreOrange}
 			/>
 			<p
 				className={
@@ -158,37 +182,34 @@ export const RecordResultPage = () => {
 						})
 					: check.message}
 			</p>
-			<RoleSwapsEditor
-				sides={pairSides({ blue, orange })}
-				swaps={roleSwaps}
-				scoreBlue={scoreBlue}
-				scoreOrange={scoreOrange}
-				error={swapsCheck.ok ? null : swapsCheck.message}
-				onChange={setRoleSwaps}
-			/>
-			<div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="duration">Délka (min)</Label>
-					<Input
-						id="duration"
-						type="number"
-						inputMode="numeric"
-						min={1}
-						placeholder="nepovinné"
-						value={minutes}
-						onChange={(event) => setMinutes(event.target.value)}
-					/>
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="played-at">Kdy se hrálo</Label>
-					<Input
-						id="played-at"
-						type="datetime-local"
-						value={playedAt}
-						onChange={(event) => setPlayedAt(event.target.value)}
-					/>
-				</div>
-			</div>
+			<MoreOptions
+				summary={optionsSummary({
+					playedAt: playedAtMs,
+					now: Date.now(),
+					minutes: duration > 0 ? duration : null,
+					swaps: sides.length > 0 ? roleSwaps.length : null,
+					tournament: null,
+				})}
+				open={
+					optionsOpen || mustOpenOptions({ validDate, swapsOk: swapsCheck.ok })
+				}
+				onOpenChange={setOptionsOpen}
+			>
+				<WhenFields
+					playedAt={playedAt}
+					minutes={minutes}
+					onPlayedAtChange={setPlayedAt}
+					onMinutesChange={setMinutes}
+				/>
+				<RoleSwapsEditor
+					sides={sides}
+					swaps={roleSwaps}
+					scoreBlue={scoreBlue}
+					scoreOrange={scoreOrange}
+					error={swapsCheck.ok ? null : swapsCheck.message}
+					onChange={setRoleSwaps}
+				/>
+			</MoreOptions>
 			<Button
 				className="h-11"
 				disabled={
