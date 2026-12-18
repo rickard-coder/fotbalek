@@ -60,8 +60,9 @@ const ratingsAfter = (league: RatedLeague) => {
 export const playerRatingChanges = (params: RatingChangeParams) => {
 	const { ranking, match } = params
 	const deltas = deltasOf(params)
+	if (!deltas) return null
 	const ratings = ratingsAfter(ranking.leagues[match.mode]).get(match.id)
-	if (!deltas || !ratings) return null
+	if (!ratings) return null
 	const rows = [...match.blue, ...match.orange].map((playerId) => {
 		const delta = deltas.get(playerId)
 		const rating = ratings.get(playerId)
