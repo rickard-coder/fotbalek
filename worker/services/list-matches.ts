@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { change, match, matchPlayer, player } from "../db/schema"
 import { Refusal } from "../refusal"
+import { isVisiblePlayer } from "./check-player-name"
 import { MATCH_MISSING } from "./get-finished-match"
 import { idInput } from "./input-bounds"
 import { loadRanking } from "./list-leaderboard"
@@ -148,7 +149,12 @@ export const getLastMatch = async ({ db }: LastMatchParams) => {
 	const [found] = await withPlayers({ db, rows, viewerId: null })
 	if (!found) return null
 	const { id, mode, playedAt, scoreBlue, scoreOrange } = found
-	const { blue, orange, ratingChange } = found
+	const { blue, orange, roleSwaps, ratingChange } = found
+	const seated = [...blue, ...orange].map((seat) => seat.id)
+	const visible = await db
+		.select({ id: player.id })
+		.from(player)
+		.where(and(inArray(player.id, seated), isVisiblePlayer))
 	return {
 		id,
 		mode,
@@ -157,6 +163,9 @@ export const getLastMatch = async ({ db }: LastMatchParams) => {
 		scoreOrange,
 		blue,
 		orange,
+		roleSwaps,
 		ratingChange,
+		// A hidden player can no longer be seated, so no rematch is offered.
+		rematchable: visible.length === seated.length,
 	}
 }

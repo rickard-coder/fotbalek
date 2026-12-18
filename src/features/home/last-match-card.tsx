@@ -64,27 +64,29 @@ export const LastMatchCard = ({ match }: LastMatchCardProps) => {
 					change={match.ratingChange?.orange ?? null}
 				/>
 			</div>
-			<div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
-				<Button
-					variant="outline"
-					className="h-11 gap-1.5 has-[>svg]:px-4"
-					disabled={rematch.isPending}
-					onClick={() => rematch.mutate(lineups.same)}
-				>
-					<RotateCcw className={NARROW_HIDDEN} />
-					Odveta
-				</Button>
-				<Button
-					variant="outline"
-					className="h-11 gap-1.5 has-[>svg]:px-2.5"
-					disabled={rematch.isPending}
-					onClick={() => rematch.mutate(lineups.swapped)}
-				>
-					<ArrowLeftRight className={NARROW_HIDDEN} />
-					{/* Narrower still, the label shortens rather than spills. */}
-					<span className="min-w-0 truncate">Odveta, prohodit strany</span>
-				</Button>
-			</div>
+			{match.rematchable && (
+				<div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+					<Button
+						variant="outline"
+						className="h-11 gap-1.5 has-[>svg]:px-4"
+						disabled={rematch.isPending}
+						onClick={() => rematch.mutate(lineups.same)}
+					>
+						<RotateCcw className={NARROW_HIDDEN} />
+						Odveta
+					</Button>
+					<Button
+						variant="outline"
+						className="h-11 gap-1.5 has-[>svg]:px-2.5"
+						disabled={rematch.isPending}
+						onClick={() => rematch.mutate(lineups.swapped)}
+					>
+						<ArrowLeftRight className={NARROW_HIDDEN} />
+						{/* Narrower still, the label shortens rather than spills. */}
+						<span className="min-w-0 truncate">Odveta, prohodit strany</span>
+					</Button>
+				</div>
+			)}
 		</section>
 	)
 }

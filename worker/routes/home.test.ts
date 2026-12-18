@@ -16,7 +16,9 @@ type LastMatch = {
 	scoreOrange: number
 	blue: Seat[]
 	orange: Seat[]
+	roleSwaps: { side: string; scoreBlue: number; scoreOrange: number }[]
 	ratingChange: { blue: number; orange: number } | null
+	rematchable: boolean
 }
 
 type HomeBody = { lastMatch: LastMatch | null }
@@ -99,7 +101,9 @@ describe("the last match on the home page", () => {
 				{ id: ids.Filip, name: "Filip Malý", role: "defense" },
 				{ id: ids.Adam, name: "Adam", role: "attack" },
 			],
+			roleSwaps: [{ side: "orange", scoreBlue: 3, scoreOrange: 3 }],
 			ratingChange: { blue: -change, orange: change },
+			rematchable: true,
 		})
 	})
 
@@ -162,5 +166,11 @@ describe("the last match on the home page", () => {
 		expect((await response.json<HomeBody>()).lastMatch).toEqual(
 			await lastMatch(),
 		)
+	})
+
+	it("offers no rematch once a player of the match is hidden", async () => {
+		await send(`/api/players/${ids.Adam}`, "DELETE")
+
+		expect(await lastMatch()).toMatchObject({ rematchable: false })
 	})
 })

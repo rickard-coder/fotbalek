@@ -23,6 +23,8 @@ export const useStartLive = () => {
 		},
 		onSuccess: async (match, params) => {
 			rememberMode(params.mode)
+			// The win chance must come from ratings that include the last match.
+			queryClient.removeQueries({ queryKey: ["leaderboard"] })
 			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
 			await navigate({ to: "/zapas/zivy/$id", params: { id: match.id } })
 		},
