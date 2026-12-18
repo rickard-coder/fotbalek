@@ -747,3 +747,86 @@ describe("delete", () => {
 		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
 	})
 })
+
+describe("look-alike names", () => {
+	const named = (name: string) =>
+		apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name },
+		})
+
+	it("refuses a name that only reads like an existing one", async () => {
+		await createPlayer("Eva")
+
+		for (const name of [
+			"Eva\u{200B}",
+			"Eva\u{0}",
+			"\u{FF25}\u{FF56}\u{FF41}",
+		]) {
+			const response = await named(name)
+
+			expect(response.status).toBe(409)
+			expect(await response.json()).toEqual({
+				message: "Hráč „Eva“ už existuje.",
+			})
+		}
+	})
+
+	it("strips a right-to-left override, so the name shows as typed", async () => {
+		const response = await named("\u{202E}avE")
+
+		expect(response.status).toBe(201)
+		expect(await response.json()).toMatchObject({ name: "avE" })
+	})
+
+	it("refuses renaming to a look-alike of another player", async () => {
+		await createPlayer("Olga")
+		const other = await createPlayer("Olina")
+
+		const response = await apiRequest({
+			path: `/api/players/${other.id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { name: "\u{FF2F}lga", version: 1 },
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Hráč „Olga“ už existuje.",
+		})
+	})
+
+	it("refuses a stored name that hides an invisible character", async () => {
+		const stored = await createPlayer("Hana")
+		await db
+			.update(player)
+			.set({ name: "Hana\u{200B}", nameKey: "hana\u{200B}" })
+			.where(eq(player.id, stored.id))
+
+		const response = await named("Hana")
+
+		expect(response.status).toBe(409)
+	})
+
+	it("keeps an emoji name byte for byte", async () => {
+		const name = "Transhonza \u{1FAC3}\u{1F468}\u{200D}\u{1F37C}"
+
+		const created = await createPlayer(name)
+
+		expect(created.name).toBe(name)
+		expect((await playerRow(created.id))?.name).toBe(name)
+	})
+
+	it("still tells names apart by their diacritics", async () => {
+		// The rename tests above already turned Terka into Tereza.
+		await named("Tereza")
+
+		const accented = await named("Terezá")
+
+		expect(accented.status).toBe(201)
+		const names = (await listPlayers()).map((listed) => listed.name)
+		expect(names).toEqual(expect.arrayContaining(["Tereza", "Terezá"]))
+	})
+})
