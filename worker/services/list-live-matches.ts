@@ -1,6 +1,12 @@
 import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm"
 import type { Db } from "../db/get-db"
-import { match, matchPlayer, matchSegment, player } from "../db/schema"
+import {
+	match,
+	matchPlayer,
+	matchSegment,
+	player,
+	tournament,
+} from "../db/schema"
 import { playingTimeMs } from "../domain/playing-time"
 import { currentRole, type Side } from "../domain/positions"
 import { Refusal } from "../refusal"
@@ -16,7 +22,7 @@ type LiveRow = typeof match.$inferSelect
 const loadLive = async ({ db, which }: LoadLiveParams) => {
 	const shown = and(isNull(match.deletedAt), which)
 	const shownIds = db.select({ id: match.id }).from(match).where(shown)
-	const [rows, seats, segments] = await db.batch([
+	const [rows, seats, segments, tournaments] = await db.batch([
 		db.select().from(match).where(shown).orderBy(desc(match.updatedAt)),
 		db
 			.select({
@@ -38,6 +44,18 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 			})
 			.from(matchSegment)
 			.where(inArray(matchSegment.matchId, shownIds)),
+		db
+			.select({ id: tournament.id, name: tournament.name })
+			.from(tournament)
+			.where(
+				and(
+					isNull(tournament.deletedAt),
+					inArray(
+						tournament.id,
+						db.select({ id: match.tournamentId }).from(match).where(shown),
+					),
+				),
+			),
 	])
 	const now = Date.now()
 	// Each seat shows the position held now, Obrana first, so a rematch starts
@@ -68,6 +86,8 @@ const loadLive = async ({ db, which }: LoadLiveParams) => {
 			now,
 		}),
 		tournamentId: row.tournamentId,
+		tournament:
+			tournaments.find((held) => held.id === row.tournamentId) ?? null,
 		blueEntrantId: row.blueEntrantId,
 		orangeEntrantId: row.orangeEntrantId,
 		version: row.version,

@@ -1,11 +1,13 @@
 import { Hono } from "hono"
 import { csrf } from "hono/csrf"
 import { HTTPException } from "hono/http-exception"
+import { secureHeaders } from "hono/secure-headers"
 import { createAuth } from "./auth/create-auth"
 import { type Db, getDb } from "./db/get-db"
 import type { Env } from "./env"
 import { purgeDeleted } from "./jobs/purge-deleted"
 import { settleLive } from "./jobs/settle-live"
+import { rateLimit } from "./rate-limit"
 import { Refusal } from "./refusal"
 import { admin } from "./routes/admin"
 import { history } from "./routes/history"
@@ -37,6 +39,15 @@ app.onError((error, c) => {
 	return c.json({ message: "Něco se pokazilo." }, 500)
 })
 
+// The SPA's own headers live in public/_headers.
+app.use("/api/*", secureHeaders())
+app.use("/api/auth/*", rateLimit({ binding: "AUTH_LIMITER" }))
+app.use("/api/invites/*", rateLimit({ binding: "AUTH_LIMITER" }))
+app.on(
+	["POST", "PUT", "PATCH", "DELETE"],
+	"/api/*",
+	rateLimit({ binding: "WRITE_LIMITER" }),
+)
 app.use(
 	"/api/*",
 	csrf({ origin: (origin, c) => origin === new URL(c.env.APP_URL).origin }),

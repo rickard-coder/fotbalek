@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { OpenInvitesCard } from "@/features/auth/open-invites-card"
 import { api, failure } from "@/lib/api"
 import { useMe } from "@/lib/use-me"
 import { UserCard } from "./user-card"
@@ -44,6 +45,7 @@ export const UsersPage = () => {
 					<UserCard key={user.id} user={user} isMe={user.id === me.data?.id} />
 				))}
 			</div>
+			<OpenInvitesCard showCreator />
 		</>
 	)
 }

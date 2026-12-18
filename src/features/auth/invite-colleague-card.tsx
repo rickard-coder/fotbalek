@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -14,12 +14,14 @@ import { api, failure } from "@/lib/api"
 import { copyText } from "@/lib/copy-text"
 
 export const InviteColleagueCard = () => {
+	const queryClient = useQueryClient()
 	const create = useMutation({
 		mutationFn: async () => {
 			const response = await api.api.invites.$post()
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["invites"] }),
 		onError: (error) => toast.error(error.message),
 	})
 

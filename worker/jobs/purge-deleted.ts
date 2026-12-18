@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte, notExists, or, sql } from "drizzle-orm"
+import { and, eq, inArray, lt, lte, notExists, or, sql } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import {
 	entrant,
@@ -7,6 +7,7 @@ import {
 	player,
 	tournament,
 	user,
+	verification,
 } from "../db/schema"
 
 type PurgeDeletedParams = { db: Db; now: number }
@@ -16,7 +17,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 export const purgeDeleted = async ({ db, now }: PurgeDeletedParams) => {
 	const cutoff = now - RETENTION_MS
 	const expired = lte(tournament.deletedAt, cutoff)
-	const [, tournaments, matches, players] = await db.batch([
+	const [, tournaments, matches, players, challenges] = await db.batch([
 		// The version bump stops an older change of the match from restoring the purged tournament.
 		db
 			.update(match)
@@ -72,6 +73,13 @@ export const purgeDeleted = async ({ db, now }: PurgeDeletedParams) => {
 				),
 			)
 			.returning({ id: player.id }),
+		// Every passkey sign-in attempt leaves a challenge behind.
+		db
+			.delete(verification)
+			.where(lt(verification.expiresAt, new Date(now)))
+			.returning({ id: verification.id }),
 	])
-	return tournaments.length + matches.length + players.length
+	return (
+		tournaments.length + matches.length + players.length + challenges.length
+	)
 }

@@ -6,6 +6,7 @@ import {
 	apiRequest,
 	applyTestMigrations,
 	signInAdmin,
+	signInMember,
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
 import { change, match, matchPlayer, matchSegment } from "../db/schema"
@@ -1145,5 +1146,322 @@ describe("swap roles", () => {
 			{ side: "blue", scoreBlue: 1, scoreOrange: 0 },
 			{ side: "orange", scoreBlue: 2, scoreOrange: 0 },
 		])
+	})
+})
+
+describe("who drives a live match", () => {
+	const DRIVERS_ONLY =
+		"Živý zápas může řídit jen jeho hráč, kdo ho založil, nebo správce."
+	let player: { cookie: string; playerId: string }
+	let outsider: { cookie: string; playerId: string }
+
+	beforeAll(async () => {
+		player = await signInMember({ adminCookie: admin.cookie, name: "Hráčka" })
+		outsider = await signInMember({ adminCookie: admin.cookie, name: "Cizí" })
+	})
+
+	const actAs = (cookie: string, id: string, action: string, body?: unknown) =>
+		apiRequest({
+			path: `/api/live/${id}/${action}`,
+			method: "POST",
+			cookie,
+			body,
+		})
+
+	it("refuses every control to a signed-in outsider", async () => {
+		const id = await started({
+			blue: [player.playerId, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+		await goal(id, "blue")
+		const before = (await matchRow(id))!
+
+		const refused = [
+			await actAs(outsider.cookie, id, "goal", { side: "blue" }),
+			await actAs(outsider.cookie, id, "remove-goal", { side: "blue" }),
+			await actAs(outsider.cookie, id, "swap-roles", { side: "blue" }),
+			await actAs(outsider.cookie, id, "undo-goal"),
+			await actAs(outsider.cookie, id, "pause"),
+		]
+		await act(id, "pause")
+		refused.push(await actAs(outsider.cookie, id, "resume"))
+
+		for (const response of refused) {
+			expect(response.status).toBe(403)
+			expect(await response.json()).toEqual({ message: DRIVERS_ONLY })
+		}
+		expect(await matchRow(id)).toMatchObject({
+			status: "paused",
+			scoreBlue: before.scoreBlue,
+			goalLog: before.goalLog,
+			roleSwaps: [],
+		})
+	})
+
+	it("lets a player of the match and the one who started it drive it", async () => {
+		const id = await started({
+			cookie: outsider.cookie,
+			blue: [player.playerId, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+
+		const byPlayer = await actAs(player.cookie, id, "goal", { side: "blue" })
+		const swapByPlayer = await actAs(player.cookie, id, "swap-roles", {
+			side: "blue",
+		})
+		const byCreator = await actAs(outsider.cookie, id, "goal", {
+			side: "orange",
+		})
+
+		expect(byPlayer.status).toBe(200)
+		expect(swapByPlayer.status).toBe(200)
+		expect(byCreator.status).toBe(200)
+		expect(await matchRow(id)).toMatchObject({ scoreBlue: 1, scoreOrange: 1 })
+	})
+
+	it("answers 404 before the permission for a match that does not exist", async () => {
+		const response = await actAs(outsider.cookie, "missing", "goal", {
+			side: "blue",
+		})
+
+		expect(response.status).toBe(404)
+	})
+})
+
+describe("taking back the winning goal", () => {
+	const NOT_ANYMORE = "Vítězný gól už nejde vrátit."
+	type LeaderboardBody = { rows: { playerId: string; played: number }[] }
+
+	const playedBy = async (playerId: string) => {
+		const response = await apiRequest({ path: "/api/leaderboard?mode=1v1" })
+		const { rows } = await response.json<LeaderboardBody>()
+		return rows.find((row) => row.playerId === playerId)?.played ?? 0
+	}
+
+	const finishedAt = async (scoreBlue: number, scoreOrange: number) => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, scoreBlue - 1, scoreOrange)
+		await goal(id, "blue")
+		return id
+	}
+
+	it("reopens the match it just finished, as live, and takes it out of the ratings", async () => {
+		const playedBefore = await playedBy(ids.Tereza!)
+		const id = await finishedAt(10, 5)
+		const finished = (await matchRow(id))!
+		expect(await playedBy(ids.Tereza!)).toBe(playedBefore + 1)
+
+		const response = await act(id, "undo-goal")
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			id,
+			status: "live",
+			scoreBlue: 9,
+			scoreOrange: 5,
+			goalLog: finished.goalLog.slice(0, -1),
+		})
+		const row = (await matchRow(id))!
+		expect(row).toMatchObject({
+			status: "live",
+			scoreBlue: 9,
+			durationMs: null,
+			version: finished.version + 1,
+		})
+		const segments = await segmentsOf(id)
+		expect(segments.at(-1)).toMatchObject({ endedAt: null })
+		expect(segments.filter((segment) => segment.endedAt === null)).toHaveLength(
+			1,
+		)
+		const [created, reopened] = await changesOf(id)
+		expect(created).toMatchObject({
+			action: "create",
+			revertedAt: expect.any(Number),
+		})
+		expect(reopened).toMatchObject({
+			action: "reopen",
+			summary: "Vrácen vítězný gól: Tereza 10:5 Ondra",
+			actorUserId: admin.userId,
+			before: { version: finished.version },
+			after: {
+				version: row.version,
+				rows: { match: [{ status: "live", scoreBlue: 9 }] },
+			},
+		})
+		expect(await playedBy(ids.Tereza!)).toBe(playedBefore)
+		expect((await listLive()).running?.id).toBe(id)
+
+		await goal(id, "blue")
+		expect(await matchRow(id)).toMatchObject({
+			status: "finished",
+			scoreBlue: 10,
+		})
+		expect(await playedBy(ids.Tereza!)).toBe(playedBefore + 1)
+	})
+
+	it("can itself be undone in the history, which finishes the match again", async () => {
+		const id = await finishedAt(10, 6)
+		await act(id, "undo-goal")
+		const reopened = (await changesOf(id)).at(-1)!
+
+		const response = await apiRequest({
+			path: `/api/history/${reopened.id}/undo`,
+			method: "POST",
+			cookie: admin.cookie,
+		})
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(id)).toMatchObject({
+			status: "finished",
+			scoreBlue: 10,
+			scoreOrange: 6,
+		})
+		expect(
+			(await segmentsOf(id)).every((segment) => segment.endedAt !== null),
+		).toBe(true)
+	})
+
+	it("refuses once 10 minutes have passed since the finish", async () => {
+		const id = await finishedAt(10, 3)
+		await db
+			.update(change)
+			.set({ at: Date.now() - 11 * MINUTE_MS })
+			.where(and(eq(change.entity, "match"), eq(change.entityId, id)))
+
+		const response = await act(id, "undo-goal")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: NOT_ANYMORE })
+		expect(await matchRow(id)).toMatchObject({ status: "finished" })
+	})
+
+	it("refuses once the finished match was edited", async () => {
+		const id = await finishedAt(10, 2)
+		const { version } = (await matchRow(id))!
+		const edited = await apiRequest({
+			path: `/api/matches/${id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { durationMinutes: 12, version },
+		})
+		expect(edited.status).toBe(200)
+
+		const response = await act(id, "undo-goal")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: NOT_ANYMORE })
+		expect(await matchRow(id)).toMatchObject({ status: "finished" })
+	})
+
+	it("refuses a match recorded as a final score", async () => {
+		const recorded = await apiRequest({
+			path: "/api/matches",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				mode: "1v1",
+				blue: [ids.Tereza],
+				orange: [ids.Ondra],
+				scoreBlue: 10,
+				scoreOrange: 1,
+			},
+		})
+		const { id } = await recorded.json<{ id: string }>()
+
+		const response = await act(id, "undo-goal")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: NOT_ANYMORE })
+	})
+
+	it("refuses a tournament match another tournament match already follows", async () => {
+		const tournament = await apiRequest({
+			path: "/api/tournaments",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				name: "Vánoční",
+				format: "round_robin",
+				mode: "1v1",
+				entrants: [
+					{ players: [ids.Tereza] },
+					{ players: [ids.Ondra] },
+					{ players: [ids.Filip] },
+				],
+			},
+		})
+		const { id: tournamentId } = await tournament.json<{ id: string }>()
+		const inTournament = async (blue: string, orange: string) => {
+			const response = await apiRequest({
+				path: "/api/live",
+				method: "POST",
+				cookie: admin.cookie,
+				body: { mode: "1v1", blue: [blue], orange: [orange], tournamentId },
+			})
+			if (response.status !== 201) throw new Error(await response.text())
+			return (await response.json<{ id: string }>()).id
+		}
+		const first = await inTournament(ids.Tereza!, ids.Ondra!)
+		await setScore(first, 9, 4)
+		await goal(first, "blue")
+		const alone = await act(first, "undo-goal")
+		expect(alone.status).toBe(200)
+		expect(await matchRow(first)).toMatchObject({ tournamentId })
+		await goal(first, "blue")
+		await inTournament(ids.Tereza!, ids.Filip!)
+
+		const response = await act(first, "undo-goal")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Na tenhle zápas už v turnaji navazuje další.",
+		})
+		expect(await matchRow(first)).toMatchObject({ status: "finished" })
+	})
+})
+
+describe("a tournament match", () => {
+	it("names its tournament, until the tournament is deleted", async () => {
+		const created = await apiRequest({
+			path: "/api/tournaments",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				name: "Jarní pohár",
+				format: "knockout",
+				mode: "1v1",
+				entrants: [{ players: [ids.Filip] }, { players: [ids.Adam] }],
+			},
+		})
+		const { id: tournamentId } = await created.json<{ id: string }>()
+		const startedIn = await apiRequest({
+			path: "/api/live",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				mode: "1v1",
+				blue: [ids.Filip],
+				orange: [ids.Adam],
+				tournamentId,
+			},
+		})
+		const loose = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		expect(startedIn.status).toBe(201)
+		const { id } = await startedIn.json<{ id: string }>()
+		const read = await apiRequest({ path: `/api/live/${id}` })
+		expect(await read.json()).toMatchObject({
+			tournament: { id: tournamentId, name: "Jarní pohár" },
+		})
+		const looseRead = await apiRequest({ path: `/api/live/${loose}` })
+		expect(await looseRead.json()).toMatchObject({ tournament: null })
+
+		await apiRequest({
+			path: `/api/tournaments/${tournamentId}`,
+			method: "DELETE",
+			cookie: admin.cookie,
+		})
+		const afterDelete = await apiRequest({ path: `/api/live/${id}` })
+		expect(await afterDelete.json()).toMatchObject({ tournament: null })
 	})
 })

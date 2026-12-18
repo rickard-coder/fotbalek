@@ -12,7 +12,6 @@ import {
 import { useStartLive } from "@/features/match-setup/use-start-live"
 import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
-import { formatClock } from "@/lib/format"
 import { modeLabel } from "@/lib/modes"
 import { mayCancelLive } from "@/lib/permissions"
 import { LIVE_POLL_MS, PAUSED_POLL_MS } from "@/lib/polling"
@@ -20,10 +19,12 @@ import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
+import { liveClock } from "./live-clock"
 import { newestLive } from "./newest-live"
 import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
 import { useLiveClock } from "./use-live-clock"
+import { useReopenWindow } from "./use-reopen-window"
 
 export const LivePage = () => {
 	const { id } = useParams({ from: "/zapas/zivy/$id" })
@@ -56,6 +57,13 @@ export const LivePage = () => {
 		running: match?.status === "live",
 		fetchedAt: query.dataUpdatedAt,
 	})
+	// A match finished by live scoring keeps its last goal time as the finish.
+	const reopenable = useReopenWindow({
+		finishedAt:
+			match?.status === "finished" && match.goalLog.length > 0
+				? match.lastScoreAt
+				: null,
+	})
 
 	if (query.isError) {
 		const missing =
@@ -74,6 +82,9 @@ export const LivePage = () => {
 	if (!match) return null
 
 	const signedIn = Boolean(me.data)
+	// Only a player of the match, the one who started it, or the admin drives it;
+	// everyone else follows the score.
+	const mayDrive = mayCancelLive({ viewer: me.data, match })
 	const finished = match.status === "finished"
 	const paused = match.status === "paused"
 	const playing = match.status === "live"
@@ -84,12 +95,13 @@ export const LivePage = () => {
 		actions.swapRoles.isPending ||
 		actions.pause.isPending ||
 		actions.resume.isPending
-	const mayCancel = mayCancelLive({ viewer: me.data, match })
 	const pairedSides = (["blue", "orange"] as const).filter((side) =>
 		match[side].some((seat) => seat.role !== null),
 	)
-	const hasActions = pairedSides.length > 0 || playing || mayCancel
 	const seatNames = (seats: typeof match.blue) => seats.map((seat) => seat.name)
+	// A tournament match goes back to its tournament; a rematch would be outside it.
+	const { tournament } = match
+	const offersRematch = signedIn && tournament === null
 
 	return (
 		<>
@@ -100,9 +112,9 @@ export const LivePage = () => {
 						paused && "text-muted-foreground",
 					)}
 				>
-					{paused ? `Přerušeno · ${formatClock(clock)}` : formatClock(clock)}
+					{paused ? `Přerušeno · ${liveClock(clock)}` : liveClock(clock)}
 				</span>
-				{signedIn && !finished && hasActions && (
+				{mayDrive && !finished && (
 					<ActionsMenu>
 						{pairedSides.map((side) => (
 							<DropdownMenuItem
@@ -123,35 +135,39 @@ export const LivePage = () => {
 								Přerušit zápas
 							</DropdownMenuItem>
 						)}
-						{mayCancel && (
-							<>
-								{(pairedSides.length > 0 || playing) && (
-									<DropdownMenuSeparator />
-								)}
-								<DropdownMenuItem
-									variant="destructive"
-									disabled={actions.cancel.isPending}
-									onSelect={() => setCancelling(true)}
-								>
-									<X />
-									Zrušit zápas…
-								</DropdownMenuItem>
-							</>
-						)}
+						{(pairedSides.length > 0 || playing) && <DropdownMenuSeparator />}
+						<DropdownMenuItem
+							variant="destructive"
+							disabled={actions.cancel.isPending}
+							onSelect={() => setCancelling(true)}
+						>
+							<X />
+							Zrušit zápas…
+						</DropdownMenuItem>
 					</ActionsMenu>
 				)}
 			</PageTitle>
+			{tournament && (
+				<Link
+					to="/turnaje/$id"
+					params={{ id: tournament.id }}
+					className="-mt-2 inline-flex min-w-0 items-center gap-1.5 self-start text-[13px] font-medium text-muted-foreground underline-offset-4 hover:underline"
+				>
+					<Trophy className="size-3.5 shrink-0" aria-hidden="true" />
+					<span className="truncate">{tournament.name}</span>
+				</Link>
+			)}
 			<ScorePanel
 				side="blue"
 				seats={match.blue}
 				score={match.scoreBlue}
-				showControls={signedIn && playing}
+				showControls={mayDrive && playing}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreBlue > 0}
 				onAdd={() => actions.goal.mutate("blue")}
 				onRemove={() => actions.removeGoal.mutate("blue")}
 			/>
-			{playing && signedIn && (
+			{playing && mayDrive && (
 				<Button
 					variant="outline"
 					className="h-11"
@@ -174,7 +190,14 @@ export const LivePage = () => {
 						})}
 					</span>
 					<div className="grid grid-cols-2 gap-2">
-						{signedIn && (
+						{tournament && (
+							<Button asChild className="h-11">
+								<Link to="/turnaje/$id" params={{ id: tournament.id }}>
+									Zpět na turnaj
+								</Link>
+							</Button>
+						)}
+						{offersRematch && (
 							<Button
 								className="h-11"
 								disabled={rematch.isPending}
@@ -192,14 +215,27 @@ export const LivePage = () => {
 						<Button
 							asChild
 							variant="outline"
-							className={signedIn ? "h-11" : "col-span-2 h-11"}
+							className={
+								tournament || offersRematch ? "h-11" : "col-span-2 h-11"
+							}
 						>
 							<Link to="/">Zpět na přehled</Link>
 						</Button>
+						{mayDrive && reopenable && (
+							<Button
+								variant="secondary"
+								className="col-span-2 h-11"
+								disabled={busy}
+								onClick={() => actions.undoGoal.mutate()}
+							>
+								<Undo2 />
+								Vrátit gól
+							</Button>
+						)}
 					</div>
 				</div>
 			)}
-			{paused && signedIn && (
+			{paused && mayDrive && (
 				<Button
 					className="h-11"
 					disabled={busy}
@@ -213,13 +249,13 @@ export const LivePage = () => {
 				side="orange"
 				seats={match.orange}
 				score={match.scoreOrange}
-				showControls={signedIn && playing}
+				showControls={mayDrive && playing}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreOrange > 0}
 				onAdd={() => actions.goal.mutate("orange")}
 				onRemove={() => actions.removeGoal.mutate("orange")}
 			/>
-			{signedIn && mayCancel && (
+			{mayDrive && (
 				<CancelMatchDialog
 					open={cancelling}
 					onOpenChange={setCancelling}

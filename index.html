@@ -3,16 +3,7 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<script>
-			(() => {
-				const stored = localStorage.getItem("theme")
-				const dark =
-					stored === "dark" ||
-					(stored !== "light" &&
-						matchMedia("(prefers-color-scheme: dark)").matches)
-				document.documentElement.classList.toggle("dark", dark)
-			})()
-		</script>
+		<script src="/theme.js"></script>
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />

@@ -8,6 +8,8 @@ declare global {
 		}
 		interface Env extends WorkerEnv {
 			TEST_MIGRATIONS: D1Migration[]
+			// vitest.config.ts always sets it.
+			SETUP_TOKEN: string
 		}
 	}
 }

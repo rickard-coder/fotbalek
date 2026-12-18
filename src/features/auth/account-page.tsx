@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { SignInPrompt } from "@/components/sign-in-prompt"
@@ -13,6 +13,7 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { useMe } from "@/lib/use-me"
 import { InviteColleagueCard } from "./invite-colleague-card"
+import { OpenInvitesCard } from "./open-invites-card"
 import { PasskeysCard } from "./passkeys-card"
 
 export const AccountPage = () => {
@@ -29,6 +30,16 @@ export const AccountPage = () => {
 		await queryClient.invalidateQueries()
 		await navigate({ to: "/" })
 	}
+
+	const signOutOthers = useMutation({
+		mutationFn: async () => {
+			const result = await authClient.revokeOtherSessions()
+			if (result.error)
+				throw new Error("Ostatní zařízení se odhlásit nepovedlo.")
+		},
+		onSuccess: () => toast.success("Ostatní zařízení jsou odhlášená."),
+		onError: (error) => toast.error(error.message),
+	})
 
 	if (!me.data) {
 		if (!me.isPending)
@@ -62,11 +73,22 @@ export const AccountPage = () => {
 			</Card>
 			<PasskeysCard playerName={me.data.name} />
 			<InviteColleagueCard />
+			{/* The admin sees every open invite in Správa. */}
+			{me.data.role === "member" && (
+				<OpenInvitesCard showCreator={false} hideWhenEmpty />
+			)}
 			{me.data.role === "admin" && (
 				<Button variant="outline" asChild>
 					<Link to="/sprava">Správa účtů</Link>
 				</Button>
 			)}
+			<Button
+				variant="outline"
+				disabled={signOutOthers.isPending}
+				onClick={() => signOutOthers.mutate()}
+			>
+				Odhlásit ostatní zařízení
+			</Button>
 			<Button variant="outline" onClick={signOut}>
 				Odhlásit
 			</Button>

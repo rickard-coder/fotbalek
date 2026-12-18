@@ -1,8 +1,14 @@
+import { eq } from "drizzle-orm"
 import { Hono } from "hono"
-import { requireUser } from "../auth/require-user"
+import { createMiddleware } from "hono/factory"
+import { requireUser, type SessionUser } from "../auth/require-user"
 import { getDb } from "../db/get-db"
+import { match, matchPlayer } from "../db/schema"
+import { canCancelLive } from "../domain/permissions"
 import type { Env } from "../env"
+import { Refusal } from "../refusal"
 import { cancelMatch } from "../services/cancel-match"
+import { MATCH_MISSING } from "../services/get-finished-match"
 import { getLiveMatch, listLiveMatches } from "../services/list-live-matches"
 import { pauseMatch } from "../services/pause-match"
 import { removeGoal } from "../services/remove-goal"
@@ -15,6 +21,38 @@ import {
 import { swapRoles } from "../services/swap-roles"
 import { undoGoal } from "../services/undo-goal"
 import { validated } from "../validated"
+
+type UserEnv = { Bindings: Env; Variables: { user: SessionUser } }
+
+export const LIVE_DRIVERS_ONLY =
+	"Živý zápas může řídit jen jeho hráč, kdo ho založil, nebo správce."
+
+// Scoring, swaps, pause and resume follow the same rule as cancelling: a player
+// of the match, the one who started it, or the admin.
+const drivesLive = createMiddleware<UserEnv>(async (c, next) => {
+	const db = getDb(c.env)
+	const id = c.req.param("id")!
+	const [[row], seats] = await db.batch([
+		db
+			.select({ createdBy: match.createdBy, deletedAt: match.deletedAt })
+			.from(match)
+			.where(eq(match.id, id)),
+		db
+			.select({ playerId: matchPlayer.playerId })
+			.from(matchPlayer)
+			.where(eq(matchPlayer.matchId, id)),
+	])
+	if (!row || row.deletedAt !== null) throw new Refusal(404, MATCH_MISSING)
+	const verdict = canCancelLive({
+		viewer: c.var.user,
+		match: {
+			createdBy: row.createdBy,
+			playerIds: seats.map((seat) => seat.playerId),
+		},
+	})
+	if (!verdict.ok) throw new Refusal(403, LIVE_DRIVERS_ONLY)
+	await next()
+})
 
 export const live = new Hono<{ Bindings: Env }>()
 	.get("/", async (c) => c.json(await listLiveMatches({ db: getDb(c.env) })))
@@ -39,6 +77,7 @@ export const live = new Hono<{ Bindings: Env }>()
 		"/:id/goal",
 		requireUser,
 		validated({ target: "json", schema: scoreGoalInput }),
+		drivesLive,
 		async (c) =>
 			c.json(
 				await scoreGoal({
@@ -53,6 +92,7 @@ export const live = new Hono<{ Bindings: Env }>()
 		"/:id/remove-goal",
 		requireUser,
 		validated({ target: "json", schema: scoreGoalInput }),
+		drivesLive,
 		async (c) =>
 			c.json(
 				await removeGoal({
@@ -66,6 +106,7 @@ export const live = new Hono<{ Bindings: Env }>()
 		"/:id/swap-roles",
 		requireUser,
 		validated({ target: "json", schema: scoreGoalInput }),
+		drivesLive,
 		async (c) =>
 			c.json(
 				await swapRoles({
@@ -75,13 +116,19 @@ export const live = new Hono<{ Bindings: Env }>()
 				}),
 			),
 	)
-	.post("/:id/undo-goal", requireUser, async (c) =>
-		c.json(await undoGoal({ db: getDb(c.env), id: c.req.param("id") })),
+	.post("/:id/undo-goal", requireUser, drivesLive, async (c) =>
+		c.json(
+			await undoGoal({
+				db: getDb(c.env),
+				actor: c.var.user,
+				id: c.req.param("id"),
+			}),
+		),
 	)
-	.post("/:id/pause", requireUser, async (c) =>
+	.post("/:id/pause", requireUser, drivesLive, async (c) =>
 		c.json(await pauseMatch({ db: getDb(c.env), id: c.req.param("id") })),
 	)
-	.post("/:id/resume", requireUser, async (c) =>
+	.post("/:id/resume", requireUser, drivesLive, async (c) =>
 		c.json(await resumeMatch({ db: getDb(c.env), id: c.req.param("id") })),
 	)
 	.post("/:id/cancel", requireUser, async (c) =>
