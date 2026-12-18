@@ -1,6 +1,7 @@
 import { Hono } from "hono"
 import { csrf } from "hono/csrf"
 import { HTTPException } from "hono/http-exception"
+import { secureHeaders } from "hono/secure-headers"
 import { createAuth } from "./auth/create-auth"
 import { type Db, getDb } from "./db/get-db"
 import type { Env } from "./env"
@@ -38,6 +39,8 @@ app.onError((error, c) => {
 	return c.json({ message: "Něco se pokazilo." }, 500)
 })
 
+// The SPA's own headers live in public/_headers.
+app.use("/api/*", secureHeaders())
 app.use("/api/auth/*", rateLimit({ binding: "AUTH_LIMITER" }))
 app.use("/api/invites/*", rateLimit({ binding: "AUTH_LIMITER" }))
 app.on(

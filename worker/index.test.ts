@@ -18,6 +18,23 @@ it("answers the health check", async () => {
 	expect(await response.json()).toEqual({ ok: true })
 })
 
+it("sends security headers with API answers, refusals and sign-in included", async () => {
+	const responses = [
+		await exports.default.fetch(new URL("/api/health", env.APP_URL)),
+		await exports.default.fetch(new URL("/api/me", env.APP_URL)),
+		await exports.default.fetch(new URL("/api/live/missing", env.APP_URL)),
+		await exports.default.fetch(new URL("/api/auth/get-session", env.APP_URL)),
+	]
+
+	for (const response of responses) {
+		expect(response.headers.get("x-content-type-options")).toBe("nosniff")
+		expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN")
+		expect(response.headers.get("strict-transport-security")).toContain(
+			"max-age=",
+		)
+	}
+})
+
 describe("origin check", () => {
 	it("refuses a body-less write sent from another site", async () => {
 		const response = await post("/api/history/any/undo", { origin: FOREIGN })
