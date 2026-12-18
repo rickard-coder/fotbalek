@@ -643,6 +643,28 @@ describe("edit", () => {
 		expect(cleared.durationMs).toBeNull()
 	})
 
+	it("drops the edited mark once the only edit is undone", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await editMatch(id, { scoreOrange: 3, version: 1 })
+		const edited = await (await getMatch(id)).json<MatchBody>()
+		const [update] = (await changesOf(id)).filter(
+			(row) => row.action === "update",
+		)
+
+		const undone = await apiRequest({
+			path: `/api/history/${update!.id}/undo`,
+			method: "POST",
+			cookie: admin.cookie,
+		})
+
+		expect(edited.edited).toBe(true)
+		expect(undone.status).toBe(200)
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			scoreOrange: 7,
+			edited: false,
+		})
+	})
+
 	it("answers 404 for a match that does not exist", async () => {
 		const response = await editMatch("missing", { scoreOrange: 1, version: 1 })
 

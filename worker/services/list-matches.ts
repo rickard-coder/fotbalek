@@ -44,9 +44,11 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 			.selectDistinct({ matchId: change.entityId })
 			.from(change)
 			.where(
+				// An edit that was undone no longer counts.
 				and(
 					eq(change.entity, "match"),
 					eq(change.action, "update"),
+					isNull(change.revertedAt),
 					inArray(change.entityId, matchIds),
 				),
 			),
