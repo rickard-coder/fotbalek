@@ -19,9 +19,10 @@ export const LiveChance = ({ match }: LiveChanceProps) => {
 	const wasFinished = useRef<boolean | null>(null)
 
 	useEffect(() => {
-		// Finishing, or reopening, moves the league: an Odveta's chance needs it fresh.
+		// Finishing, or reopening, moves the league. Dropping the old ratings
+		// keeps them off an Odveta, or a reopened match, while new ones load.
 		if (wasFinished.current !== null && wasFinished.current !== finished) {
-			queryClient.invalidateQueries({ queryKey: ["leaderboard", mode] })
+			queryClient.resetQueries({ queryKey: ["leaderboard", mode] })
 		}
 		wasFinished.current = finished
 	}, [finished, mode, queryClient])
