@@ -45,7 +45,7 @@ export const MoreOptions = ({
 			<div
 				id={contentId}
 				hidden={!open}
-				className="flex flex-col gap-3.5 border-t p-3.5"
+				className="flex flex-col gap-3.5 border-t px-3 py-3.5"
 			>
 				{children}
 			</div>

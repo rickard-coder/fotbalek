@@ -8,6 +8,8 @@ type GoalButtonsProps = {
 	// What the buttons change, e.g. "gól: Modří".
 	label: string
 	className?: string
+	// Tighter spacing where two sets sit side by side in a narrow box.
+	compact?: boolean
 	onChange: (value: number) => void
 }
 
@@ -16,14 +18,15 @@ export const GoalButtons = ({
 	max,
 	label,
 	className,
+	compact = false,
 	onChange,
 }: GoalButtonsProps) => (
-	<div className="flex items-center gap-2">
+	<div className={cn("flex items-center", compact ? "gap-1" : "gap-2")}>
 		<Button
 			type="button"
 			variant="outline"
 			size="icon"
-			className="size-11"
+			className={compact ? "size-10" : "size-11"}
 			aria-label={`Ubrat ${label}`}
 			disabled={value <= 0}
 			onClick={() => onChange(value - 1)}
@@ -40,7 +43,7 @@ export const GoalButtons = ({
 			type="button"
 			variant="outline"
 			size="icon"
-			className="size-11"
+			className={compact ? "size-10" : "size-11"}
 			aria-label={`Přidat ${label}`}
 			disabled={value >= max}
 			onClick={() => onChange(value + 1)}

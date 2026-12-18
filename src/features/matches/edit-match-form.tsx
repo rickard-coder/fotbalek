@@ -149,6 +149,10 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		setRoleSwaps(mirrorSwaps(roleSwaps))
 	}
 
+	// An error inside opens the fold, and it stays open once the error is fixed.
+	const optionsForced = mustOpenOptions({ validDate, swapsOk: swapsCheck.ok })
+	if (optionsForced && !optionsOpen) setOptionsOpen(true)
+
 	return (
 		<>
 			<PageTitle title="Upravit zápas">
@@ -230,9 +234,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 					swaps: sides.length > 0 ? roleSwaps.length : null,
 					tournament: tournamentName,
 				})}
-				open={
-					optionsOpen || mustOpenOptions({ validDate, swapsOk: swapsCheck.ok })
-				}
+				open={optionsOpen || optionsForced}
 				onOpenChange={setOptionsOpen}
 			>
 				<WhenFields

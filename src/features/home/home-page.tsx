@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+	keepPreviousData,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { ChevronRight, PenLine, Plus } from "lucide-react"
 import { useEffect, useRef } from "react"
@@ -31,6 +35,8 @@ export const HomePage = () => {
 	})
 	const home = useQuery({
 		queryKey: ["home", league],
+		// The previous league stays on screen until the picked one loads.
+		placeholderData: keepPreviousData,
 		queryFn: async () => {
 			const response = await api.api.home.$get({ query: { mode: league } })
 			if (!response.ok) throw await failure(response)

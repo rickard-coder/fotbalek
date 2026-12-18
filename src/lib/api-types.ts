@@ -1,7 +1,6 @@
 import type { InferResponseType } from "hono/client"
 import type { api } from "@/lib/api"
 
-export type HomeData = InferResponseType<typeof api.api.home.$get, 200>
 export type LeaderboardData = InferResponseType<
 	typeof api.api.leaderboard.$get,
 	200

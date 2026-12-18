@@ -51,15 +51,6 @@ export const slotsForMode = ({ mode, blue, orange }: SlotsForModeParams) => {
 	}
 }
 
-type Lineup = { blue: Slots; orange: Slots }
-type GrownSideParams = { before: Lineup; after: Lineup }
-
-export const grownSide = ({ before, after }: GrownSideParams) => {
-	if (after.blue.length > before.blue.length) return "blue" as const
-	if (after.orange.length > before.orange.length) return "orange" as const
-	return null
-}
-
 export const emptySlots = (size: number) => resizeSlots({ slots: [], size })
 
 // Only a pair has positions: its first slot is Obrana, the second Útok.

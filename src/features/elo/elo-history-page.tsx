@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { ChevronRight } from "lucide-react"
 import { useState } from "react"
@@ -29,6 +29,8 @@ export const EloHistoryPage = () => {
 	const [league, setLeague] = useLeague()
 	const history = useQuery({
 		queryKey: ["elo-history", league],
+		// The previous league stays on screen until the picked one loads.
+		placeholderData: keepPreviousData,
 		queryFn: async () => {
 			const response = await api.api["elo-history"].$get({
 				query: { mode: league },

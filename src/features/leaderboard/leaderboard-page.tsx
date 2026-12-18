@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { Card } from "@/components/ui/card"
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import { api, failure } from "@/lib/api"
@@ -11,6 +11,8 @@ export const LeaderboardPage = () => {
 	const [league, setLeague] = useLeague()
 	const leaderboard = useQuery({
 		queryKey: ["leaderboard", league],
+		// The previous league stays on screen until the picked one loads.
+		placeholderData: keepPreviousData,
 		queryFn: async () => {
 			const response = await api.api.leaderboard.$get({
 				query: { mode: league },

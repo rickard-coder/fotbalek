@@ -26,7 +26,7 @@ export const WhenFields = ({
 				onChange={(event) => onPlayedAtChange(event.target.value)}
 			/>
 		</div>
-		<div className="flex min-w-0 flex-[2_1_6rem] flex-col gap-1.5">
+		<div className="flex min-w-0 flex-[2_1_7.5rem] flex-col gap-1.5">
 			<Label htmlFor="duration">Délka (min)</Label>
 			<Input
 				id="duration"
