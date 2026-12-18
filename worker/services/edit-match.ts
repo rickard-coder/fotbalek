@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { canChangeMatch } from "../domain/permissions"
+import { checkDuration, checkPlayedAt } from "../domain/played-at"
 import { sameMembers } from "../domain/same-members"
 import { describeMatch } from "../history/describe-match"
 import { changeInsert } from "../history/record-change"
@@ -26,15 +27,18 @@ type EditMatchParams = EditMatchInput & { db: Db; actor: Acting; id: string }
 
 export const editMatch = async (params: EditMatchParams) => {
 	const { db, actor, id, version } = params
+	const now = Date.now()
 	const before = await getFinishedMatch({ db, id })
-	permit(
-		canChangeMatch({
-			viewer: actor,
-			match: matchFactsOf(before),
-			now: Date.now(),
-		}),
-	)
+	permit(canChangeMatch({ viewer: actor, match: matchFactsOf(before), now }))
 	if (before.version !== version) throw new Refusal(409, STALE_VERSION)
+	if (params.playedAt !== undefined) {
+		checkPlayedAt({
+			playedAt: params.playedAt,
+			now,
+			admin: actor.role === "admin",
+		})
+	}
+	checkDuration(params.durationMinutes)
 	const [row] = before.rows.match
 	const seated = lineupOf(before.rows.matchPlayer)
 	const blue = params.blue ?? seated.blue
@@ -50,7 +54,7 @@ export const editMatch = async (params: EditMatchParams) => {
 				? row.durationMs
 				: durationMsOf(params.durationMinutes),
 		roleSwaps: params.roleSwaps ?? row.roleSwaps,
-		updatedAt: Date.now(),
+		updatedAt: now,
 	}
 	await checkMatch({
 		db,

@@ -10,6 +10,7 @@ import {
 import { getDb } from "../db/get-db"
 import { matchPlayer } from "../db/schema"
 import { computeRatings } from "../domain/elo"
+import { EARLIEST_PLAYED_AT as AT } from "../domain/played-at"
 
 type Row = { playerId: string; name: string; rating: number; played: number }
 
@@ -83,11 +84,15 @@ describe("elo by position", () => {
 	})
 
 	it("ignores a 1 na 1 and an old 2 na 2 that has no positions", async () => {
-		await record({ blue: [ids.Adam!], orange: [ids.Bára!], playedAt: 1_000 })
+		await record({
+			blue: [ids.Adam!],
+			orange: [ids.Bára!],
+			playedAt: AT + 1_000,
+		})
 		const old = await record({
 			blue: [ids.Adam!, ids.Bára!],
 			orange: [ids.Cyril!, ids.Dana!],
-			playedAt: 2_000,
+			playedAt: AT + 2_000,
 		})
 		// Matches from before positions existed have no roles. Nothing reads the
 		// ranking between the recording and this, so its cache is not stale.
@@ -103,14 +108,14 @@ describe("elo by position", () => {
 		const first = await record({
 			blue: [ids.Adam!, ids.Bára!],
 			orange: [ids.Cyril!, ids.Dana!],
-			playedAt: 3_000,
+			playedAt: AT + 3_000,
 		})
 		// Bára starts in Obrana but swaps at 1:1, so she ends up in Útok for most goals.
 		const second = await record({
 			blue: [ids.Bára!, ids.Adam!],
 			orange: [ids.Cyril!, ids.Dana!],
 			scoreOrange: 6,
-			playedAt: 4_000,
+			playedAt: AT + 4_000,
 			roleSwaps: [{ side: "blue", scoreBlue: 1, scoreOrange: 1 }],
 		})
 
@@ -122,13 +127,13 @@ describe("elo by position", () => {
 			matches: [
 				finishedMatch({
 					id: first.id,
-					playedAt: 3_000,
+					playedAt: AT + 3_000,
 					...lineup,
 					scoreOrange: 4,
 				}),
 				finishedMatch({
 					id: second.id,
-					playedAt: 4_000,
+					playedAt: AT + 4_000,
 					...lineup,
 					scoreOrange: 6,
 				}),
@@ -155,7 +160,7 @@ describe("elo by position", () => {
 		await record({
 			blue: [ids.Emil!],
 			orange: [ids.Cyril!, ids.Dana!],
-			playedAt: 5_000,
+			playedAt: AT + 5_000,
 		})
 
 		expect(await eloPositions()).toEqual(before)

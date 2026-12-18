@@ -5,6 +5,7 @@ import {
 	apiRequest,
 	applyTestMigrations,
 	signInAdmin,
+	signInMember,
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
 import {
@@ -15,6 +16,13 @@ import {
 	matchSegment,
 	tournament,
 } from "../db/schema"
+import {
+	DATE_IN_FUTURE,
+	DATE_INVALID,
+	DATE_TOO_OLD,
+	DURATION_TOO_LONG,
+	EARLIEST_PLAYED_AT,
+} from "../domain/played-at"
 
 type Side = "blue" | "orange"
 type Seat = { id: string; name: string; role: "defense" | "attack" | null }
@@ -392,6 +400,93 @@ describe("record", () => {
 	})
 })
 
+describe("when it was played", () => {
+	const DAY = 24 * 60 * 60 * 1000
+	let member: { cookie: string; userId: string; playerId: string }
+
+	beforeAll(async () => {
+		member = await signInMember({ adminCookie: admin.cookie, name: "Dana" })
+	})
+
+	const recordAs = (cookie: string, rest: Partial<RecordParams>) =>
+		recordMatch({ blue: [ids.Tereza!], orange: [ids.Ondra!], cookie, ...rest })
+
+	it("refuses a member's date older than 7 days, in the future or off the calendar", async () => {
+		for (const [playedAt, message] of [
+			[Date.now() - 8 * DAY, DATE_TOO_OLD],
+			[Date.now() + DAY, DATE_IN_FUTURE],
+			[9e15, DATE_IN_FUTURE],
+			[1_000, DATE_INVALID],
+		] as const) {
+			const response = await recordAs(member.cookie, { playedAt })
+
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({ message })
+		}
+	})
+
+	it("takes a member's match from a few minutes ago", async () => {
+		const playedAt = Date.now() - 3 * 60_000
+
+		const response = await recordAs(member.cookie, { playedAt })
+
+		expect(response.status).toBe(201)
+		const { id } = await response.json<{ id: string }>()
+		expect(await (await getMatch(id)).json()).toMatchObject({ playedAt })
+	})
+
+	it("lets the admin log a match from a month ago, but not from the future", async () => {
+		const old = await recordAs(admin.cookie, {
+			playedAt: Date.now() - 30 * DAY,
+		})
+		const ahead = await recordAs(admin.cookie, { playedAt: Date.now() + DAY })
+
+		expect(old.status).toBe(201)
+		expect(ahead.status).toBe(400)
+		expect(await ahead.json()).toEqual({ message: DATE_IN_FUTURE })
+	})
+
+	it("checks a new date on edit only when one is sent", async () => {
+		const id = await recorded({
+			blue: [ids.Tereza!],
+			orange: [ids.Ondra!],
+			cookie: member.cookie,
+		})
+		const edit = (body: Record<string, unknown>) =>
+			apiRequest({
+				path: `/api/matches/${id}`,
+				method: "PATCH",
+				cookie: member.cookie,
+				body,
+			})
+
+		const tooOld = await edit({ playedAt: Date.now() - 8 * DAY, version: 1 })
+		const lastNight = await edit({
+			playedAt: Date.now() - 20 * 60 * 60 * 1000,
+			version: 1,
+		})
+		const scoreOnly = await edit({ scoreOrange: 3, version: 2 })
+
+		expect(tooOld.status).toBe(400)
+		expect(await tooOld.json()).toEqual({ message: DATE_TOO_OLD })
+		expect(lastNight.status).toBe(200)
+		expect(scoreOnly.status).toBe(200)
+	})
+
+	it("refuses a length over 180 minutes when logged and when edited", async () => {
+		const logged = await recordAs(admin.cookie, { durationMinutes: 181 })
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		const edited = await editMatch(id, { durationMinutes: 181, version: 1 })
+		const longest = await editMatch(id, { durationMinutes: 180, version: 1 })
+
+		for (const response of [logged, edited]) {
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({ message: DURATION_TOO_LONG })
+		}
+		expect(longest.status).toBe(200)
+	})
+})
+
 describe("edit", () => {
 	it("turns a 2v2 into a 2 na 1 together with a lineup that fits", async () => {
 		const id = await recorded({
@@ -752,7 +847,7 @@ describe("list", () => {
 	})
 
 	it("pages matches that share a time without skipping any", async () => {
-		const at = Date.now() + 1_000_000_000
+		const at = Date.now()
 		const tied: string[] = []
 		for (let index = 0; index < 52; index++) {
 			tied.push(
@@ -794,12 +889,12 @@ describe("list", () => {
 		const older = await recorded({
 			blue: [ids.Adam!],
 			orange: [ids.Filip!],
-			playedAt: 1_000,
+			playedAt: EARLIEST_PLAYED_AT + 1_000,
 		})
 		const newer = await recorded({
 			blue: [ids.Tereza!, ids.Ondra!],
 			orange: [ids.Filip!, ids.Adam!],
-			playedAt: 2_000,
+			playedAt: EARLIEST_PLAYED_AT + 2_000,
 		})
 		await db.insert(match).values({
 			id: "live-1",
@@ -811,7 +906,7 @@ describe("list", () => {
 		})
 
 		const all = await listMatches()
-		const page = await listMatches("?before=2000")
+		const page = await listMatches(`?before=${EARLIEST_PLAYED_AT + 2_000}`)
 		const doubles = await listMatches("?mode=2v2")
 
 		const playedAts = all.map((listed) => listed.playedAt)
