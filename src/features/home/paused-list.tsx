@@ -28,6 +28,8 @@ export const PausedList = ({ matches }: PausedListProps) => {
 			return response.json()
 		},
 		onSuccess: async (match) => {
+			// The live screen may still hold the paused copy; it must open running.
+			queryClient.setQueryData<LiveMatch>(["live", match.id], match)
 			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
 			await navigate({ to: "/zapas/zivy/$id", params: { id: match.id } })
 		},

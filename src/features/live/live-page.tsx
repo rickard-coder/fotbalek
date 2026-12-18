@@ -12,7 +12,6 @@ import {
 import { useStartLive } from "@/features/match-setup/use-start-live"
 import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
-import { formatClock } from "@/lib/format"
 import { modeLabel } from "@/lib/modes"
 import { mayCancelLive } from "@/lib/permissions"
 import { LIVE_POLL_MS, PAUSED_POLL_MS } from "@/lib/polling"
@@ -20,6 +19,7 @@ import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
+import { liveClock } from "./live-clock"
 import { newestLive } from "./newest-live"
 import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
@@ -112,7 +112,7 @@ export const LivePage = () => {
 						paused && "text-muted-foreground",
 					)}
 				>
-					{paused ? `Přerušeno · ${formatClock(clock)}` : formatClock(clock)}
+					{paused ? `Přerušeno · ${liveClock(clock)}` : liveClock(clock)}
 				</span>
 				{mayDrive && !finished && (
 					<ActionsMenu>
