@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { finishedMatch } from "../__support__/finished-match"
-import { computeRatingHistory, computeRatings, inPlayOrder, K } from "./elo"
+import {
+	computeRatingHistory,
+	computeRatings,
+	inPlayOrder,
+	K,
+	START_RATING,
+	winChance,
+} from "./elo"
 
 describe("computeRatings", () => {
 	it.each([
@@ -232,5 +239,34 @@ describe("inPlayOrder", () => {
 		})
 
 		expect(inPlayOrder([late, early]).map(({ id }) => id)).toEqual(["m2", "m1"])
+	})
+})
+
+describe("winChance", () => {
+	it("gives equal teams an even chance", () => {
+		expect(winChance({ blue: [1100], orange: [1100] })).toBe(0.5)
+		expect(winChance({ blue: [1200, 1000], orange: [1050, 1150] })).toBe(0.5)
+	})
+
+	it("favours the stronger side: 1236 against 1136 wins about 64 times in 100", () => {
+		expect(winChance({ blue: [1236], orange: [1136] })).toBeCloseTo(0.64, 2)
+		expect(winChance({ blue: [1136], orange: [1236] })).toBeCloseTo(0.36, 2)
+	})
+
+	it("rates a pair by its average, so a 2 na 1 weighs the pair against the one", () => {
+		expect(winChance({ blue: [1300, 1100], orange: [1200] })).toBe(0.5)
+		expect(winChance({ blue: [1094], orange: [1012, 968] })).toBeCloseTo(
+			winChance({ blue: [1094], orange: [990] }),
+			10,
+		)
+	})
+
+	it("gives two players with no league game an even chance, never NaN", () => {
+		expect(winChance({ blue: [START_RATING], orange: [START_RATING] })).toBe(
+			0.5,
+		)
+		expect(
+			winChance({ blue: [START_RATING, START_RATING], orange: [START_RATING] }),
+		).toBe(0.5)
 	})
 })

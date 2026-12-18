@@ -57,6 +57,15 @@ export const computeRatings = ({ matches }: ComputeRatingsParams) => {
 	return { ratings, deltas }
 }
 
+type WinChanceParams = { blue: number[]; orange: number[] }
+
+const average = (ratings: number[]) =>
+	ratings.reduce((total, rating) => total + rating, 0) / ratings.length
+
+// Blue's chance to win, 0 to 1: the same expectation a finished match is rated by.
+export const winChance = ({ blue, orange }: WinChanceParams) =>
+	1 / (1 + 10 ** ((average(orange) - average(blue)) / 400))
+
 export type EloPoint = {
 	playerId: string
 	matchId: string
