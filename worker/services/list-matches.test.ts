@@ -4,6 +4,7 @@ import { recordingDb } from "../__support__/recording-db"
 import { applyTestMigrations } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
 import { match, user } from "../db/schema"
+import { loadRanking } from "./list-leaderboard"
 import { listMatches } from "./list-matches"
 
 const STORED = 300
@@ -32,6 +33,9 @@ beforeAll(async () => {
 })
 
 it("reads one page of matches, not every finished match", async () => {
+	// Each match's ELO change comes from the ranking every read model shares,
+	// which reads all matches once per change to the data, not per page.
+	await loadRanking({ db })
 	const recording = recordingDb()
 
 	const page = await listMatches({ db: recording.db, viewerId: null })

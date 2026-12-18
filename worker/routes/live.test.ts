@@ -1574,3 +1574,124 @@ describe("a tournament match", () => {
 		expect(await afterDelete.json()).toMatchObject({ tournament: null })
 	})
 })
+
+describe("the ELO change at the end", () => {
+	type RatingRow = {
+		playerId: string
+		before: number
+		after: number
+		change: number
+	}
+	type Rated = LiveBody & { ratingChanges: RatingRow[] | null }
+	type LeaderboardBody = { rows: { playerId: string; rating: number }[] }
+
+	const players: Record<string, string> = {}
+
+	const read = async (id: string) =>
+		(await apiRequest({ path: `/api/live/${id}` })).json<Rated>()
+
+	const ratingIn = async (mode: string, playerId: string) => {
+		const response = await apiRequest({ path: `/api/leaderboard?mode=${mode}` })
+		const { rows } = await response.json<LeaderboardBody>()
+		return rows.find((row) => row.playerId === playerId)?.rating
+	}
+
+	beforeAll(async () => {
+		for (const name of ["Ema", "Jirka", "Klára", "Lukáš"]) {
+			const response = await apiRequest({
+				path: "/api/players",
+				method: "POST",
+				cookie: admin.cookie,
+				body: { name },
+			})
+			players[name] = (await response.json<{ id: string }>()).id
+		}
+	})
+
+	it("is null while the match is played and filled once it is won", async () => {
+		const id = await started({
+			blue: [players.Ema!],
+			orange: [players.Jirka!],
+		})
+		await setScore(id, 9, 0)
+
+		expect((await read(id)).ratingChanges).toBeNull()
+		expect((await listLive()).running).toMatchObject({
+			id,
+			ratingChanges: null,
+		})
+		const response = await goal(id, "blue")
+
+		const finished = await response.json<Rated>()
+		expect(finished.status).toBe("finished")
+		// Two new players each expect 0.5, so 10:0 moves 32 × ln 11 / 2.
+		const change = Math.round(16 * Math.log(11))
+		expect(finished.ratingChanges).toEqual([
+			{
+				playerId: players.Ema,
+				before: 1000,
+				after: 1000 + change,
+				change,
+			},
+			{
+				playerId: players.Jirka,
+				before: 1000,
+				after: 1000 - change,
+				change: -change,
+			},
+		])
+		expect((await read(id)).ratingChanges).toEqual(finished.ratingChanges)
+		for (const row of finished.ratingChanges!) {
+			expect(row.after).toBe(await ratingIn("1v1", row.playerId))
+		}
+	})
+
+	it("is null again once the winning goal is taken back", async () => {
+		const id = await started({
+			blue: [players.Ema!],
+			orange: [players.Jirka!],
+		})
+		await setScore(id, 0, 9)
+		await goal(id, "orange")
+		expect((await read(id)).ratingChanges).not.toBeNull()
+
+		const response = await act(id, "undo-goal", { reopen: true })
+
+		expect(await response.json()).toMatchObject({
+			status: "live",
+			ratingChanges: null,
+		})
+	})
+
+	it("lists a pair in the positions they finished in, each with the side's change", async () => {
+		const id = await started({
+			blue: [players.Ema!, players.Jirka!],
+			orange: [players.Klára!, players.Lukáš!],
+		})
+		await act(id, "swap-roles", { side: "orange" })
+		await setScore(id, 3, 9)
+		await goal(id, "orange")
+
+		const { orange, ratingChanges } = await read(id)
+
+		expect(orange.map((seat) => seat.id)).toEqual([
+			players.Lukáš,
+			players.Klára,
+		])
+		expect(ratingChanges!.map((row) => row.playerId)).toEqual([
+			players.Ema,
+			players.Jirka,
+			players.Lukáš,
+			players.Klára,
+		])
+		const [ema, jirka, lukas, klara] = ratingChanges!
+		expect(jirka!.change).toBe(ema!.change)
+		expect(klara!.change).toBe(lukas!.change)
+		expect(lukas!.change).toBe(-ema!.change)
+		expect(lukas!.change).toBeGreaterThan(0)
+		for (const row of ratingChanges!) {
+			expect(row.after - row.before).toBe(row.change)
+			expect(row.after).toBe(await ratingIn("2v2", row.playerId))
+		}
+	})
+})

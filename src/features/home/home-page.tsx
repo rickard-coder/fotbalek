@@ -16,6 +16,7 @@ import { MATCH_MODES, modeLabel } from "@/lib/modes"
 import { plural } from "@/lib/plural"
 import { LIVE_POLL_MS, SLOW_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
+import { LastMatchCard } from "./last-match-card"
 import { LiveCard } from "./live-card"
 import { PausedList } from "./paused-list"
 
@@ -49,6 +50,7 @@ export const HomePage = () => {
 	const unfinished = live.data
 		? [live.data.running, ...live.data.paused].map((match) => match?.id).join()
 		: null
+	const idle = live.data?.running === null && live.data.paused.length === 0
 
 	useEffect(() => {
 		if (unfinished === null) return
@@ -81,6 +83,10 @@ export const HomePage = () => {
 			)}
 			{live.data?.running && <LiveCard match={live.data.running} />}
 			{live.data && <PausedList matches={live.data.paused} />}
+			{/* A rematch needs an account, and waits while another match is on. */}
+			{me.data && idle && data?.lastMatch && (
+				<LastMatchCard match={data.lastMatch} />
+			)}
 			<Card className="gap-0 overflow-hidden py-0 shadow-xs">
 				<div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
 					<h2 className="text-[15px] font-semibold tracking-tight">Žebříček</h2>
