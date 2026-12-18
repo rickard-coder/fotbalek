@@ -18,6 +18,9 @@ export const createAuth = (env: Env) => {
 		database: drizzleAdapter(getDb(env), { provider: "sqlite", schema }),
 		// Adding a passkey needs a fresh session, and without passwords nobody can refresh an old one.
 		session: { expiresIn: SESSION_LIFETIME_S, freshAge: 0 },
+		// The Worker limits requests itself (rate-limit.ts); better-auth's own limiter only lives in one isolate's memory.
+		rateLimit: { enabled: false },
+		advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
 		plugins: [
 			passkey({
 				rpID: appUrl.hostname,

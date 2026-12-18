@@ -6,6 +6,7 @@ import { type Db, getDb } from "./db/get-db"
 import type { Env } from "./env"
 import { purgeDeleted } from "./jobs/purge-deleted"
 import { settleLive } from "./jobs/settle-live"
+import { rateLimit } from "./rate-limit"
 import { Refusal } from "./refusal"
 import { admin } from "./routes/admin"
 import { history } from "./routes/history"
@@ -37,6 +38,13 @@ app.onError((error, c) => {
 	return c.json({ message: "Něco se pokazilo." }, 500)
 })
 
+app.use("/api/auth/*", rateLimit({ binding: "AUTH_LIMITER" }))
+app.use("/api/invites/*", rateLimit({ binding: "AUTH_LIMITER" }))
+app.on(
+	["POST", "PUT", "PATCH", "DELETE"],
+	"/api/*",
+	rateLimit({ binding: "WRITE_LIMITER" }),
+)
 app.use(
 	"/api/*",
 	csrf({ origin: (origin, c) => origin === new URL(c.env.APP_URL).origin }),
