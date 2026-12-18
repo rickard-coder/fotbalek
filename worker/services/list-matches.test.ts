@@ -4,6 +4,7 @@ import { recordingDb } from "../__support__/recording-db"
 import { applyTestMigrations } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
 import { match, user } from "../db/schema"
+import { recordChange } from "../history/record-change"
 import { loadRanking } from "./list-leaderboard"
 import { listMatches } from "./list-matches"
 
@@ -11,6 +12,19 @@ const STORED = 300
 const PAGE_BUDGET = 150
 
 const db = getDb(env)
+
+// Any logged change versions the data, so the next read rebuilds the ranking.
+const changeData = () =>
+	recordChange({
+		db,
+		actor: { id: "u1", name: "Adam" },
+		entity: "account",
+		entityId: "u1",
+		action: "test",
+		summary: "",
+		before: null,
+		after: null,
+	})
 
 beforeAll(async () => {
 	await applyTestMigrations()
@@ -43,6 +57,22 @@ it("reads one page of matches, not every finished match", async () => {
 	expect(page).toHaveLength(50)
 	expect(page[0]!.id).toBe("m299")
 	expect(await recording.rowsRead()).toBeLessThanOrEqual(PAGE_BUDGET)
+})
+
+it("reads every finished match once on a cold ranking, not once per row", async () => {
+	await changeData()
+	const ranking = recordingDb()
+	await loadRanking({ db: ranking.db })
+	const rankingReads = await ranking.rowsRead()
+	await changeData()
+	const recording = recordingDb()
+
+	await listMatches({ db: recording.db, viewerId: null })
+
+	expect(rankingReads).toBeGreaterThan(PAGE_BUDGET)
+	expect(await recording.rowsRead()).toBeLessThanOrEqual(
+		PAGE_BUDGET + rankingReads,
+	)
 })
 
 it("lists matches logged with the same time newest entered first, and pages through them", async () => {

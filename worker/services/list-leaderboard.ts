@@ -22,7 +22,7 @@ type LeagueParams = {
 	matches: PositionedMatch[]
 }
 type ListLeaderboardParams = LeagueInput & { db: Db }
-type Ranking = Awaited<ReturnType<typeof readRanking>>
+export type Ranking = Awaited<ReturnType<typeof readRanking>>
 
 let cached: { version: number; ranking: Ranking } | undefined
 

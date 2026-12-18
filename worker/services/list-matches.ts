@@ -3,10 +3,9 @@ import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { change, match, matchPlayer, player } from "../db/schema"
 import { Refusal } from "../refusal"
-import { isVisiblePlayer } from "./check-player-name"
 import { MATCH_MISSING } from "./get-finished-match"
 import { idInput } from "./input-bounds"
-import { loadRanking } from "./list-leaderboard"
+import { loadRanking, type Ranking } from "./list-leaderboard"
 import { olderThan } from "./older-than"
 import { matchRatingChange } from "./rating-changes"
 
@@ -24,20 +23,24 @@ export type ListMatchesInput = z.infer<typeof listMatchesInput>
 type ForViewer = { viewerId: string | null }
 type ListMatchesParams = ListMatchesInput & ForViewer & { db: Db }
 type GetMatchParams = ForViewer & { db: Db; id: string }
-type LastMatchParams = { db: Db }
-type WithPlayersParams = ForViewer & {
-	db: Db
-	rows: (typeof match.$inferSelect)[]
-}
+// A ranking the caller already asked for, so one request loads it once.
+type SharedRanking = { ranking?: Promise<Ranking> }
+type LastMatchParams = { db: Db; ranking: Promise<Ranking> }
+type WithPlayersParams = ForViewer &
+	SharedRanking & {
+		db: Db
+		rows: (typeof match.$inferSelect)[]
+	}
 
 const PAGE_SIZE = 50
 
 const isListed = and(eq(match.status, "finished"), isNull(match.deletedAt))
 
-const withPlayers = async ({ db, rows, viewerId }: WithPlayersParams) => {
+const withPlayers = async (params: WithPlayersParams) => {
+	const { db, rows, viewerId } = params
 	if (rows.length === 0) return []
 	const matchIds = rows.map((row) => row.id)
-	const [seats, updates] = await db.batch([
+	const batch = db.batch([
 		db
 			.select({
 				matchId: matchPlayer.matchId,
@@ -63,7 +66,11 @@ const withPlayers = async ({ db, rows, viewerId }: WithPlayersParams) => {
 				),
 			),
 	])
-	const ranking = await loadRanking({ db })
+	// The ranking's version check runs alongside the seats, not after them.
+	const [[seats, updates], ranking] = await Promise.all([
+		batch,
+		params.ranking ?? loadRanking({ db }),
+	])
 	const edited = new Set(updates.map((update) => update.matchId))
 	// Seats come in starting positions, Obrana first; roleSwaps tells the rest.
 	const sideOf = (matchId: string, side: "blue" | "orange") =>
@@ -139,22 +146,20 @@ export const getMatch = async ({ db, id, viewerId }: GetMatchParams) => {
 
 // The newest finished match outside tournaments, for a rematch from the home
 // page; its seats in starting positions, Obrana first.
-export const getLastMatch = async ({ db }: LastMatchParams) => {
+export const getLastMatch = async ({ db, ranking }: LastMatchParams) => {
 	const rows = await db
 		.select()
 		.from(match)
 		.where(and(isListed, isNull(match.tournamentId)))
 		.orderBy(desc(match.playedAt), desc(match.createdAt), desc(match.id))
 		.limit(1)
-	const [found] = await withPlayers({ db, rows, viewerId: null })
+	const [found] = await withPlayers({ db, rows, viewerId: null, ranking })
 	if (!found) return null
 	const { id, mode, playedAt, scoreBlue, scoreOrange } = found
 	const { blue, orange, roleSwaps, ratingChange } = found
-	const seated = [...blue, ...orange].map((seat) => seat.id)
-	const visible = await db
-		.select({ id: player.id })
-		.from(player)
-		.where(and(inArray(player.id, seated), isVisiblePlayer))
+	// Hiding a player logs a change, so the ranking's visible players are current.
+	const { visible } = await ranking
+	const seated = [...blue, ...orange]
 	return {
 		id,
 		mode,
@@ -166,6 +171,8 @@ export const getLastMatch = async ({ db }: LastMatchParams) => {
 		roleSwaps,
 		ratingChange,
 		// A hidden player can no longer be seated, so no rematch is offered.
-		rematchable: visible.length === seated.length,
+		rematchable: seated.every((seat) =>
+			visible.some((shown) => shown.id === seat.id),
+		),
 	}
 }

@@ -7,9 +7,11 @@ type GetHomeParams = LeagueInput & { db: Db }
 const HOME_ROWS = 5
 
 export const getHome = async ({ db, mode }: GetHomeParams) => {
+	// One ranking for the table and the last match's ELO change.
+	const loading = loadRanking({ db })
 	const [ranking, lastMatch] = await Promise.all([
-		loadRanking({ db }),
-		getLastMatch({ db }),
+		loading,
+		getLastMatch({ db, ranking: loading }),
 	])
 	const { rows, matches } = ranking.leagues[mode]
 	return {
