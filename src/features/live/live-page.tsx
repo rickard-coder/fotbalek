@@ -18,6 +18,7 @@ import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
+import { LiveChance } from "./live-chance"
 import { liveClock } from "./live-clock"
 import { livePollMs, reopenableSince } from "./live-poll"
 import { newestLive } from "./newest-live"
@@ -152,6 +153,7 @@ export const LivePage = () => {
 					<span className="truncate">{tournament.name}</span>
 				</Link>
 			)}
+			<LiveChance match={match} />
 			<ScorePanel
 				side="blue"
 				seats={match.blue}
