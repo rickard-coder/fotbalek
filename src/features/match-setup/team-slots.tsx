@@ -1,5 +1,6 @@
 import { ArrowDownUp } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import type { ReactNode } from "react"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import type { PlayerListItem, Seat } from "@/lib/api-types"
 import { positionLabel } from "@/lib/positions"
 import { cn } from "@/lib/utils"
@@ -13,8 +14,13 @@ type TeamSlotsProps = {
 	players: PlayerListItem[]
 	takenIds: string[]
 	canAddPlayer: boolean
+	// Shown right of the team name, e.g. the team's goal buttons.
+	aside?: ReactNode
 	onChange: (slots: Slots) => void
 }
+
+const teamName = (side: "blue" | "orange") =>
+	side === "blue" ? "Modří" : "Oranžoví"
 
 export const TeamSlots = ({
 	side,
@@ -22,9 +28,10 @@ export const TeamSlots = ({
 	players,
 	takenIds,
 	canAddPlayer,
+	aside,
 	onChange,
 }: TeamSlotsProps) => {
-	const name = side === "blue" ? "Modří" : "Oranžoví"
+	const name = teamName(side)
 	const paired = hasPositions(slots)
 
 	const place = (index: number, seat: Seat | null) =>
@@ -42,19 +49,7 @@ export const TeamSlots = ({
 					/>
 					{name}
 				</span>
-				{paired && (
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						aria-label={`Prohodit pozice: ${name}`}
-						disabled={slots.every((seat) => seat === null)}
-						onClick={() => onChange(swapPositions(slots))}
-					>
-						<ArrowDownUp />
-						Prohodit pozice
-					</Button>
-				)}
+				{aside}
 			</div>
 			{slots.map((seat, index) => (
 				<div
@@ -90,5 +85,29 @@ export const TeamSlots = ({
 				</div>
 			))}
 		</section>
+	)
+}
+
+type SwapPositionsItemProps = {
+	side: "blue" | "orange"
+	slots: Slots
+	onChange: (slots: Slots) => void
+}
+
+// The ⋯ menu item that swaps a pair's Obrana and Útok; nothing for a lone player.
+export const SwapPositionsItem = ({
+	side,
+	slots,
+	onChange,
+}: SwapPositionsItemProps) => {
+	if (!hasPositions(slots)) return null
+	return (
+		<DropdownMenuItem
+			disabled={slots.every((seat) => seat === null)}
+			onSelect={() => onChange(swapPositions(slots))}
+		>
+			<ArrowDownUp />
+			Prohodit pozice: {teamName(side)}
+		</DropdownMenuItem>
 	)
 }
