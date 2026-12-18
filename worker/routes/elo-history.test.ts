@@ -17,7 +17,7 @@ type EloHistoryBody = {
 	points: Point[]
 }
 
-type LeaderboardRow = { playerId: string; rating: number }
+type LeaderboardBody = { rows: { playerId: string; rating: number }[] }
 
 const ids: Record<string, string> = {}
 const matchIds: string[] = []
@@ -49,7 +49,8 @@ const record = (blue: string[], orange: string[], playedAt: number) =>
 		playedAt,
 	})
 
-const eloHistory = () => get<EloHistoryBody>("/api/elo-history")
+const eloHistory = (mode = "1v1") =>
+	get<EloHistoryBody>(`/api/elo-history?mode=${mode}`)
 
 beforeAll(async () => {
 	await applyTestMigrations()
@@ -62,7 +63,14 @@ beforeAll(async () => {
 })
 
 describe("elo history", () => {
-	it("returns the rating after every ranked match, player by player", async () => {
+	it("defaults to the 2 na 2 league", async () => {
+		expect(await get<EloHistoryBody>("/api/elo-history")).toEqual({
+			players: [],
+			points: [],
+		})
+	})
+
+	it("returns the rating after every match of the league, player by player", async () => {
 		const body = await eloHistory()
 
 		expect(body.players.map((player) => player.name).toSorted()).toEqual([
@@ -74,7 +82,7 @@ describe("elo history", () => {
 		expect(adam.map((point) => point.matchId)).toEqual(matchIds)
 		expect(adam.map((point) => point.playedAt)).toEqual([1_000, 2_000])
 		expect(adam[0]!.rating).toBe(1031)
-		const rows = await get<LeaderboardRow[]>("/api/leaderboard")
+		const { rows } = await get<LeaderboardBody>("/api/leaderboard?mode=1v1")
 		for (const player of body.players) {
 			const last = body.points
 				.filter((point) => point.playerId === player.playerId)
@@ -84,16 +92,23 @@ describe("elo history", () => {
 		}
 	})
 
-	it("leaves out a 2 na 1 match and a player who played only that", async () => {
+	it("draws a 2 na 1 match in its own league only", async () => {
 		const before = await eloHistory()
 
-		await record([ids.Adam!], [ids.Bára!, ids.Cyril!], 3_000)
+		const { id } = await record([ids.Adam!], [ids.Bára!, ids.Cyril!], 3_000)
 
 		const after = await eloHistory()
 		expect(after).toEqual(before)
 		expect(after.players.map((player) => player.playerId)).not.toContain(
 			ids.Cyril,
 		)
+		const handicap = await eloHistory("2v1")
+		expect(handicap.players.map((player) => player.name).toSorted()).toEqual([
+			"Adam",
+			"Bára",
+			"Cyril",
+		])
+		expect(handicap.points.map((point) => point.matchId)).toEqual([id, id, id])
 	})
 
 	it("drops a hidden player and their points", async () => {

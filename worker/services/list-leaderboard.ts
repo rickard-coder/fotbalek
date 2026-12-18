@@ -1,22 +1,32 @@
 import { sql } from "drizzle-orm"
+import { z } from "zod"
 import type { Db } from "../db/get-db"
-import { change, player } from "../db/schema"
-import { computeRatings, type FinishedMatch } from "../domain/elo"
+import { change, match, player } from "../db/schema"
+import { computeRatings } from "../domain/elo"
+import type { MatchMode } from "../domain/game-rules"
 import { initialsOf } from "../domain/initials"
-import { isRanked, leaderboard } from "../domain/player-stats"
+import { leaderboard } from "../domain/player-stats"
+import type { PositionedMatch } from "../domain/positions"
 import { loadFinishedMatches } from "./load-finished-matches"
 
+// Every rating belongs to one league: the finished matches of one mode.
+export const leagueInput = z.object({
+	mode: z.enum(match.mode.enumValues).default("2v2"),
+})
+
+export type LeagueInput = z.infer<typeof leagueInput>
+
 type LoadRankingParams = { db: Db }
-type RankPlayersParams = {
+type LeagueParams = {
 	visible: { id: string; name: string }[]
-	matches: FinishedMatch[]
+	matches: PositionedMatch[]
 }
-type ListLeaderboardParams = { db: Db }
+type ListLeaderboardParams = LeagueInput & { db: Db }
 type Ranking = Awaited<ReturnType<typeof readRanking>>
 
 let cached: { version: number; ranking: Ranking } | undefined
 
-const rankPlayers = ({ visible, matches }: RankPlayersParams) => {
+const rankPlayers = ({ visible, matches }: LeagueParams) => {
 	const names = new Map(visible.map((found) => [found.id, found.name]))
 	return leaderboard({ players: visible, matches }).map((row, index) => {
 		const name = names.get(row.playerId)!
@@ -34,6 +44,14 @@ const rankPlayers = ({ visible, matches }: RankPlayersParams) => {
 	})
 }
 
+const leagueOf = ({ visible, matches }: LeagueParams) => ({
+	matches,
+	...computeRatings({ matches }),
+	rows: rankPlayers({ visible, matches }),
+})
+
+export type League = ReturnType<typeof leagueOf>
+
 const readRanking = async ({ db }: LoadRankingParams) => {
 	const [players, matches] = await Promise.all([
 		db
@@ -49,14 +67,20 @@ const readRanking = async ({ db }: LoadRankingParams) => {
 	const visible = players.filter(
 		(found) => found.hiddenAt === null && found.deletedAt === null,
 	)
-	const ranked = matches.filter(isRanked)
+	const leagueIn = (mode: MatchMode) =>
+		leagueOf({
+			visible,
+			matches: matches.filter((found) => found.mode === mode),
+		})
 	return {
 		players,
 		visible,
 		matches,
-		ranked,
-		...computeRatings({ matches: ranked }),
-		rows: rankPlayers({ visible, matches: ranked }),
+		leagues: {
+			"1v1": leagueIn("1v1"),
+			"2v2": leagueIn("2v2"),
+			"2v1": leagueIn("2v1"),
+		} satisfies Record<MatchMode, League>,
 	}
 }
 
@@ -77,5 +101,7 @@ export const loadRanking = async ({ db }: LoadRankingParams) => {
 	return ranking
 }
 
-export const listLeaderboard = async ({ db }: ListLeaderboardParams) =>
-	(await loadRanking({ db })).rows
+export const listLeaderboard = async ({ db, mode }: ListLeaderboardParams) => {
+	const { rows, matches } = (await loadRanking({ db })).leagues[mode]
+	return { rows, matchCount: matches.length }
+}

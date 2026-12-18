@@ -34,10 +34,14 @@ type PositionLine = {
 	goalsAgainst: number
 }
 
+type LeaderboardBody = { rows: Row[]; matchCount: number }
+
 type ProfileBody = {
 	name: string
+	mode: string
 	rank: number | null
 	rating: number
+	leagueSize: number
 	played: number
 	won: number
 	lost: number
@@ -46,7 +50,6 @@ type ProfileBody = {
 	avgDurationMs: number | null
 	shortestMs: number | null
 	longestMs: number | null
-	handicap: { won: number; lost: number } | null
 	positions: { defense: PositionLine; attack: PositionLine } | null
 	recent: {
 		id: string
@@ -62,6 +65,7 @@ type ProfileBody = {
 type HomeBody = {
 	leaderboard: Row[]
 	playerCount: number
+	matchCount: number
 }
 
 const MINUTE_MS = 60_000
@@ -110,22 +114,33 @@ const PLAYED = [
 	},
 ]
 
-const replayed = (from: number) =>
+const modeOf = ({ blue }: { blue: string[] }) =>
+	blue.length === 2 ? "2v2" : "1v1"
+
+// The indexes in PLAYED of the matches of that mode.
+const playedIn = (mode: string) =>
+	PLAYED.flatMap((played, index) => (modeOf(played) === mode ? [index] : []))
+
+const replayed = (indexes: number[]) =>
 	computeRatings({
-		matches: PLAYED.slice(from).map(({ blue, orange, ...rest }, index) =>
-			finishedMatch({
-				id: matchIds[from + index]!,
+		matches: indexes.map((index) => {
+			const { blue, orange, ...rest } = PLAYED[index]!
+			return finishedMatch({
+				id: matchIds[index]!,
 				playedAt: rest.playedAt,
 				blue: blue.map((name) => ids[name]!),
 				orange: orange.map((name) => ids[name]!),
 				scoreBlue: rest.scoreBlue,
 				scoreOrange: rest.scoreOrange,
-			}),
-		),
+			})
+		}),
 	}).ratings
 
 const get = async <Body>(path: string) =>
 	(await apiRequest({ path })).json<Body>()
+
+const leaderboardIn = (mode: string) =>
+	get<LeaderboardBody>(`/api/leaderboard?mode=${mode}`)
 
 beforeAll(async () => {
 	await applyTestMigrations()
@@ -142,7 +157,7 @@ beforeAll(async () => {
 	}
 	for (const { blue, orange, ...rest } of PLAYED) {
 		const recorded = await send("/api/matches", "POST", {
-			mode: blue.length === 2 ? "2v2" : "1v1",
+			mode: modeOf({ blue }),
 			blue: blue.map((name) => ids[name]),
 			orange: orange.map((name) => ids[name]),
 			...rest,
@@ -186,10 +201,11 @@ describe("loadFinishedMatches", () => {
 })
 
 describe("leaderboard", () => {
-	it("ranks everyone who played by rating", async () => {
-		const rows = await get<Row[]>("/api/leaderboard")
+	it("ranks everyone who played 2 na 2 by rating", async () => {
+		const { rows, matchCount } = await get<LeaderboardBody>("/api/leaderboard")
 
-		const expected = replayed(0)
+		const expected = replayed(playedIn("2v2"))
+		expect(matchCount).toBe(2)
 		expect(rows).toHaveLength(6)
 		expect(rows.map((row) => row.rank)).toEqual([1, 2, 3, 4, 5, 6])
 		const ratings = rows.map((row) => row.rating)
@@ -200,9 +216,10 @@ describe("leaderboard", () => {
 		expect(rows.find((row) => row.playerId === ids.Tereza)).toMatchObject({
 			name: "Tereza Nováková",
 			initials: "TN",
-			won: 2,
+			played: 1,
+			won: 1,
 			lost: 0,
-			form: ["V", "V"],
+			form: ["V"],
 		})
 		expect(rows.find((row) => row.playerId === ids.Kuba)).toMatchObject({
 			initials: "KU",
@@ -212,8 +229,12 @@ describe("leaderboard", () => {
 	it("is the top 5 on the home page, which leaves live matches to /api/live", async () => {
 		const home = await get<HomeBody>("/api/home")
 
-		const rows = await get<Row[]>("/api/leaderboard")
-		expect(home).toEqual({ leaderboard: rows.slice(0, 5), playerCount: 7 })
+		const { rows } = await get<LeaderboardBody>("/api/leaderboard")
+		expect(home).toEqual({
+			leaderboard: rows.slice(0, 5),
+			playerCount: 6,
+			matchCount: 2,
+		})
 	})
 })
 
@@ -221,33 +242,46 @@ describe("profile", () => {
 	it("averages the length of only the matches that have one", async () => {
 		const profile = await get<ProfileBody>(`/api/players/${ids.Ondra}/profile`)
 
+		// Of Ondra's two 2 na 2 matches only the second has a length.
 		expect(profile).toMatchObject({
 			name: "Ondra",
-			played: 3,
+			mode: "2v2",
+			played: 2,
 			won: 1,
-			lost: 2,
-			avgDurationMs: 6 * MINUTE_MS,
-			shortestMs: 5 * MINUTE_MS,
+			lost: 1,
+			avgDurationMs: 7 * MINUTE_MS,
+			shortestMs: 7 * MINUTE_MS,
 			longestMs: 7 * MINUTE_MS,
 		})
 		expect(profile).toHaveProperty("streak.count", expect.any(Number))
+		expect(
+			await get<ProfileBody>(`/api/players/${ids.Ondra}/profile?mode=1v1`),
+		).toMatchObject({
+			mode: "1v1",
+			played: 1,
+			won: 0,
+			lost: 1,
+			avgDurationMs: 5 * MINUTE_MS,
+		})
 	})
 
 	it("carries the rank, the rounded ratings and the last three matches", async () => {
-		const rows = await get<Row[]>("/api/leaderboard")
+		const { rows } = await get<LeaderboardBody>("/api/leaderboard")
 		const ondra = rows.find((row) => row.playerId === ids.Ondra)!
 
 		const profile = await get<ProfileBody>(`/api/players/${ids.Ondra}/profile`)
 
 		expect(profile.rank).toBe(ondra.rank)
 		expect(profile.rating).toBe(ondra.rating)
-		expect(profile.eloHistory).toHaveLength(3)
+		expect(profile.leagueSize).toBe(rows.length)
+		expect(profile.eloHistory).toHaveLength(2)
 		expect(profile.eloHistory.at(-1)).toBe(ondra.rating)
 		expect(profile.eloHistory.every(Number.isInteger)).toBe(true)
 		expect(profile.bestTeammate).toMatchObject({
 			playerId: ids.Filip,
 			name: "Filip Malý",
 		})
+		// Recent matches span every league, the 1 na 1 one included.
 		expect(profile.recent.map((recent) => recent.id)).toEqual(
 			matchIds.toReversed(),
 		)
@@ -286,33 +320,103 @@ describe("profile", () => {
 	})
 })
 
-describe("after changes", () => {
-	it("replays the ratings without a deleted match", async () => {
-		const before = await get<Row[]>("/api/leaderboard")
+describe("leagues", () => {
+	it("default to 2 na 2, rated from 2 na 2 matches alone", async () => {
+		const byDefault = await get<LeaderboardBody>("/api/leaderboard")
+		const twoOnTwo = await leaderboardIn("2v2")
 
-		await send(`/api/matches/${matchIds[0]}`, "DELETE")
-		const after = await get<Row[]>("/api/leaderboard")
-
-		const expected = replayed(1)
-		for (const row of after) {
-			expect(row.rating).toBe(Math.round(expected.get(row.playerId)!))
-		}
-		expect(after.find((row) => row.playerId === ids.Tereza)).toMatchObject({
+		expect(byDefault).toEqual(twoOnTwo)
+		// Tereza's 1 na 1 win does not move her 2 na 2 rating.
+		expect(
+			twoOnTwo.rows.find((row) => row.playerId === ids.Tereza),
+		).toMatchObject({
+			rating: Math.round(replayed(playedIn("2v2")).get(ids.Tereza!)!),
 			played: 1,
 		})
-		expect(after).not.toEqual(before)
+	})
+
+	it("rank only who played 1 na 1 in the 1 na 1 league", async () => {
+		const { rows, matchCount } = await leaderboardIn("1v1")
+
+		const expected = replayed(playedIn("1v1"))
+		expect(matchCount).toBe(1)
+		expect(rows.map((row) => row.playerId)).toEqual([ids.Tereza, ids.Ondra])
+		for (const row of rows) {
+			expect(row.rating).toBe(Math.round(expected.get(row.playerId)!))
+		}
+		expect(rows[0]).toMatchObject({ played: 1, won: 1, lost: 0, form: ["V"] })
+	})
+
+	it("count the league's players and matches on the home page", async () => {
+		const home = await get<HomeBody>("/api/home?mode=1v1")
+
+		const { rows } = await leaderboardIn("1v1")
+		expect(home).toEqual({ leaderboard: rows, playerCount: 2, matchCount: 1 })
+	})
+
+	it("show an empty league on the profile of a player who has not played it", async () => {
+		const profile = await get<ProfileBody>(
+			`/api/players/${ids.Adam}/profile?mode=1v1`,
+		)
+
+		expect(profile).toMatchObject({
+			mode: "1v1",
+			rank: null,
+			played: 0,
+			rating: 1000,
+			leagueSize: 2,
+			eloHistory: [],
+			bestTeammate: null,
+			avgDurationMs: null,
+			positions: null,
+		})
+		expect(profile.recent.map((recent) => recent.id)).toEqual([matchIds[1]])
+	})
+
+	it("refuse a league that does not exist", async () => {
+		for (const path of [
+			"/api/leaderboard",
+			"/api/home",
+			"/api/elo-history",
+			`/api/players/${ids.Ondra}/profile`,
+		]) {
+			const response = await apiRequest({ path: `${path}?mode=3v3` })
+
+			expect(response.status, path).toBe(400)
+			expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+		}
+	})
+})
+
+describe("after changes", () => {
+	it("replays a league without a deleted match and leaves the others alone", async () => {
+		const oneOnOne = await leaderboardIn("1v1")
+
+		await send(`/api/matches/${matchIds[1]}`, "DELETE")
+		const after = await leaderboardIn("2v2")
+
+		const expected = replayed([2])
+		expect(after.matchCount).toBe(1)
+		expect(after.rows.map((row) => row.playerId).toSorted()).toEqual(
+			[ids.Tereza, ids.Kuba, ids.Ondra, ids.Filip].toSorted(),
+		)
+		for (const row of after.rows) {
+			expect(row.rating).toBe(Math.round(expected.get(row.playerId)!))
+		}
+		expect(await leaderboardIn("1v1")).toEqual(oneOnOne)
 	})
 
 	it("leaves a hidden player off the leaderboard but keeps their name in matches", async () => {
 		await send(`/api/players/${ids.Kuba}`, "DELETE")
 
-		const rows = await get<Row[]>("/api/leaderboard")
+		const { rows } = await get<LeaderboardBody>("/api/leaderboard")
 		const home = await get<HomeBody>("/api/home")
 		const tereza = await get<ProfileBody>(`/api/players/${ids.Tereza}/profile`)
 
 		expect(rows.map((row) => row.playerId)).not.toContain(ids.Kuba)
 		expect(home.leaderboard.map((row) => row.playerId)).not.toContain(ids.Kuba)
-		expect(home.playerCount).toBe(7)
+		expect(home.playerCount).toBe(3)
+		expect(tereza.leagueSize).toBe(3)
 		expect(tereza.recent[0]!.blue).toContainEqual({
 			id: ids.Kuba,
 			name: "Kuba",
@@ -331,52 +435,89 @@ describe("2 na 1", () => {
 			scoreOrange: 3,
 		})
 
-	it("moves no rating and no leaderboard row", async () => {
-		const before = await get<Row[]>("/api/leaderboard")
+	const profileOf = (name: string, mode: string) =>
+		get<ProfileBody>(`/api/players/${ids[name]}/profile?mode=${mode}`)
 
-		await recordHandicap(ids.Tereza!, [ids.Ondra!, ids.Filip!])
+	it("rates the solo player and both of the pair in their own league only", async () => {
+		const twoOnTwo = await leaderboardIn("2v2")
 
-		expect(await get<Row[]>("/api/leaderboard")).toEqual(before)
+		const { id } = await recordHandicap(ids.Tereza!, [ids.Ondra!, ids.Filip!])
+
+		const { rows, matchCount } = await leaderboardIn("2v1")
+		const { ratings } = computeRatings({
+			matches: [
+				finishedMatch({
+					id,
+					playedAt: 1,
+					blue: [ids.Tereza!],
+					orange: [ids.Ondra!, ids.Filip!],
+					scoreBlue: 10,
+					scoreOrange: 3,
+				}),
+			],
+		})
+		expect(matchCount).toBe(1)
+		expect(rows.map((row) => row.playerId)).toEqual([
+			ids.Tereza,
+			ids.Filip,
+			ids.Ondra,
+		])
+		for (const row of rows) {
+			expect(row.rating).toBe(Math.round(ratings.get(row.playerId)!))
+		}
+		expect(rows[0]!.rating).toBeGreaterThan(1000)
+		expect(await leaderboardIn("2v2")).toEqual(twoOnTwo)
 	})
 
-	it("shows in the profile's recent matches and 2 na 1 record but not in its stats", async () => {
-		const profileOf = (name: string) =>
-			get<ProfileBody>(`/api/players/${ids[name]}/profile`)
-		const before = await profileOf("Tereza")
+	it("shows in the profile's recent matches but only in the 2 na 1 stats", async () => {
+		const before = await profileOf("Tereza", "2v2")
 
 		const { id } = await recordHandicap(ids.Tereza!, [ids.Ondra!, ids.Adam!])
 
-		const tereza = await profileOf("Tereza")
-		const { recent: _recent, handicap: _handicap, ...stats } = tereza
-		const {
-			recent: _recentBefore,
-			handicap: handicapBefore,
-			...statsBefore
-		} = before
+		const tereza = await profileOf("Tereza", "2v2")
+		const { recent: _recent, ...stats } = tereza
+		const { recent: _recentBefore, ...statsBefore } = before
 		expect(stats).toEqual(statsBefore)
 		expect(tereza.recent[0]).toMatchObject({ id, mode: "2v1", won: true })
-		expect(tereza.handicap).toEqual({
-			won: (handicapBefore?.won ?? 0) + 1,
-			lost: handicapBefore?.lost ?? 0,
+		expect(await profileOf("Tereza", "2v1")).toMatchObject({
+			mode: "2v1",
+			rank: 1,
+			played: 2,
+			won: 2,
+			lost: 0,
 		})
-		expect((await profileOf("Adam")).handicap).toEqual({ won: 0, lost: 1 })
-		expect((await profileOf("Bára")).handicap).toBeNull()
+		expect(await profileOf("Adam", "2v1")).toMatchObject({
+			played: 1,
+			won: 0,
+			lost: 1,
+		})
+		expect(await profileOf("Bára", "2v1")).toMatchObject({
+			rank: null,
+			played: 0,
+		})
 	})
 
-	it("keeps a player who only played 2 na 1 off the leaderboard", async () => {
+	it("puts a player who played only 2 na 1 in that league alone", async () => {
 		const { id: solo } = await send("/api/players", "POST", { name: "Sólista" })
+		ids.Sólista = solo
 
 		await recordHandicap(solo, [ids.Adam!, ids.Bára!])
 
-		const rows = await get<Row[]>("/api/leaderboard")
-		expect(rows.map((row) => row.playerId)).not.toContain(solo)
-		expect(
-			await get<ProfileBody>(`/api/players/${solo}/profile`),
-		).toMatchObject({
+		const playerIdsIn = async (mode: string) =>
+			(await leaderboardIn(mode)).rows.map((row) => row.playerId)
+		expect(await playerIdsIn("2v2")).not.toContain(solo)
+		expect(await playerIdsIn("1v1")).not.toContain(solo)
+		expect(await playerIdsIn("2v1")).toContain(solo)
+		expect(await profileOf("Sólista", "2v2")).toMatchObject({
 			rank: null,
 			played: 0,
 			rating: 1000,
-			handicap: { won: 1, lost: 0 },
+		})
+		expect(await profileOf("Sólista", "2v1")).toMatchObject({
+			rank: expect.any(Number),
+			played: 1,
+			won: 1,
+			leagueSize: 6,
 		})
 	})
 })

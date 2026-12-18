@@ -5,16 +5,20 @@ type ModeToggleProps<M extends Mode> = {
 	value: M
 	modes: readonly M[]
 	onChange: (mode: M) => void
+	// Names the group of buttons for screen readers, e.g. "Liga".
+	label?: string
 }
 
 export const ModeToggle = <M extends Mode>({
 	value,
 	modes,
 	onChange,
+	label,
 }: ModeToggleProps<M>) => (
-	<div
+	<fieldset
+		aria-label={label}
 		className={cn(
-			"grid gap-0.5 rounded-[10px] bg-muted p-[3px]",
+			"grid min-w-0 gap-0.5 rounded-[10px] bg-muted p-[3px]",
 			modes.length === 3 ? "grid-cols-3" : "grid-cols-2",
 		)}
 	>
@@ -34,5 +38,5 @@ export const ModeToggle = <M extends Mode>({
 				{modeLabel(mode)}
 			</button>
 		))}
-	</div>
+	</fieldset>
 )

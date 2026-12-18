@@ -46,7 +46,7 @@ export const RecentMatches = ({ playerId, matches }: RecentMatchesProps) => {
 						</span>
 						<span className="text-xs text-muted-foreground">
 							{dayLabel({ ts: match.playedAt, now }).toLocaleLowerCase("cs")}
-							{match.mode === "2v1" && ` · ${modeLabel(match.mode)}`}
+							{` · ${modeLabel(match.mode)}`}
 						</span>
 					</div>
 				)

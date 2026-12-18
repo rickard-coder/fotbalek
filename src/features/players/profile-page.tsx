@@ -4,10 +4,15 @@ import { ChevronLeft } from "lucide-react"
 import { PlayerAvatar } from "@/components/player-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import { api, failure } from "@/lib/api"
-import { formatPercent, formatScore } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
+import { useLeague } from "@/lib/league"
+import { MATCH_MODES, modeLabel } from "@/lib/modes"
 import { plural } from "@/lib/plural"
+import { cn } from "@/lib/utils"
 import { EloChart } from "./elo-chart"
+import { leagueSummary } from "./league-summary"
 import { LengthStats } from "./length-stats"
 import { PositionStats } from "./position-stats"
 import { ProfileRelations } from "./profile-relations"
@@ -28,18 +33,28 @@ const StatTile = ({ label, value }: StatTileProps) => (
 export const ProfilePage = () => {
 	const { id } = useParams({ from: "/hraci/$id" })
 	const router = useRouter()
+	const [league, setLeague] = useLeague()
 	const profile = useQuery({
-		queryKey: ["profile", id],
+		queryKey: ["profile", id, league],
 		queryFn: async () => {
 			const response = await api.api.players[":id"].profile.$get({
 				param: { id },
+				query: { mode: league },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		// Keep this player on screen while another league loads, never another player.
+		placeholderData: (previous) =>
+			previous?.playerId === id ? previous : undefined,
 	})
 	const data = profile.data
 	const streak = data ? winStreakLabel(data.streak) : null
+	// The shown numbers still belong to the previous league until the new one arrives.
+	const loadingLeague = cn(
+		"transition-opacity",
+		profile.isPlaceholderData && "opacity-50",
+	)
 
 	return (
 		<>
@@ -69,74 +84,77 @@ export const ProfilePage = () => {
 							<h1 className="text-xl font-semibold tracking-tight">
 								{data.name}
 							</h1>
-							<div className="flex flex-wrap items-center gap-1.5">
-								{data.rank !== null && <Badge>{data.rank}. místo</Badge>}
+							<div
+								className={cn(
+									"flex flex-wrap items-center gap-1.5",
+									loadingLeague,
+								)}
+							>
+								{data.rank !== null && (
+									<Badge>
+										{data.rank}. místo · {modeLabel(data.mode)}
+									</Badge>
+								)}
 								{streak && <Badge variant="outline">{streak}</Badge>}
 							</div>
 						</div>
 					</div>
-					<div className="grid grid-cols-3 gap-2">
-						<StatTile label="Zápasy" value={String(data.played)} />
-						<StatTile label="Výhry" value={formatPercent(data.winRate)} />
-						<StatTile
-							label="Góly"
-							value={formatScore(data.goalsFor, data.goalsAgainst)}
-						/>
-					</div>
-					{data.handicap && (
-						<p className="text-[13px] text-muted-foreground">
-							Zápasy 2 na 1 (mimo žebříček): {data.handicap.won}{" "}
-							{plural({
-								count: data.handicap.won,
-								one: "výhra",
-								few: "výhry",
-								many: "výher",
-							})}
-							, {data.handicap.lost}{" "}
-							{plural({
-								count: data.handicap.lost,
-								one: "prohra",
-								few: "prohry",
-								many: "proher",
-							})}
+					<ModeToggle
+						label="Liga"
+						modes={MATCH_MODES}
+						value={league}
+						onChange={setLeague}
+					/>
+					{data.played === 0 ? (
+						<p
+							className={cn("text-[13px] text-muted-foreground", loadingLeague)}
+						>
+							Zatím žádný zápas {modeLabel(data.mode)}.
 						</p>
-					)}
-					<section className="rounded-xl border px-4 py-3.5 shadow-xs">
-						<div className="mb-2 flex items-baseline justify-between">
-							<h2 className="text-[15px] font-semibold">Vývoj ELO</h2>
-							{data.eloHistory.length > 0 && (
-								<span className="text-xs text-muted-foreground">
-									posledních {data.eloHistory.length}{" "}
-									{plural({
-										count: data.eloHistory.length,
-										one: "zápas",
-										few: "zápasy",
-										many: "zápasů",
-									})}
-								</span>
-							)}
-						</div>
-						{data.eloHistory.length > 0 ? (
-							<EloChart history={data.eloHistory} played={data.played} />
-						) : (
-							<p className="py-6 text-center text-sm text-muted-foreground">
-								{data.handicap
-									? "Zatím žádný zápas do žebříčku."
-									: "Zatím žádný odehraný zápas."}
+					) : (
+						<div
+							aria-busy={profile.isPlaceholderData}
+							className={cn("flex flex-col gap-3.5", loadingLeague)}
+						>
+							<div className="grid grid-cols-3 gap-2">
+								<StatTile label="ELO" value={String(data.rating)} />
+								<StatTile label="Zápasy" value={String(data.played)} />
+								<StatTile label="Výhry" value={formatPercent(data.winRate)} />
+							</div>
+							<p className="text-[13px] text-muted-foreground">
+								{leagueSummary(data)}
 							</p>
-						)}
-					</section>
-					<ProfileRelations
-						bestTeammate={data.bestTeammate}
-						toughestOpponent={data.toughestOpponent}
-					/>
-					<PositionStats positions={data.positions} />
+							<section className="rounded-xl border px-4 py-3.5 shadow-xs">
+								<div className="mb-2 flex items-baseline justify-between">
+									<h2 className="text-[15px] font-semibold">Vývoj ELO</h2>
+									<span className="text-xs text-muted-foreground">
+										posledních {data.eloHistory.length}{" "}
+										{plural({
+											count: data.eloHistory.length,
+											one: "zápas",
+											few: "zápasy",
+											many: "zápasů",
+										})}
+									</span>
+								</div>
+								<EloChart history={data.eloHistory} played={data.played} />
+							</section>
+							<ProfileRelations
+								bestTeammate={data.bestTeammate}
+								toughestOpponent={data.toughestOpponent}
+							/>
+							<PositionStats positions={data.positions} />
+						</div>
+					)}
 					<RecentMatches playerId={data.playerId} matches={data.recent} />
-					<LengthStats
-						avgDurationMs={data.avgDurationMs}
-						shortestMs={data.shortestMs}
-						longestMs={data.longestMs}
-					/>
+					{data.played > 0 && (
+						<LengthStats
+							avgDurationMs={data.avgDurationMs}
+							shortestMs={data.shortestMs}
+							longestMs={data.longestMs}
+							className={loadingLeague}
+						/>
+					)}
 				</>
 			)}
 		</>

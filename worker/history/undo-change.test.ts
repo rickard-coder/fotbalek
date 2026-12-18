@@ -601,7 +601,7 @@ describe("purgeDeleted", () => {
 		).id!
 		await send(`/api/tournaments/${cup}`, "DELETE")
 		const leaderboard = () =>
-			apiRequest({ path: "/api/leaderboard" }).then((response) =>
+			apiRequest({ path: "/api/leaderboard?mode=1v1" }).then((response) =>
 				response.json(),
 			)
 		const ranked = await leaderboard()
