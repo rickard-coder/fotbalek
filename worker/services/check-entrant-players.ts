@@ -1,4 +1,4 @@
-import { and, inArray, isNull } from "drizzle-orm"
+import { and, inArray, isNull, sql } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { player } from "../db/schema"
 import { entrantLabel } from "../domain/entrant-label"
@@ -36,21 +36,31 @@ export const checkEntrantPlayers = async ({
 	) {
 		throw new Refusal(400, "Hráč může být v turnaji jen jednou.")
 	}
-	const found = await db
-		.select({ id: player.id, name: player.name })
-		.from(player)
-		.where(
-			and(
-				inArray(player.id, playerIds),
-				isNull(player.hiddenAt),
-				isNull(player.deletedAt),
+	const [found, entered] = await db.batch([
+		db
+			.select({ id: player.id, name: player.name })
+			.from(player)
+			.where(
+				and(
+					inArray(player.id, playerIds),
+					isNull(player.hiddenAt),
+					isNull(player.deletedAt),
+				),
 			),
-		)
+		// Players already in the tournament, so a label tells namesakes apart.
+		db
+			.select({ name: player.name })
+			.from(player)
+			.where(
+				sql`${player.id} in (select value from json_each(${JSON.stringify(taken)}))`,
+			),
+	])
 	if (found.length !== playerIds.length) {
 		throw new Refusal(404, "Hráč neexistuje.")
 	}
 	const names = new Map(found.map(({ id, name }) => [id, name]))
+	const among = [...found, ...entered].map(({ name }) => name)
 	return entrants.map((players) =>
-		entrantLabel(players.map((id) => names.get(id)!)),
+		entrantLabel({ names: players.map((id) => names.get(id)!), among }),
 	)
 }

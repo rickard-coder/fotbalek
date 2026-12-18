@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers"
-import { and, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
 	apiRequest,
@@ -828,5 +828,78 @@ describe("look-alike names", () => {
 		expect(accented.status).toBe(201)
 		const names = (await listPlayers()).map((listed) => listed.name)
 		expect(names).toEqual(expect.arrayContaining(["Tereza", "Terezá"]))
+	})
+})
+
+describe("namesakes", () => {
+	const latestSummary = async (entityId: string) =>
+		(
+			await db
+				.select({ summary: change.summary })
+				.from(change)
+				.where(eq(change.entityId, entityId))
+				.orderBy(desc(change.at), desc(change.id))
+		)[0]?.summary
+
+	const labelsOf = async (tournamentId: string) =>
+		(
+			await (
+				await apiRequest({ path: `/api/tournaments/${tournamentId}` })
+			).json<{ entrants: { label: string }[] }>()
+		).entrants.map(({ label }) => label)
+
+	it("labels tournament entrants so namesakes can be told apart", async () => {
+		const [novak, martinek, iva, petr, kos, jana] = await Promise.all(
+			[
+				"Honza Novák",
+				"Honza Martinek",
+				"Iva Malá",
+				"Petr Dvořák",
+				"Honza Kos",
+				"Jana Bílá",
+			].map(createPlayer),
+		)
+
+		const singles = await knockout("Pohár jmenovců", [novak.id, martinek.id])
+		const pairs = await sent("/api/tournaments", {
+			name: "Dvojice jmenovců",
+			format: "round_robin",
+			mode: "2v2",
+			entrants: [
+				{ players: [novak.id, iva.id] },
+				{ players: [martinek.id, petr.id] },
+			],
+		})
+		await sent(`/api/tournaments/${pairs.id}/entrants`, {
+			players: [kos.id, jana.id],
+		})
+
+		expect(await labelsOf(singles)).toEqual(["Honza Novák", "Honza Martinek"])
+		expect(await labelsOf(pairs.id)).toEqual([
+			"Honza N. & Iva",
+			"Honza M. & Petr",
+			"Honza K. & Jana",
+		])
+		expect(await latestSummary(pairs.id)).toBe(
+			"Turnaj Dvojice jmenovců: přidán Honza K. & Jana",
+		)
+	})
+
+	it("tells namesakes apart in the history", async () => {
+		const [nemec, svoboda] = await Promise.all(
+			["Ota Němec", "Ota Svoboda"].map(createPlayer),
+		)
+
+		const recorded = await sent("/api/matches", {
+			mode: "1v1",
+			blue: [nemec.id],
+			orange: [svoboda.id],
+			scoreBlue: 10,
+			scoreOrange: 5,
+		})
+
+		expect(await latestSummary(recorded.id)).toBe(
+			"Zapsán zápas Ota N. 10:5 Ota S.",
+		)
 	})
 })

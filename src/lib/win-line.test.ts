@@ -24,3 +24,16 @@ describe("winLine", () => {
 		).toBe("Vyhráli Filip 10:4")
 	})
 })
+
+describe("winLine with namesakes", () => {
+	it("tells apart players who share a first name across the match", () => {
+		expect(
+			winLine({
+				blue: ["Honza Novák", "Eva Malá"],
+				orange: ["Honza Martinek", "Petr Dvořák"],
+				scoreBlue: 10,
+				scoreOrange: 5,
+			}),
+		).toBe("Vyhráli Honza N. & Eva 10:5")
+	})
+})

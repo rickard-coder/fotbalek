@@ -60,14 +60,22 @@ export const loadTournaments = async ({ db, which }: LoadTournamentsParams) => {
 	const names = new Map(players.map(({ id, name }) => [id, name]))
 	return tournaments.map(({ version, ...row }) => {
 		const own = entrants.filter((listed) => listed.tournamentId === row.id)
-		const labelled = own.map((listed) => {
-			const seated = [listed.playerAId, listed.playerBId]
+		const seatedIn = (listed: (typeof own)[number]) =>
+			[listed.playerAId, listed.playerBId]
 				.filter((id) => id !== null)
 				.map((id) => ({ id, name: names.get(id) ?? "" }))
+		const shown = own
+			.filter((listed) => listed.removedAt === null)
+			.flatMap((listed) => seatedIn(listed).map(({ name }) => name))
+		const labelled = own.map((listed) => {
+			const seated = seatedIn(listed)
 			return {
 				...listed,
 				players: seated,
-				label: entrantLabel(seated.map(({ name }) => name)),
+				label: entrantLabel({
+					names: seated.map(({ name }) => name),
+					among: shown,
+				}),
 			}
 		})
 		const ownMatches = matches.filter(

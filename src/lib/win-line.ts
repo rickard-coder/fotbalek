@@ -1,4 +1,4 @@
-import { firstNames } from "./first-names"
+import { sideNames } from "./first-names"
 
 type WinLineParams = {
 	blue: string[]
@@ -14,8 +14,8 @@ export const winLine = ({
 	scoreOrange,
 }: WinLineParams) => {
 	const blueWon = scoreBlue > scoreOrange
-	const names = firstNames(blueWon ? blue : orange)
+	const names = sideNames({ blue, orange })
 	const high = Math.max(scoreBlue, scoreOrange)
 	const low = Math.min(scoreBlue, scoreOrange)
-	return `Vyhráli ${names} ${high}:${low}`
+	return `Vyhráli ${blueWon ? names.blue : names.orange} ${high}:${low}`
 }
