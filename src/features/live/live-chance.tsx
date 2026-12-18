@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
-import { useLeaderboard } from "@/features/match-setup/use-leaderboard"
+import { useLeaderboard } from "@/features/leaderboard/use-leaderboard"
 import { teamChances } from "@/features/match-setup/win-chance"
 import { ChanceStrip } from "@/features/match-setup/win-chance-bar"
 import type { LiveMatch } from "@/lib/api-types"
@@ -14,7 +14,7 @@ const seatIds = (seats: LiveMatch["blue"]) => seats.map((seat) => seat.id)
 export const LiveChance = ({ match }: LiveChanceProps) => {
 	const queryClient = useQueryClient()
 	const { mode } = match
-	const leaderboard = useLeaderboard(mode)
+	const leaderboard = useLeaderboard({ mode })
 	const finished = match.status === "finished"
 	const wasFinished = useRef<boolean | null>(null)
 

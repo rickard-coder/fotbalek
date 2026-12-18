@@ -3,7 +3,6 @@ import {
 	emptyMonthLine,
 	idleLine,
 	monthCaption,
-	signedGain,
 	totalCaption,
 } from "./captions"
 
@@ -58,13 +57,5 @@ describe("month lines", () => {
 		expect(emptyMonthLine(new Date(2027, 8, 1))).toBe(
 			"V září se zatím nehrálo.",
 		)
-	})
-})
-
-describe("signedGain", () => {
-	it("signs a gain, a loss with a real minus, and nothing as ±0", () => {
-		expect(signedGain(41)).toBe("+41")
-		expect(signedGain(-66)).toBe("−66")
-		expect(signedGain(0)).toBe("±0")
 	})
 })

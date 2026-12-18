@@ -1,18 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import type { InferResponseType } from "hono/client"
 import { api, failure } from "@/lib/api"
 import type { Mode } from "@/lib/modes"
 import { SLOW_POLL_MS } from "@/lib/polling"
 
-export type MonthData = InferResponseType<
-	typeof api.api.leaderboard.month.$get,
-	200
->
-export type MonthRow = MonthData["rows"][number]
-
 type UseMonthLeaderboardParams = {
 	league: Mode
-	// When the viewer's month began, in ms.
+	// When this month began in Prague, in ms.
 	since: number
 	enabled: boolean
 }

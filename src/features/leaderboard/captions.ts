@@ -28,10 +28,3 @@ export const idleLine = ({ month, names }: IdleLineParams) =>
 
 export const emptyMonthLine = (month: Date) =>
 	`V ${monthLocative(month)} se zatím nehrálo.`
-
-// "+16", "−16" with a real minus sign, and "±0".
-export const signedGain = (gain: number) => {
-	if (gain > 0) return `+${gain}`
-	if (gain < 0) return `−${-gain}`
-	return "±0"
-}

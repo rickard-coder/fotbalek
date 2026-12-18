@@ -1,7 +1,7 @@
+import { useLeaderboard } from "@/features/leaderboard/use-leaderboard"
 import { type Mode, modeLabel } from "@/lib/modes"
 import { cn } from "@/lib/utils"
 import { idsOf, type Slots } from "./slots"
-import { useLeaderboard } from "./use-leaderboard"
 import { teamChances } from "./win-chance"
 
 type ChanceStripProps = { blue: number; className?: string }
@@ -22,7 +22,7 @@ type WinChanceBarProps = { mode: Mode; blue: Slots; orange: Slots }
 // Shown once every slot is filled, from the ratings in the chosen mode's league.
 export const WinChanceBar = ({ mode, blue, orange }: WinChanceBarProps) => {
 	// Asked for before the lineup is complete, so the bar is there as soon as it is.
-	const leaderboard = useLeaderboard(mode)
+	const leaderboard = useLeaderboard({ mode })
 	const complete = [...blue, ...orange].every((seat) => seat !== null)
 	if (!complete || !leaderboard.data) return null
 

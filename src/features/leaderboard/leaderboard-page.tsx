@@ -1,13 +1,10 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
-import { api, failure } from "@/lib/api"
 import { useLeague } from "@/lib/league"
 import { MATCH_MODES, modeLabel } from "@/lib/modes"
 import { monthName, monthStart } from "@/lib/months"
-import { SLOW_POLL_MS } from "@/lib/polling"
 import {
 	emptyMonthLine,
 	idleLine,
@@ -17,25 +14,14 @@ import {
 import { LeaderboardList } from "./leaderboard-list"
 import { MonthList } from "./month-list"
 import { type Period, PeriodToggle } from "./period-toggle"
+import { useLeaderboard } from "./use-leaderboard"
 import { useMonthLeaderboard } from "./use-month-leaderboard"
 
 export const LeaderboardPage = () => {
 	const [league, setLeague] = useLeague()
 	const [period, setPeriod] = useState<Period>("total")
-	const leaderboard = useQuery({
-		queryKey: ["leaderboard", league],
-		// The previous league stays on screen until the picked one loads.
-		placeholderData: keepPreviousData,
-		queryFn: async () => {
-			const response = await api.api.leaderboard.$get({
-				query: { mode: league },
-			})
-			if (!response.ok) throw await failure(response)
-			return response.json()
-		},
-		refetchInterval: SLOW_POLL_MS,
-	})
-	// The viewer's month, by the phone's clock, read again on each render.
+	const leaderboard = useLeaderboard({ mode: league, watch: true })
+	// This month in Prague, read again on each render.
 	const now = new Date()
 	const month = useMonthLeaderboard({
 		league,

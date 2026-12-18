@@ -6,6 +6,13 @@ export type LeaderboardData = InferResponseType<
 	200
 >
 export type LeaderboardRow = LeaderboardData["rows"][number]
+export type MonthData = InferResponseType<
+	typeof api.api.leaderboard.month.$get,
+	200
+>
+export type MonthRow = MonthData["rows"][number]
+export type HomeData = InferResponseType<typeof api.api.home.$get, 200>
+export type LastMatch = NonNullable<HomeData["lastMatch"]>
 export type LiveList = InferResponseType<typeof api.api.live.$get, 200>
 export type LiveMatch = NonNullable<LiveList["running"]>
 export type PlayerProfile = InferResponseType<

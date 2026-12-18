@@ -1,17 +1,14 @@
-import type { InferResponseType } from "hono/client"
 import { ArrowLeftRight, RotateCcw } from "lucide-react"
 import { useEffect, useId, useState } from "react"
 import { PositionedNames } from "@/components/positioned-names"
 import { Button } from "@/components/ui/button"
 import { useStartLive } from "@/features/match-setup/use-start-live"
 import { TeamLine } from "@/features/matches/team-line"
-import type { api } from "@/lib/api"
+import type { LastMatch } from "@/lib/api-types"
 import { modeLabel } from "@/lib/modes"
 import { playedLabel } from "./played-label"
 import { rematchLineups } from "./rematch-lineups"
 
-type HomeData = InferResponseType<typeof api.api.home.$get, 200>
-type LastMatch = NonNullable<HomeData["lastMatch"]>
 type LastMatchCardProps = { match: LastMatch }
 
 const TICK_MS = 30_000
