@@ -122,7 +122,7 @@ const modeOf = ({ blue }: { blue: string[] }) =>
 const playedIn = (mode: string) =>
 	PLAYED.flatMap((played, index) => (modeOf(played) === mode ? [index] : []))
 
-const replayed = (indexes: number[]) =>
+const replay = (indexes: number[]) =>
 	computeRatings({
 		matches: indexes.map((index) => {
 			const { blue, orange, ...rest } = PLAYED[index]!
@@ -135,7 +135,9 @@ const replayed = (indexes: number[]) =>
 				scoreOrange: rest.scoreOrange,
 			})
 		}),
-	}).ratings
+	})
+
+const replayed = (indexes: number[]) => replay(indexes).ratings
 
 const get = async <Body>(path: string) =>
 	(await apiRequest({ path })).json<Body>()
@@ -238,6 +240,7 @@ describe("leaderboard", () => {
 			leaderboard: rows.slice(0, 5),
 			playerCount: 6,
 			matchCount: 2,
+			lastMatch: expect.objectContaining({ id: matchIds[2] }),
 		})
 	})
 })
@@ -328,6 +331,36 @@ describe("profile", () => {
 	})
 })
 
+describe("ELO change in the profile's recent matches", () => {
+	type RecentChanges = { recent: { id: string; ratingChange: number }[] }
+
+	it("is the player's own change, each from its match's league", async () => {
+		const changeOf = (index: number, name: string) => {
+			const mode = modeOf(PLAYED[index]!)
+			const deltas = replay(playedIn(mode)).deltas.get(matchIds[index]!)!
+			return Math.round(deltas.get(ids[name]!)!)
+		}
+
+		for (const mode of ["1v1", "2v2"]) {
+			const { recent } = await get<RecentChanges>(
+				`/api/players/${ids.Ondra}/profile?mode=${mode}`,
+			)
+
+			expect(recent.map((played) => played.ratingChange)).toEqual([
+				changeOf(2, "Ondra"),
+				changeOf(1, "Ondra"),
+				changeOf(0, "Ondra"),
+			])
+		}
+		const { recent } = await get<RecentChanges>(
+			`/api/players/${ids.Tereza}/profile`,
+		)
+		expect(recent.map((played) => Math.sign(played.ratingChange))).toEqual([
+			1, 1,
+		])
+	})
+})
+
 describe("leagues", () => {
 	it("default to 1 na 1", async () => {
 		const byDefault = await get<LeaderboardBody>("/api/leaderboard")
@@ -363,7 +396,12 @@ describe("leagues", () => {
 		const home = await get<HomeBody>("/api/home?mode=1v1")
 
 		const { rows } = await leaderboardIn("1v1")
-		expect(home).toEqual({ leaderboard: rows, playerCount: 2, matchCount: 1 })
+		expect(home).toEqual({
+			leaderboard: rows,
+			playerCount: 2,
+			matchCount: 1,
+			lastMatch: expect.objectContaining({ id: matchIds[2] }),
+		})
 	})
 
 	it("show an empty league on the profile of a player who has not played it", async () => {

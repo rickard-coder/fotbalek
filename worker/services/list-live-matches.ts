@@ -13,6 +13,8 @@ import { Refusal } from "../refusal"
 import { finishStuckMatches } from "./finish-stuck-matches"
 import { hasWinner } from "./finish-won-match"
 import { MATCH_MISSING } from "./get-finished-match"
+import { loadRanking } from "./list-leaderboard"
+import { playerRatingChanges } from "./rating-changes"
 
 // The signed-in viewer, if any, so each match can say whether they started it.
 type ForViewer = { viewerId: string | null }
@@ -59,6 +61,10 @@ const loadLive = async ({ db, which, viewerId }: LoadLiveParams) => {
 				),
 			),
 	])
+	// Only a finished match has moved the ratings.
+	const ranking = rows.some((row) => row.status === "finished")
+		? await loadRanking({ db })
+		: null
 	const now = Date.now()
 	// Each seat shows the position held now, Obrana first, so a rematch starts
 	// from where the match ended.
@@ -73,29 +79,46 @@ const loadLive = async ({ db, which, viewerId }: LoadLiveParams) => {
 			.toSorted(
 				(a, b) => Number(a.role === "attack") - Number(b.role === "attack"),
 			)
-	return rows.map((row) => ({
-		id: row.id,
-		mode: row.mode,
-		status: row.status,
-		mine: viewerId !== null && row.createdBy === viewerId,
-		scoreBlue: row.scoreBlue,
-		scoreOrange: row.scoreOrange,
-		goalLog: row.goalLog,
-		roleSwaps: row.roleSwaps,
-		lastScoreAt: row.lastScoreAt,
-		playingTimeMs: playingTimeMs({
-			segments: segments.filter((segment) => segment.matchId === row.id),
-			now,
-		}),
-		tournamentId: row.tournamentId,
-		tournament:
-			tournaments.find((held) => held.id === row.tournamentId) ?? null,
-		blueEntrantId: row.blueEntrantId,
-		orangeEntrantId: row.orangeEntrantId,
-		version: row.version,
-		blue: sideOf(row, "blue"),
-		orange: sideOf(row, "orange"),
-	}))
+	return rows.map((row) => {
+		const blue = sideOf(row, "blue")
+		const orange = sideOf(row, "orange")
+		return {
+			id: row.id,
+			mode: row.mode,
+			status: row.status,
+			mine: viewerId !== null && row.createdBy === viewerId,
+			scoreBlue: row.scoreBlue,
+			scoreOrange: row.scoreOrange,
+			goalLog: row.goalLog,
+			roleSwaps: row.roleSwaps,
+			lastScoreAt: row.lastScoreAt,
+			playingTimeMs: playingTimeMs({
+				segments: segments.filter((segment) => segment.matchId === row.id),
+				now,
+			}),
+			tournamentId: row.tournamentId,
+			tournament:
+				tournaments.find((held) => held.id === row.tournamentId) ?? null,
+			blueEntrantId: row.blueEntrantId,
+			orangeEntrantId: row.orangeEntrantId,
+			version: row.version,
+			blue,
+			orange,
+			// Each player's rating before and after, in the order shown above.
+			ratingChanges:
+				ranking && row.status === "finished"
+					? playerRatingChanges({
+							ranking,
+							match: {
+								id: row.id,
+								mode: row.mode,
+								blue: blue.map((seat) => seat.id),
+								orange: orange.map((seat) => seat.id),
+							},
+						})
+					: null,
+		}
+	})
 }
 
 const loadSettled = async (params: LoadLiveParams) => {

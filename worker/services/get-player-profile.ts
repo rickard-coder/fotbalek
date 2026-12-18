@@ -2,9 +2,14 @@ import type { Db } from "../db/get-db"
 import { inPlayOrder, START_RATING } from "../domain/elo"
 import { initialsOf } from "../domain/initials"
 import { playerStats } from "../domain/player-stats"
-import { positionStats, type Role } from "../domain/positions"
+import {
+	type PositionedMatch,
+	positionStats,
+	type Role,
+} from "../domain/positions"
 import { Refusal } from "../refusal"
 import { type LeagueInput, loadRanking } from "./list-leaderboard"
+import { matchRatingChange } from "./rating-changes"
 
 type GetPlayerProfileParams = LeagueInput & { db: Db; id: string }
 type PlayerRef = { playerId: string }
@@ -16,7 +21,8 @@ export const getPlayerProfile = async ({
 	id,
 	mode,
 }: GetPlayerProfileParams) => {
-	const { players, matches, leagues } = await loadRanking({ db })
+	const ranking = await loadRanking({ db })
+	const { players, matches, leagues } = ranking
 	const league = leagues[mode]
 	const { ratings, deltas, rows } = league
 	const found = players.find(
@@ -32,6 +38,11 @@ export const getPlayerProfile = async ({
 		}))
 	const named = <Ref extends PlayerRef>(ref: Ref | null) =>
 		ref && { ...ref, name: names.get(ref.playerId)! }
+	// This player's own change, from the league of the match's mode.
+	const ownChange = (played: PositionedMatch) => {
+		const change = matchRatingChange({ ranking, match: played })
+		return change && (played.blue.includes(id) ? change.blue : change.orange)
+	}
 	const stats = playerStats({
 		playerId: id,
 		matches: league.matches,
@@ -67,6 +78,7 @@ export const getPlayerProfile = async ({
 			blue: seated(played.blue, played.roles),
 			orange: seated(played.orange, played.roles),
 			roleSwaps: played.swaps,
+			ratingChange: ownChange(played),
 		})),
 	}
 }

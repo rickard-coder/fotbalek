@@ -5,7 +5,9 @@ import { change, match, matchPlayer, player } from "../db/schema"
 import { Refusal } from "../refusal"
 import { MATCH_MISSING } from "./get-finished-match"
 import { idInput } from "./input-bounds"
+import { loadRanking } from "./list-leaderboard"
 import { olderThan } from "./older-than"
+import { matchRatingChange } from "./rating-changes"
 
 export const listMatchesInput = z.object({
 	mode: z.enum(match.mode.enumValues).optional(),
@@ -21,6 +23,7 @@ export type ListMatchesInput = z.infer<typeof listMatchesInput>
 type ForViewer = { viewerId: string | null }
 type ListMatchesParams = ListMatchesInput & ForViewer & { db: Db }
 type GetMatchParams = ForViewer & { db: Db; id: string }
+type LastMatchParams = { db: Db }
 type WithPlayersParams = ForViewer & {
 	db: Db
 	rows: (typeof match.$inferSelect)[]
@@ -59,28 +62,42 @@ const withPlayers = async ({ db, rows, viewerId }: WithPlayersParams) => {
 				),
 			),
 	])
+	const ranking = await loadRanking({ db })
 	const edited = new Set(updates.map((update) => update.matchId))
 	// Seats come in starting positions, Obrana first; roleSwaps tells the rest.
 	const sideOf = (matchId: string, side: "blue" | "orange") =>
 		seats
 			.filter((seat) => seat.matchId === matchId && seat.side === side)
 			.map(({ id, name, role }) => ({ id, name, role }))
-	return rows.map((row) => ({
-		id: row.id,
-		mode: row.mode,
-		scoreBlue: row.scoreBlue,
-		scoreOrange: row.scoreOrange,
-		playedAt: row.playedAt,
-		createdAt: row.createdAt,
-		durationMs: row.durationMs,
-		tournamentId: row.tournamentId,
-		mine: viewerId !== null && row.createdBy === viewerId,
-		version: row.version,
-		blue: sideOf(row.id, "blue"),
-		orange: sideOf(row.id, "orange"),
-		roleSwaps: row.roleSwaps,
-		edited: edited.has(row.id),
-	}))
+	return rows.map((row) => {
+		const blue = sideOf(row.id, "blue")
+		const orange = sideOf(row.id, "orange")
+		return {
+			id: row.id,
+			mode: row.mode,
+			scoreBlue: row.scoreBlue,
+			scoreOrange: row.scoreOrange,
+			playedAt: row.playedAt,
+			createdAt: row.createdAt,
+			durationMs: row.durationMs,
+			tournamentId: row.tournamentId,
+			mine: viewerId !== null && row.createdBy === viewerId,
+			version: row.version,
+			blue,
+			orange,
+			roleSwaps: row.roleSwaps,
+			edited: edited.has(row.id),
+			ratingChange: matchRatingChange({
+				ranking,
+				match: {
+					id: row.id,
+					mode: row.mode,
+					blue: blue.map((seat) => seat.id),
+					orange: orange.map((seat) => seat.id),
+				},
+			}),
+		}
+	})
 }
 
 export const listMatches = async (params: ListMatchesParams) => {
@@ -117,4 +134,29 @@ export const getMatch = async ({ db, id, viewerId }: GetMatchParams) => {
 	const [found] = await withPlayers({ db, rows, viewerId })
 	if (!found) throw new Refusal(404, MATCH_MISSING)
 	return found
+}
+
+// The newest finished match outside tournaments, for a rematch from the home
+// page; its seats in starting positions, Obrana first.
+export const getLastMatch = async ({ db }: LastMatchParams) => {
+	const rows = await db
+		.select()
+		.from(match)
+		.where(and(isListed, isNull(match.tournamentId)))
+		.orderBy(desc(match.playedAt), desc(match.createdAt), desc(match.id))
+		.limit(1)
+	const [found] = await withPlayers({ db, rows, viewerId: null })
+	if (!found) return null
+	const { id, mode, playedAt, scoreBlue, scoreOrange } = found
+	const { blue, orange, ratingChange } = found
+	return {
+		id,
+		mode,
+		playedAt,
+		scoreBlue,
+		scoreOrange,
+		blue,
+		orange,
+		ratingChange,
+	}
 }

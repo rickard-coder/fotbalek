@@ -1517,3 +1517,70 @@ describe("input bounds", () => {
 		}
 	})
 })
+
+describe("ELO change", () => {
+	type Rated = MatchBody & {
+		ratingChange: { blue: number; orange: number } | null
+	}
+
+	const rated = async (id: string) =>
+		(await (await getMatch(id)).json()) as Rated
+
+	const players: Record<string, string> = {}
+	let first: string
+
+	beforeAll(async () => {
+		for (const name of ["Gábina", "Hugo"]) {
+			const response = await apiRequest({
+				path: "/api/players",
+				method: "POST",
+				cookie: admin.cookie,
+				body: { name },
+			})
+			players[name] = (await response.json<{ id: string }>()).id
+		}
+	})
+
+	it("gives each side of a listed match its change, the loser's negated", async () => {
+		first = await recorded({
+			blue: [players.Gábina!],
+			orange: [players.Hugo!],
+			scoreBlue: 10,
+			scoreOrange: 0,
+		})
+
+		const listed = (await listMatches()).find(({ id }) => id === first) as Rated
+
+		// Two new players each expect 0.5, so 10:0 moves 32 × ln 11 / 2.
+		expect(listed.ratingChange).toEqual({
+			blue: Math.round(16 * Math.log(11)),
+			orange: -Math.round(16 * Math.log(11)),
+		})
+		expect(listed.ratingChange!.blue).toBeGreaterThan(0)
+		expect((await rated(first)).ratingChange).toEqual(listed.ratingChange)
+	})
+
+	it("follows an edited score, in that match and in the ones after it", async () => {
+		const second = await recorded({
+			blue: [players.Hugo!],
+			orange: [players.Gábina!],
+			scoreBlue: 10,
+			scoreOrange: 5,
+		})
+		const secondBefore = (await rated(second)).ratingChange
+
+		const response = await editMatch(first, {
+			scoreOrange: 9,
+			version: (await rated(first)).version,
+		})
+
+		expect(response.status).toBe(200)
+		expect((await rated(first)).ratingChange).toEqual({
+			blue: Math.round(16 * Math.log(2)),
+			orange: -Math.round(16 * Math.log(2)),
+		})
+		const secondAfter = (await rated(second)).ratingChange
+		expect(secondAfter).not.toEqual(secondBefore)
+		expect(secondAfter!.orange).toBe(-secondAfter!.blue)
+	})
+})
