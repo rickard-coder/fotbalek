@@ -31,8 +31,11 @@ const rankPosition = ({ visible, ratings }: RankPositionParams) =>
 		}))
 
 export const listPositionElo = async ({ db }: ListPositionEloParams) => {
-	const { visible, ranked } = await loadRanking({ db })
-	const { defense, attack } = computePositionRatings({ matches: ranked })
+	// Positions exist only in 2 na 2, so they are rated from that league.
+	const { visible, leagues } = await loadRanking({ db })
+	const { defense, attack } = computePositionRatings({
+		matches: leagues["2v2"].matches,
+	})
 	return {
 		defense: rankPosition({ visible, ratings: defense }),
 		attack: rankPosition({ visible, ratings: attack }),

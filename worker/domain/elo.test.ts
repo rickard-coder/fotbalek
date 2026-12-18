@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { finishedMatch } from "../__support__/finished-match"
-import { computeRatingHistory, computeRatings } from "./elo"
+import { computeRatingHistory, computeRatings, K } from "./elo"
 
 describe("computeRatings", () => {
 	it.each([
@@ -93,6 +93,30 @@ describe("computeRatings", () => {
 			b: expect.closeTo(993.5126, 3),
 			c: expect.closeTo(977.8193, 3),
 			d: expect.closeTo(977.8193, 3),
+		})
+	})
+
+	it("rates one player against a pair by the pair's average", () => {
+		const { ratings, deltas } = computeRatings({
+			matches: [
+				finishedMatch({
+					id: "m1",
+					playedAt: 1,
+					blue: ["a"],
+					orange: ["b", "c"],
+					scoreBlue: 10,
+					scoreOrange: 0,
+				}),
+			],
+		})
+
+		// Everyone starts at 1000, so the pair's average is 1000 and a win is expected half the time.
+		const gain = K * Math.log(11) * (1 - 1 / (1 + 10 ** 0))
+		expect(deltas.get("m1")?.get("a")).toBeCloseTo(gain, 6)
+		expect(Object.fromEntries(ratings)).toEqual({
+			a: expect.closeTo(1000 + gain, 6),
+			b: expect.closeTo(1000 - gain, 6),
+			c: expect.closeTo(1000 - gain, 6),
 		})
 	})
 

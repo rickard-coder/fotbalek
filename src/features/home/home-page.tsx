@@ -28,7 +28,7 @@ export const HomePage = () => {
 	const home = useQuery({
 		queryKey: ["home"],
 		queryFn: async () => {
-			const response = await api.api.home.$get()
+			const response = await api.api.home.$get({ query: { mode: "2v2" } })
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},

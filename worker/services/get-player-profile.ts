@@ -1,20 +1,24 @@
 import type { Db } from "../db/get-db"
 import { inPlayOrder, START_RATING } from "../domain/elo"
 import { initialsOf } from "../domain/initials"
-import { handicapRecord, playerStats } from "../domain/player-stats"
+import { playerStats } from "../domain/player-stats"
 import { positionStats, type Role } from "../domain/positions"
 import { Refusal } from "../refusal"
-import { loadRanking } from "./list-leaderboard"
+import { type LeagueInput, loadRanking } from "./list-leaderboard"
 
-type GetPlayerProfileParams = { db: Db; id: string }
+type GetPlayerProfileParams = LeagueInput & { db: Db; id: string }
 type PlayerRef = { playerId: string }
 
 const RECENT_LENGTH = 3
 
-export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
-	const { players, matches, ranked, ratings, deltas, rows } = await loadRanking(
-		{ db },
-	)
+export const getPlayerProfile = async ({
+	db,
+	id,
+	mode,
+}: GetPlayerProfileParams) => {
+	const { players, matches, leagues } = await loadRanking({ db })
+	const league = leagues[mode]
+	const { ratings, deltas, rows } = league
 	const found = players.find(
 		(candidate) => candidate.id === id && candidate.deletedAt === null,
 	)
@@ -28,7 +32,13 @@ export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
 		}))
 	const named = <Ref extends PlayerRef>(ref: Ref | null) =>
 		ref && { ...ref, name: names.get(ref.playerId)! }
-	const stats = playerStats({ playerId: id, matches: ranked, ratings, deltas })
+	const stats = playerStats({
+		playerId: id,
+		matches: league.matches,
+		ratings,
+		deltas,
+	})
+	// Recent matches span every league; each carries its mode.
 	const recent = inPlayOrder(matches)
 		.filter((played) => [...played.blue, ...played.orange].includes(id))
 		.slice(-RECENT_LENGTH)
@@ -37,14 +47,15 @@ export const getPlayerProfile = async ({ db, id }: GetPlayerProfileParams) => {
 		playerId: id,
 		name: found.name,
 		initials: initialsOf(found.name),
+		mode,
 		rank: rows.find((row) => row.playerId === id)?.rank ?? null,
+		leagueSize: rows.length,
 		rating: Math.round(ratings.get(id) ?? START_RATING),
 		...stats,
 		eloHistory: stats.eloHistory.map((rating) => Math.round(rating)),
 		bestTeammate: named(stats.bestTeammate),
 		toughestOpponent: named(stats.toughestOpponent),
-		handicap: handicapRecord({ playerId: id, matches }),
-		positions: positionStats({ playerId: id, matches: ranked }),
+		positions: positionStats({ playerId: id, matches: league.matches }),
 		recent: recent.map((played) => ({
 			id: played.id,
 			mode: played.mode,

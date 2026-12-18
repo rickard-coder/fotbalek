@@ -33,6 +33,7 @@ export const ProfilePage = () => {
 		queryFn: async () => {
 			const response = await api.api.players[":id"].profile.$get({
 				param: { id },
+				query: { mode: "2v2" },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
@@ -83,24 +84,6 @@ export const ProfilePage = () => {
 							value={formatScore(data.goalsFor, data.goalsAgainst)}
 						/>
 					</div>
-					{data.handicap && (
-						<p className="text-[13px] text-muted-foreground">
-							Zápasy 2 na 1 (mimo žebříček): {data.handicap.won}{" "}
-							{plural({
-								count: data.handicap.won,
-								one: "výhra",
-								few: "výhry",
-								many: "výher",
-							})}
-							, {data.handicap.lost}{" "}
-							{plural({
-								count: data.handicap.lost,
-								one: "prohra",
-								few: "prohry",
-								many: "proher",
-							})}
-						</p>
-					)}
 					<section className="rounded-xl border px-4 py-3.5 shadow-xs">
 						<div className="mb-2 flex items-baseline justify-between">
 							<h2 className="text-[15px] font-semibold">Vývoj ELO</h2>
@@ -120,9 +103,7 @@ export const ProfilePage = () => {
 							<EloChart history={data.eloHistory} played={data.played} />
 						) : (
 							<p className="py-6 text-center text-sm text-muted-foreground">
-								{data.handicap
-									? "Zatím žádný zápas do žebříčku."
-									: "Zatím žádný odehraný zápas."}
+								Zatím žádný odehraný zápas.
 							</p>
 						)}
 					</section>

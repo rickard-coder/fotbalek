@@ -2,7 +2,11 @@ import type { InferResponseType } from "hono/client"
 import type { api } from "@/lib/api"
 
 export type HomeData = InferResponseType<typeof api.api.home.$get, 200>
-export type LeaderboardRow = HomeData["leaderboard"][number]
+export type LeaderboardData = InferResponseType<
+	typeof api.api.leaderboard.$get,
+	200
+>
+export type LeaderboardRow = LeaderboardData["rows"][number]
 export type LiveList = InferResponseType<typeof api.api.live.$get, 200>
 export type LiveMatch = NonNullable<LiveList["running"]>
 export type PlayerProfile = InferResponseType<

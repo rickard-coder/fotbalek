@@ -26,7 +26,9 @@ export const EloHistoryPage = () => {
 	const history = useQuery({
 		queryKey: ["elo-history"],
 		queryFn: async () => {
-			const response = await api.api["elo-history"].$get()
+			const response = await api.api["elo-history"].$get({
+				query: { mode: "2v2" },
+			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},

@@ -54,18 +54,19 @@ beforeAll(async () => {
 })
 
 it("reuses the ranking until a change is logged", async () => {
-	const first = await listLeaderboard({ db })
+	const first = await listLeaderboard({ db, mode: "1v1" })
 	const cached = recordingDb()
 
-	const again = await listLeaderboard({ db: cached.db })
+	const again = await listLeaderboard({ db: cached.db, mode: "1v1" })
 	const cachedReads = await cached.rowsRead()
 	await insertFinished("late")
 	await logChange("late")
 	const fresh = recordingDb()
-	const updated = await listLeaderboard({ db: fresh.db })
+	const updated = await listLeaderboard({ db: fresh.db, mode: "1v1" })
 
 	expect(again).toEqual(first)
 	expect(cachedReads).toBeLessThanOrEqual(CACHED_READ_BUDGET)
 	expect(await fresh.rowsRead()).toBeGreaterThan(STORED)
-	expect(updated[0]).toMatchObject({ playerId: "p1", played: STORED + 1 })
+	expect(updated.matchCount).toBe(STORED + 1)
+	expect(updated.rows[0]).toMatchObject({ playerId: "p1", played: STORED + 1 })
 })

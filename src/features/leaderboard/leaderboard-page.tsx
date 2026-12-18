@@ -8,7 +8,9 @@ export const LeaderboardPage = () => {
 	const leaderboard = useQuery({
 		queryKey: ["leaderboard"],
 		queryFn: async () => {
-			const response = await api.api.leaderboard.$get()
+			const response = await api.api.leaderboard.$get({
+				query: { mode: "2v2" },
+			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
@@ -26,12 +28,12 @@ export const LeaderboardPage = () => {
 					{leaderboard.error.message}
 				</p>
 			)}
-			{leaderboard.data?.length === 0 && (
+			{leaderboard.data?.rows.length === 0 && (
 				<p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
 					Zatím nikdo neodehrál zápas.
 				</p>
 			)}
-			{leaderboard.data && <LeaderboardList rows={leaderboard.data} />}
+			{leaderboard.data && <LeaderboardList rows={leaderboard.data.rows} />}
 		</Card>
 	)
 }
