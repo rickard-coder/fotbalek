@@ -21,6 +21,18 @@ type EditMatchChangesParams = { match: MatchItem; form: EditForm }
 const same = (left: string[], right: string[]) =>
 	left.length === right.length && left.every((id, index) => id === right[index])
 
+type ListedTournamentIdParams = {
+	id: string | null
+	listed: { id: string }[] | undefined
+}
+
+// A deleted tournament is no longer listed, so its match shows in none; until
+// the list loads, the id stands.
+export const listedTournamentId = ({ id, listed }: ListedTournamentIdParams) =>
+	id === null || listed === undefined || listed.some((found) => found.id === id)
+		? id
+		: null
+
 export const originalMinutes = (durationMs: number | null) =>
 	durationMs === null ? "" : String(Math.round(durationMs / 60_000))
 

@@ -758,6 +758,45 @@ describe("2 na 1 and tournaments", () => {
 		})
 	})
 
+	it("treats a deleted tournament as none once the lineup changes", async () => {
+		const tournamentId = await createCup()
+		const id = await recorded({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+			tournamentId,
+		})
+		const deleted = await apiRequest({
+			path: `/api/tournaments/${tournamentId}`,
+			method: "DELETE",
+			cookie: admin.cookie,
+		})
+		expect(deleted.status).toBe(200)
+
+		const scoreOnly = await editMatch(id, { scoreOrange: 3, version: 1 })
+		const afterScore = await db
+			.select()
+			.from(match)
+			.where(eq(match.id, id))
+			.get()
+		const lineup = await editMatch(id, {
+			blue: [ids.Tereza, ids.Filip],
+			orange: [ids.Ondra, ids.Adam],
+			version: 2,
+		})
+
+		expect(scoreOnly.status).toBe(200)
+		expect(afterScore).toMatchObject({ tournamentId })
+		expect(lineup.status).toBe(200)
+		expect(
+			await db.select().from(match).where(eq(match.id, id)).get(),
+		).toMatchObject({
+			tournamentId: null,
+			stage: null,
+			blueEntrantId: null,
+			orangeEntrantId: null,
+		})
+	})
+
 	it("takes a match out of its tournament when it becomes 2 na 1", async () => {
 		const tournamentId = await createCup()
 		const id = await recorded({

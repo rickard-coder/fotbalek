@@ -1,5 +1,7 @@
+import { and, eq, isNull } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
+import { tournament } from "../db/schema"
 import { canChangeMatch } from "../domain/permissions"
 import { checkDuration, checkPlayedAt } from "../domain/played-at"
 import { sameMembers } from "../domain/same-members"
@@ -24,6 +26,18 @@ export const editMatchInput = recordMatchInput.partial().extend({
 
 export type EditMatchInput = z.infer<typeof editMatchInput>
 type EditMatchParams = EditMatchInput & { db: Db; actor: Acting; id: string }
+type ShownTournamentIdParams = { db: Db; id: string | null }
+
+// A deleted tournament keeps its matches until the purge; an edit sees them in none.
+const shownTournamentId = async ({ db, id }: ShownTournamentIdParams) => {
+	if (id === null) return null
+	const shown = await db
+		.select({ id: tournament.id })
+		.from(tournament)
+		.where(and(eq(tournament.id, id), isNull(tournament.deletedAt)))
+		.get()
+	return shown ? id : null
+}
 
 export const editMatch = async (params: EditMatchParams) => {
 	const { db, actor, id, version } = params
@@ -75,17 +89,22 @@ export const editMatch = async (params: EditMatchParams) => {
 				: seat,
 	)
 	checkSwaps({ ...scored, seats, swaps: scored.roleSwaps })
+	const storedTournamentId = await shownTournamentId({
+		db,
+		id: row.tournamentId,
+	})
 	const tournamentId =
-		params.tournamentId === undefined ? row.tournamentId : params.tournamentId
+		params.tournamentId === undefined ? storedTournamentId : params.tournamentId
+	const lineupChanged = !(
+		sameMembers({ left: blue, right: seated.blue }) &&
+		sameMembers({ left: orange, right: seated.orange })
+	)
+	// A new lineup is placed again, which takes a match of a deleted tournament out of it.
 	const replaced =
-		tournamentId !== row.tournamentId ||
+		tournamentId !== storedTournamentId ||
 		(params.blueEntrantId ?? row.blueEntrantId) !== row.blueEntrantId ||
 		(params.orangeEntrantId ?? row.orangeEntrantId) !== row.orangeEntrantId ||
-		(tournamentId !== null &&
-			!(
-				sameMembers({ left: blue, right: seated.blue }) &&
-				sameMembers({ left: orange, right: seated.orange })
-			))
+		(row.tournamentId !== null && lineupChanged)
 	const edited = {
 		...scored,
 		...(replaced
