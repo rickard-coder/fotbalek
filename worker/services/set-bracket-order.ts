@@ -3,12 +3,13 @@ import type { Db } from "../db/get-db"
 import { canRunTournament } from "../domain/permissions"
 import { sameMembers } from "../domain/same-members"
 import { Refusal } from "../refusal"
+import { idInput, MAX_ENTRANTS } from "./input-bounds"
 import { BRACKET_STARTED, loadTournament } from "./load-tournament"
 import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
 export const setBracketOrderInput = z.object({
-	entrantIds: z.array(z.string().min(1)),
+	entrantIds: z.array(idInput).max(MAX_ENTRANTS),
 })
 
 export type SetBracketOrderInput = z.infer<typeof setBracketOrderInput>

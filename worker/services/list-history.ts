@@ -10,11 +10,12 @@ import {
 	undoVerdict,
 } from "../history/undo-permission"
 import { versionKey, versionsOf } from "../history/versions-of"
+import { idInput } from "./input-bounds"
 import { olderThan } from "./older-than"
 
 export const listHistoryInput = z.object({
 	before: z.coerce.number().int().positive().optional(),
-	beforeId: z.string().min(1).optional(),
+	beforeId: idInput.optional(),
 })
 
 export type ListHistoryInput = z.infer<typeof listHistoryInput>

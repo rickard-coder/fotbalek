@@ -8,6 +8,7 @@ import { changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import type { MatchSnapshot } from "../history/snapshots"
 import { checkMatch, checkSwaps } from "./check-match"
+import { idInput, teamInput } from "./input-bounds"
 import type { Acting } from "./permit"
 import { placeInTournament } from "./place-in-tournament"
 import { planTournamentEdit } from "./plan-tournament-edit"
@@ -15,15 +16,15 @@ import { seatsOf } from "./seats-of"
 
 export const recordMatchInput = z.object({
 	mode: z.enum(match.mode.enumValues),
-	blue: z.array(z.string().min(1)),
-	orange: z.array(z.string().min(1)),
+	blue: teamInput,
+	orange: teamInput,
 	scoreBlue: z.number().int(),
 	scoreOrange: z.number().int(),
 	playedAt: z.number().int().optional(),
 	durationMinutes: z.number().int().positive().optional(),
-	tournamentId: z.string().min(1).optional(),
-	blueEntrantId: z.string().min(1).optional(),
-	orangeEntrantId: z.string().min(1).optional(),
+	tournamentId: idInput.optional(),
+	blueEntrantId: idInput.optional(),
+	orangeEntrantId: idInput.optional(),
 	roleSwaps: z
 		.array(
 			z.object({

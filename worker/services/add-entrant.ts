@@ -4,12 +4,13 @@ import { canRunTournament } from "../domain/permissions"
 import type { EntrantRow } from "../history/tournament-snapshot"
 import { Refusal } from "../refusal"
 import { checkEntrantPlayers } from "./check-entrant-players"
+import { teamInput } from "./input-bounds"
 import { BRACKET_STARTED, loadTournament } from "./load-tournament"
 import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
 export const addEntrantInput = z.object({
-	players: z.array(z.string().min(1)),
+	players: teamInput,
 })
 
 export type AddEntrantInput = z.infer<typeof addEntrantInput>

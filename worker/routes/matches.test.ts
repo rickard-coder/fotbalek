@@ -1411,3 +1411,73 @@ describe("who created it", () => {
 		expect(signedOut.tournament).not.toHaveProperty("createdBy")
 	})
 })
+
+describe("input bounds", () => {
+	const INVALID = { message: "Neplatný požadavek." }
+	const longId = "x".repeat(65)
+
+	const send = (path: string, method: string, body?: unknown) =>
+		apiRequest({ path, method, cookie: admin.cookie, body })
+
+	it("refuses oversized arrays", async () => {
+		const many = (count: number) =>
+			Array.from({ length: count }, (_, index) => `p${index}`)
+		const cup = await (
+			await send("/api/tournaments", "POST", {
+				name: "Meze",
+				format: "round_robin",
+				mode: "1v1",
+				entrants: [{ players: [ids.Tereza] }, { players: [ids.Ondra] }],
+			})
+		).json<{ id: string }>()
+
+		const responses = [
+			await recordMatch({ blue: many(3), orange: [ids.Ondra!] }),
+			await send("/api/tournaments", "POST", {
+				name: "Velký",
+				format: "round_robin",
+				mode: "1v1",
+				entrants: many(65).map((id) => ({ players: [id] })),
+			}),
+			await send(`/api/tournaments/${cup.id}/entrants`, "POST", {
+				players: many(3),
+			}),
+			await send(`/api/tournaments/${cup.id}/bracket-order`, "PUT", {
+				entrantIds: many(65),
+			}),
+		]
+
+		for (const response of responses) {
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual(INVALID)
+		}
+	})
+
+	it("refuses an overlong id, name or cursor", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		const responses = [
+			await recordMatch({ blue: [longId], orange: [ids.Ondra!] }),
+			await editMatch(id, { tournamentId: longId, version: 1 }),
+			await send("/api/players", "POST", { name: "E".repeat(201) }),
+			await send(`/api/players/${ids.Adam}`, "PATCH", {
+				name: "E".repeat(201),
+				version: 1,
+			}),
+			await send(`/api/players/${ids.Adam}/merge`, "POST", { intoId: longId }),
+			await send("/api/tournaments", "POST", {
+				name: "T".repeat(201),
+				format: "round_robin",
+				mode: "1v1",
+				entrants: [{ players: [ids.Tereza] }, { players: [ids.Ondra] }],
+			}),
+			await apiRequest({ path: `/api/matches?before=5&beforeId=${longId}` }),
+			await apiRequest({ path: `/api/history?before=5&beforeId=${longId}` }),
+		]
+
+		for (const response of responses) {
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual(INVALID)
+		}
+	})
+})

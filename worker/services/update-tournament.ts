@@ -5,12 +5,13 @@ import { canRunTournament } from "../domain/permissions"
 import { STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
 import { checkTournamentName } from "./check-tournament-name"
+import { nameInput } from "./input-bounds"
 import { loadTournament } from "./load-tournament"
 import { type Acting, permit } from "./permit"
 import { saveTournament } from "./save-tournament"
 
 export const updateTournamentInput = z.object({
-	name: z.string().trim().min(1).optional(),
+	name: nameInput.trim().min(1).optional(),
 	format: z.enum(tournament.format.enumValues).optional(),
 	version: z.number().int(),
 })

@@ -12,6 +12,7 @@ import { type MatchSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { checkMatch, checkSwaps } from "./check-match"
 import { getFinishedMatch } from "./get-finished-match"
+import { idInput } from "./input-bounds"
 import { type Acting, matchFactsOf, permit } from "./permit"
 import { placeInTournament } from "./place-in-tournament"
 import { planTournamentEdit } from "./plan-tournament-edit"
@@ -20,7 +21,7 @@ import { lineupOf, seatsOf } from "./seats-of"
 
 export const editMatchInput = recordMatchInput.partial().extend({
 	durationMinutes: z.number().int().positive().nullable().optional(),
-	tournamentId: z.string().min(1).nullable().optional(),
+	tournamentId: idInput.nullable().optional(),
 	version: z.number().int(),
 })
 

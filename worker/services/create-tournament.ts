@@ -6,12 +6,13 @@ import type { TournamentSnapshot } from "../history/tournament-snapshot"
 import { Refusal } from "../refusal"
 import { checkEntrantPlayers, TOO_FEW_ENTRANTS } from "./check-entrant-players"
 import { checkTournamentName } from "./check-tournament-name"
+import { MAX_ENTRANTS, nameInput, teamInput } from "./input-bounds"
 
 export const createTournamentInput = z.object({
-	name: z.string().trim().min(1),
+	name: nameInput.trim().min(1),
 	format: z.enum(tournament.format.enumValues),
 	mode: z.enum(tournament.mode.enumValues),
-	entrants: z.array(z.object({ players: z.array(z.string().min(1)) })),
+	entrants: z.array(z.object({ players: teamInput })).max(MAX_ENTRANTS),
 })
 
 export type CreateTournamentInput = z.infer<typeof createTournamentInput>

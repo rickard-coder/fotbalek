@@ -4,15 +4,16 @@ import type { Db } from "../db/get-db"
 import { change, match, matchPlayer, player } from "../db/schema"
 import { Refusal } from "../refusal"
 import { MATCH_MISSING } from "./get-finished-match"
+import { idInput } from "./input-bounds"
 import { olderThan } from "./older-than"
 
 export const listMatchesInput = z.object({
 	mode: z.enum(match.mode.enumValues).optional(),
-	tournamentId: z.string().min(1).optional(),
+	tournamentId: idInput.optional(),
 	tournament: z.literal("any").optional(),
 	before: z.coerce.number().int().positive().optional(),
 	beforeCreatedAt: z.coerce.number().int().nonnegative().optional(),
-	beforeId: z.string().min(1).optional(),
+	beforeId: idInput.optional(),
 })
 
 export type ListMatchesInput = z.infer<typeof listMatchesInput>
