@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
+import { SignInPrompt } from "@/components/sign-in-prompt"
 import { Button } from "@/components/ui/button"
 import {
 	Card,
@@ -30,9 +31,11 @@ export const AccountPage = () => {
 	}
 
 	if (!me.data) {
+		if (!me.isPending)
+			return <SignInPrompt text="Pro tuhle stránku se přihlas." />
 		return (
 			<p className="py-10 text-center text-sm text-muted-foreground">
-				{me.isPending ? "Načítám…" : "Pro tuhle stránku se přihlas."}
+				Načítám…
 			</p>
 		)
 	}

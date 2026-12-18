@@ -3,6 +3,7 @@ import { ArrowLeftRight, PenLine, Shuffle } from "lucide-react"
 import { useState } from "react"
 import { ActionsMenu } from "@/components/actions-menu"
 import { PageTitle } from "@/components/page-title"
+import { SignInPrompt } from "@/components/sign-in-prompt"
 import { Button } from "@/components/ui/button"
 import {
 	DropdownMenuItem,
@@ -39,11 +40,7 @@ export const NewMatchPage = () => {
 
 	if (me.isPending) return null
 	if (!me.data) {
-		return (
-			<p className="py-10 text-center text-sm text-muted-foreground">
-				Pro zahájení zápasu se přihlas.
-			</p>
-		)
+		return <SignInPrompt text="Pro zahájení zápasu se přihlas." />
 	}
 
 	const changeMode = (next: Mode) => {

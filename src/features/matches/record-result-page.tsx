@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { ActionsMenu } from "@/components/actions-menu"
 import { MoreOptions } from "@/components/more-options"
 import { PageTitle } from "@/components/page-title"
+import { SignInPrompt } from "@/components/sign-in-prompt"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { lastMode, rememberMode } from "@/features/match-setup/last-mode"
@@ -87,11 +88,7 @@ export const RecordResultPage = () => {
 
 	if (me.isPending) return null
 	if (!me.data) {
-		return (
-			<p className="py-10 text-center text-sm text-muted-foreground">
-				Pro zapsání výsledku se přihlas.
-			</p>
-		)
+		return <SignInPrompt text="Pro zapsání výsledku se přihlas." />
 	}
 
 	const changeMode = (next: Mode) => {

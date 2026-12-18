@@ -90,6 +90,7 @@ export const recordMatch = async (params: RecordMatchParams) => {
 		orange,
 		scoreBlue,
 		scoreOrange,
+		roleSwaps,
 	})
 	const tournamentPlan = await planTournamentEdit({
 		db,

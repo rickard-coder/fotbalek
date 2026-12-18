@@ -29,39 +29,7 @@ export const ScheduleLists = ({
 
 	return (
 		<section className="grid gap-x-8 gap-y-4 rounded-xl border bg-card px-5 py-4 shadow-xs sm:grid-cols-2">
-			<div className="flex flex-col">
-				<h2 className="mb-1.5 text-base font-semibold">Odehrané</h2>
-				{schedule.played.length === 0 && (
-					<p className="text-sm text-muted-foreground">Zatím nic.</p>
-				)}
-				{schedule.played.toReversed().map((played) => (
-					<div
-						key={played.matchId}
-						className="flex h-11 items-center justify-between gap-2 border-t border-muted"
-					>
-						<span
-							className={cn(
-								"truncate",
-								played.scoreBlue > played.scoreOrange && "font-semibold",
-							)}
-						>
-							{played.blue.label}
-						</span>
-						<span className="shrink-0 font-mono font-semibold">
-							{played.scoreBlue}:{played.scoreOrange}
-						</span>
-						<span
-							className={cn(
-								"truncate text-right",
-								played.scoreOrange > played.scoreBlue && "font-semibold",
-							)}
-						>
-							{played.orange.label}
-						</span>
-					</div>
-				))}
-			</div>
-			<div className="flex flex-col">
+			<div className="flex min-w-0 flex-col">
 				<h2 className="mb-1.5 text-base font-semibold">Zbývá hrát</h2>
 				{schedule.upcoming.length === 0 && (
 					<p className="text-sm text-muted-foreground">Nic nezbývá.</p>
@@ -69,9 +37,9 @@ export const ScheduleLists = ({
 				{upcoming.map((pairing) => (
 					<div
 						key={`${pairing.blue.entrantId}-${pairing.orange.entrantId}`}
-						className="flex min-h-11 items-center justify-between gap-2 border-t border-muted"
+						className="flex min-h-11 items-center justify-between gap-2 border-t border-muted py-1.5"
 					>
-						<span className="min-w-0">
+						<span className="min-w-0 break-words">
 							{pairing.blue.label}{" "}
 							<span className="text-muted-foreground">vs</span>{" "}
 							{pairing.orange.label}
@@ -104,6 +72,38 @@ export const ScheduleLists = ({
 						a další {hidden}
 					</Button>
 				)}
+			</div>
+			<div className="flex min-w-0 flex-col">
+				<h2 className="mb-1.5 text-base font-semibold">Odehrané</h2>
+				{schedule.played.length === 0 && (
+					<p className="text-sm text-muted-foreground">Zatím nic.</p>
+				)}
+				{schedule.played.toReversed().map((played) => (
+					<div
+						key={played.matchId}
+						className="flex min-h-11 items-center justify-between gap-2 border-t border-muted py-1.5"
+					>
+						<span
+							className={cn(
+								"min-w-0 flex-1 break-words",
+								played.scoreBlue > played.scoreOrange && "font-semibold",
+							)}
+						>
+							{played.blue.label}
+						</span>
+						<span className="shrink-0 font-mono font-semibold">
+							{played.scoreBlue}:{played.scoreOrange}
+						</span>
+						<span
+							className={cn(
+								"min-w-0 flex-1 break-words text-right",
+								played.scoreOrange > played.scoreBlue && "font-semibold",
+							)}
+						>
+							{played.orange.label}
+						</span>
+					</div>
+				))}
 			</div>
 		</section>
 	)

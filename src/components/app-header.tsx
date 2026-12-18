@@ -1,38 +1,15 @@
-import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { LogIn, Moon, Sun } from "lucide-react"
-import { useId } from "react"
-import { toast } from "sonner"
+import { Moon, Sun } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { authClient } from "@/lib/auth-client"
 import { initialsOf } from "@/lib/initials"
 import { useTheme } from "@/lib/theme"
 import { useMe } from "@/lib/use-me"
 import { AppNav } from "./app-nav"
-
-const NO_PASSKEY = "Nemáš účet nebo passkey? Potřebuješ pozvánku od kolegy."
+import { SignInMenu } from "./sign-in-menu"
 
 export const AppHeader = () => {
 	const { theme, toggle } = useTheme()
 	const me = useMe()
-	const hintId = useId()
-	const queryClient = useQueryClient()
-
-	const signIn = async () => {
-		const result = await authClient.signIn.passkey().catch(() => null)
-		if (!result || result.error) {
-			toast.error(NO_PASSKEY)
-			return
-		}
-		await queryClient.invalidateQueries({ queryKey: ["me"] })
-	}
 
 	return (
 		<header className="flex items-center justify-between border-b py-2.5 pr-3 pl-5">
@@ -87,29 +64,7 @@ export const AppHeader = () => {
 						</span>
 					</Link>
 				) : (
-					me.isSuccess && (
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button variant="outline">
-									<LogIn />
-									Přihlásit
-								</Button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end" className="w-64">
-								<DropdownMenuItem onSelect={signIn} aria-describedby={hintId}>
-									<LogIn />
-									Přihlásit passkeyem
-								</DropdownMenuItem>
-								<DropdownMenuSeparator />
-								<p
-									id={hintId}
-									className="px-2 py-1.5 text-xs text-muted-foreground"
-								>
-									Nemáš účet? Otevři pozvánku, kterou ti poslal kolega.
-								</p>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					)
+					me.isSuccess && <SignInMenu />
 				)}
 			</div>
 		</header>

@@ -101,7 +101,7 @@ beforeAll(async () => {
 	await applyTestMigrations()
 	admin = await signInAdmin()
 	for (const name of [
-		"Adam Malý",
+		"Adam",
 		"Bára",
 		"Cyril",
 		"Dana",

@@ -36,6 +36,12 @@ export const BracketView = ({
 		setPicked(null)
 	}
 
+	// A first-round slot with one entrant, who goes through without a match.
+	const byeOf = (slot: Slot) =>
+		slot.round === 1 && (slot.a === null) !== (slot.b === null)
+			? (slot.a ?? slot.b)
+			: null
+
 	const nameOf = (slot: Slot, side: "a" | "b") => {
 		const id = slot[side]
 		if (id)
@@ -61,88 +67,131 @@ export const BracketView = ({
 					{rounds.map(({ round, slots }) => (
 						<div
 							key={round}
-							className="flex w-44 flex-col justify-around gap-4"
+							className="flex w-48 flex-col justify-around gap-4"
 						>
-							{slots.map((slot) => (
-								<div key={slot.slot} className="flex flex-col gap-1">
-									<span className="text-[11px] font-medium text-muted-foreground uppercase">
-										{slotName({
-											round,
-											rounds: rounds.length,
-											slot: slot.slot,
-											slotCount: slots.length,
-										})}
-									</span>
-									<div
-										className={cn(
-											"rounded-lg border",
-											round === rounds.length && "border-primary",
-										)}
-									>
-										{(["a", "b"] as const).map((side) => {
-											const entry = nameOf(slot, side)
-											const won = entry.id !== null && slot.winner === entry.id
-											const score = side === "a" ? slot.scoreA : slot.scoreB
-											const content = (
-												<>
-													{entry.seed > 0 && (
-														<span className="font-mono text-muted-foreground">
-															{entry.seed}
-														</span>
-													)}
-													<span
-														className={cn(
-															"min-w-0 truncate",
-															entry.id === null
-																? "text-muted-foreground"
-																: won
-																	? "font-semibold"
-																	: "font-medium",
+							{slots.map((slot) => {
+								const bye = byeOf(slot)
+								if (bye !== null) {
+									const className = cn(
+										"flex w-full items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-left text-sm",
+										bye === picked && "bg-muted",
+									)
+									const content = (
+										<>
+											<span className="font-mono text-muted-foreground">
+												{seeds.indexOf(bye) + 1}
+											</span>
+											<span
+												className="min-w-0 truncate font-medium"
+												title={labels.get(bye)}
+											>
+												{labels.get(bye) ?? "?"}
+											</span>
+											<span className="shrink-0 text-xs text-muted-foreground">
+												· volný los
+											</span>
+										</>
+									)
+									return editable ? (
+										<button
+											key={slot.slot}
+											type="button"
+											aria-pressed={bye === picked}
+											className={className}
+											onClick={() => choose(bye)}
+										>
+											{content}
+										</button>
+									) : (
+										<div key={slot.slot} className={className}>
+											{content}
+										</div>
+									)
+								}
+								return (
+									<div key={slot.slot} className="flex flex-col gap-1">
+										<span className="text-[11px] font-medium text-muted-foreground uppercase">
+											{slotName({
+												round,
+												rounds: rounds.length,
+												slot: slot.slot,
+												slotCount: slots.length,
+											})}
+										</span>
+										<div
+											className={cn(
+												"rounded-lg border",
+												round === rounds.length && "border-primary",
+											)}
+										>
+											{(["a", "b"] as const).map((side) => {
+												const entry = nameOf(slot, side)
+												const won =
+													entry.id !== null && slot.winner === entry.id
+												const score = side === "a" ? slot.scoreA : slot.scoreB
+												const content = (
+													<>
+														{entry.seed > 0 && (
+															<span className="font-mono text-muted-foreground">
+																{entry.seed}
+															</span>
 														)}
-													>
-														{entry.text}
-													</span>
-													{score !== null && (
 														<span
 															className={cn(
-																"ml-auto font-mono",
-																won && "font-semibold",
+																"min-w-0 truncate",
+																entry.id === null
+																	? "text-muted-foreground"
+																	: won
+																		? "font-semibold"
+																		: "font-medium",
 															)}
 														>
-															{score}
+															{entry.text}
 														</span>
-													)}
-												</>
-											)
-											const className = cn(
-												"flex w-full items-center gap-2 px-2.5 py-2 text-left",
-												side === "b" && "border-t border-muted",
-												entry.id !== null && entry.id === picked && "bg-muted",
-											)
-											return editable && round === 1 && entry.id ? (
-												<button
-													key={side}
-													type="button"
-													aria-pressed={entry.id === picked}
-													className={className}
-													onClick={() => choose(entry.id)}
-												>
-													{content}
-												</button>
-											) : (
-												<div key={side} className={className}>
-													{content}
-												</div>
-											)
-										})}
+														{score !== null && (
+															<span
+																className={cn(
+																	"ml-auto font-mono",
+																	won && "font-semibold",
+																)}
+															>
+																{score}
+															</span>
+														)}
+													</>
+												)
+												const className = cn(
+													"flex w-full items-center gap-2 px-2.5 py-2 text-left",
+													side === "b" && "border-t border-muted",
+													entry.id !== null &&
+														entry.id === picked &&
+														"bg-muted",
+												)
+												return editable && round === 1 && entry.id ? (
+													<button
+														key={side}
+														type="button"
+														aria-pressed={entry.id === picked}
+														className={className}
+														onClick={() => choose(entry.id)}
+													>
+														{content}
+													</button>
+												) : (
+													<div key={side} className={className}>
+														{content}
+													</div>
+												)
+											})}
+										</div>
+										{slot.walkover && (
+											<span className="text-[11px] text-muted-foreground">
+												skreč
+											</span>
+										)}
 									</div>
-									{slot.walkover && (
-										<span className="text-[11px] text-muted-foreground">
-											skreč
-										</span>
-									)}
-								</div>
-							))}
+								)
+							})}
 						</div>
 					))}
 				</div>

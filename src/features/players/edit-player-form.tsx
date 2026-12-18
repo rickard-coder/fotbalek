@@ -27,6 +27,9 @@ import { mayEditPlayer } from "@/lib/permissions"
 import { useMe } from "@/lib/use-me"
 import { useUndoChange } from "@/lib/use-undo-change"
 
+// The rename went through, the merge after it did not.
+class PartlySaved extends Error {}
+
 type EditPlayerFormProps = {
 	player: PlayerListItem
 	players: PlayerListItem[]
@@ -41,28 +44,45 @@ export const EditPlayerForm = ({
 	const queryClient = useQueryClient()
 	const undo = useUndoChange()
 	const [name, setName] = useState(player.name)
+	// The name and version on the server, so a retry after a failed merge
+	// doesn't send the rename again.
+	const [saved, setSaved] = useState({
+		name: player.name,
+		version: player.version,
+	})
 	const me = useMe()
 	const [intoId, setIntoId] = useState("")
 	const [confirmingDelete, setConfirmingDelete] = useState(false)
 	const target = players.find((other) => other.id === intoId)
 	const trimmed = name.trim()
-	const renamed = trimmed !== "" && trimmed !== player.name
+	const renamed = trimmed !== "" && trimmed !== saved.name
 
+	// The rename goes first: a merge hides the player, so nothing can be
+	// renamed after it.
 	const save = useMutation({
 		mutationFn: async () => {
 			if (renamed) {
 				const response = await api.api.players[":id"].$patch({
 					param: { id: player.id },
-					json: { name: trimmed, version: player.version },
+					json: { name: trimmed, version: saved.version },
 				})
 				if (!response.ok) throw await failure(response)
+				const result = await response.json()
+				setSaved({ name: result.name, version: result.version })
+				setName(result.name)
 			}
 			if (intoId) {
 				const response = await api.api.players[":id"].merge.$post({
 					param: { id: player.id },
 					json: { intoId },
 				})
-				if (!response.ok) throw await failure(response)
+				if (!response.ok) {
+					const error = await failure(response)
+					if (!renamed) throw error
+					throw new PartlySaved(
+						`Jméno uloženo, sloučení se nepovedlo: ${error.message}`,
+					)
+				}
 			}
 		},
 		onSuccess: async () => {
@@ -73,7 +93,9 @@ export const EditPlayerForm = ({
 			onDone()
 		},
 		onError: async (error) => {
-			await queryClient.invalidateQueries({ queryKey: ["players"] })
+			await queryClient.invalidateQueries(
+				error instanceof PartlySaved ? undefined : { queryKey: ["players"] },
+			)
 			toast.error(error.message)
 		},
 	})

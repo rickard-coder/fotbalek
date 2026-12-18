@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers"
-import { and, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
 	apiRequest,
@@ -745,5 +745,180 @@ describe("delete", () => {
 
 		expect(response.status).toBe(404)
 		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+	})
+})
+
+describe("look-alike names", () => {
+	const named = (name: string) =>
+		apiRequest({
+			path: "/api/players",
+			method: "POST",
+			cookie: admin.cookie,
+			body: { name },
+		})
+
+	it("refuses a name that only reads like an existing one", async () => {
+		await createPlayer("Eva")
+
+		for (const name of [
+			"Eva\u{200B}",
+			"Eva\u{0}",
+			"\u{FF25}\u{FF56}\u{FF41}",
+		]) {
+			const response = await named(name)
+
+			expect(response.status).toBe(409)
+			expect(await response.json()).toEqual({
+				message: "Hráč „Eva“ už existuje.",
+			})
+		}
+	})
+
+	it("strips a right-to-left override, so the name shows as typed", async () => {
+		const response = await named("\u{202E}avE")
+
+		expect(response.status).toBe(201)
+		expect(await response.json()).toMatchObject({ name: "avE" })
+	})
+
+	it("refuses renaming to a look-alike of another player", async () => {
+		await createPlayer("Olga")
+		const other = await createPlayer("Olina")
+
+		const response = await apiRequest({
+			path: `/api/players/${other.id}`,
+			method: "PATCH",
+			cookie: admin.cookie,
+			body: { name: "\u{FF2F}lga", version: 1 },
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({
+			message: "Hráč „Olga“ už existuje.",
+		})
+	})
+
+	it("refuses a stored name that hides an invisible character", async () => {
+		const stored = await createPlayer("Hana")
+		await db
+			.update(player)
+			.set({ name: "Hana\u{200B}", nameKey: "hana\u{200B}" })
+			.where(eq(player.id, stored.id))
+
+		const response = await named("Hana")
+
+		expect(response.status).toBe(409)
+	})
+
+	it("keeps an emoji name byte for byte", async () => {
+		const name = "Transhonza \u{1FAC3}\u{1F468}\u{200D}\u{1F37C}"
+
+		const created = await createPlayer(name)
+
+		expect(created.name).toBe(name)
+		expect((await playerRow(created.id))?.name).toBe(name)
+	})
+
+	it("still tells names apart by their diacritics", async () => {
+		// The rename tests above already turned Terka into Tereza.
+		await named("Tereza")
+
+		const accented = await named("Terezá")
+
+		expect(accented.status).toBe(201)
+		const names = (await listPlayers()).map((listed) => listed.name)
+		expect(names).toEqual(expect.arrayContaining(["Tereza", "Terezá"]))
+	})
+})
+
+describe("namesakes", () => {
+	const latestSummary = async (entityId: string) =>
+		(
+			await db
+				.select({ summary: change.summary })
+				.from(change)
+				.where(eq(change.entityId, entityId))
+				.orderBy(desc(change.at), desc(change.id))
+		)[0]?.summary
+
+	const labelsOf = async (tournamentId: string) =>
+		(
+			await (
+				await apiRequest({ path: `/api/tournaments/${tournamentId}` })
+			).json<{ entrants: { label: string }[] }>()
+		).entrants.map(({ label }) => label)
+
+	it("labels tournament entrants so namesakes can be told apart", async () => {
+		const [novak, martinek, iva, petr, kos, jana] = await Promise.all(
+			[
+				"Honza Novák",
+				"Honza Martinek",
+				"Iva Malá",
+				"Petr Dvořák",
+				"Honza Kos",
+				"Jana Bílá",
+			].map(createPlayer),
+		)
+
+		const singles = await knockout("Pohár jmenovců", [novak.id, martinek.id])
+		const pairs = await sent("/api/tournaments", {
+			name: "Dvojice jmenovců",
+			format: "round_robin",
+			mode: "2v2",
+			entrants: [
+				{ players: [novak.id, iva.id] },
+				{ players: [martinek.id, petr.id] },
+			],
+		})
+		await sent(`/api/tournaments/${pairs.id}/entrants`, {
+			players: [kos.id, jana.id],
+		})
+
+		expect(await labelsOf(singles)).toEqual(["Honza Novák", "Honza Martinek"])
+		expect(await labelsOf(pairs.id)).toEqual([
+			"Honza N. & Iva",
+			"Honza M. & Petr",
+			"Honza K. & Jana",
+		])
+		expect(await latestSummary(pairs.id)).toBe(
+			"Turnaj Dvojice jmenovců: přidán Honza K. & Jana",
+		)
+	})
+
+	it("tells namesakes apart in the history", async () => {
+		const [nemec, svoboda] = await Promise.all(
+			["Ota Němec", "Ota Svoboda"].map(createPlayer),
+		)
+
+		const recorded = await sent("/api/matches", {
+			mode: "1v1",
+			blue: [nemec.id],
+			orange: [svoboda.id],
+			scoreBlue: 10,
+			scoreOrange: 5,
+		})
+
+		expect(await latestSummary(recorded.id)).toBe(
+			"Zapsán zápas Ota N. 10:5 Ota S.",
+		)
+	})
+
+	it("lists a pair Obrana first in the positions it finished in", async () => {
+		const [ondra, evka, rudolf] = await Promise.all(
+			["Ondra Hrubý", "Evka Tichá", "Rudolf"].map(createPlayer),
+		)
+
+		const recorded = await sent("/api/matches", {
+			mode: "2v1",
+			blue: [ondra.id, evka.id],
+			orange: [rudolf.id],
+			scoreBlue: 10,
+			scoreOrange: 4,
+			roleSwaps: [{ side: "blue", scoreBlue: 3, scoreOrange: 2 }],
+		})
+
+		expect(await latestSummary(recorded.id)).toBe(
+			"Zapsán zápas Evka & Ondra 10:4 Rudolf",
+		)
 	})
 })

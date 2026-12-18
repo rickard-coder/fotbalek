@@ -9,9 +9,9 @@ import { api, failure } from "@/lib/api"
 import { formatPercent } from "@/lib/format"
 import { useLeague } from "@/lib/league"
 import { MATCH_MODES, modeLabel } from "@/lib/modes"
-import { plural } from "@/lib/plural"
 import { cn } from "@/lib/utils"
 import { EloChart } from "./elo-chart"
+import { lastMatchesLabel } from "./last-matches"
 import { leagueSummary } from "./league-summary"
 import { LengthStats } from "./length-stats"
 import { PositionStats } from "./position-stats"
@@ -128,13 +128,7 @@ export const ProfilePage = () => {
 								<div className="mb-2 flex items-baseline justify-between">
 									<h2 className="text-[15px] font-semibold">Vývoj ELO</h2>
 									<span className="text-xs text-muted-foreground">
-										posledních {data.eloHistory.length}{" "}
-										{plural({
-											count: data.eloHistory.length,
-											one: "zápas",
-											few: "zápasy",
-											many: "zápasů",
-										})}
+										{lastMatchesLabel(data.eloHistory.length)}
 									</span>
 								</div>
 								<EloChart history={data.eloHistory} played={data.played} />

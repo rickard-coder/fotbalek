@@ -1,4 +1,4 @@
-import { firstNames } from "./first-names"
+import { sideNames } from "./first-names"
 
 type MatchSummaryParams = {
 	blue: string[]
@@ -12,5 +12,7 @@ export const matchSummary = ({
 	orange,
 	scoreBlue,
 	scoreOrange,
-}: MatchSummaryParams) =>
-	`${firstNames(blue)} ${scoreBlue}:${scoreOrange} ${firstNames(orange)}`
+}: MatchSummaryParams) => {
+	const names = sideNames({ blue, orange })
+	return `${names.blue} ${scoreBlue}:${scoreOrange} ${names.orange}`
+}

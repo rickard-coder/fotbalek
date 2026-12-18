@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "@tanstack/react-router"
+import { SignInPrompt } from "@/components/sign-in-prompt"
 import { ApiError, api, failure } from "@/lib/api"
 import { matchVerdict } from "@/lib/permissions"
 import { useMe } from "@/lib/use-me"
@@ -20,11 +21,7 @@ export const EditMatchPage = () => {
 
 	if (me.isPending || query.isPending) return null
 	if (!me.data) {
-		return (
-			<p className="py-10 text-center text-sm text-muted-foreground">
-				Pro úpravu zápasu se přihlas.
-			</p>
-		)
+		return <SignInPrompt text="Pro úpravu zápasu se přihlas." />
 	}
 	if (query.isError) {
 		const missing =
