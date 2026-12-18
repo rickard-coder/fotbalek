@@ -99,6 +99,9 @@ export const LivePage = () => {
 		match[side].some((seat) => seat.role !== null),
 	)
 	const seatNames = (seats: typeof match.blue) => seats.map((seat) => seat.name)
+	// A tournament match goes back to its tournament; a rematch would be outside it.
+	const { tournament } = match
+	const offersRematch = signedIn && tournament === null
 
 	return (
 		<>
@@ -144,6 +147,16 @@ export const LivePage = () => {
 					</ActionsMenu>
 				)}
 			</PageTitle>
+			{tournament && (
+				<Link
+					to="/turnaje/$id"
+					params={{ id: tournament.id }}
+					className="-mt-2 inline-flex min-w-0 items-center gap-1.5 self-start text-[13px] font-medium text-muted-foreground underline-offset-4 hover:underline"
+				>
+					<Trophy className="size-3.5 shrink-0" aria-hidden="true" />
+					<span className="truncate">{tournament.name}</span>
+				</Link>
+			)}
 			<ScorePanel
 				side="blue"
 				seats={match.blue}
@@ -177,7 +190,14 @@ export const LivePage = () => {
 						})}
 					</span>
 					<div className="grid grid-cols-2 gap-2">
-						{signedIn && (
+						{tournament && (
+							<Button asChild className="h-11">
+								<Link to="/turnaje/$id" params={{ id: tournament.id }}>
+									Zpět na turnaj
+								</Link>
+							</Button>
+						)}
+						{offersRematch && (
 							<Button
 								className="h-11"
 								disabled={rematch.isPending}
@@ -195,7 +215,9 @@ export const LivePage = () => {
 						<Button
 							asChild
 							variant="outline"
-							className={signedIn ? "h-11" : "col-span-2 h-11"}
+							className={
+								tournament || offersRematch ? "h-11" : "col-span-2 h-11"
+							}
 						>
 							<Link to="/">Zpět na přehled</Link>
 						</Button>

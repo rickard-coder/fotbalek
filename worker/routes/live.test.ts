@@ -1419,3 +1419,49 @@ describe("taking back the winning goal", () => {
 		expect(await matchRow(first)).toMatchObject({ status: "finished" })
 	})
 })
+
+describe("a tournament match", () => {
+	it("names its tournament, until the tournament is deleted", async () => {
+		const created = await apiRequest({
+			path: "/api/tournaments",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				name: "Jarní pohár",
+				format: "knockout",
+				mode: "1v1",
+				entrants: [{ players: [ids.Filip] }, { players: [ids.Adam] }],
+			},
+		})
+		const { id: tournamentId } = await created.json<{ id: string }>()
+		const startedIn = await apiRequest({
+			path: "/api/live",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				mode: "1v1",
+				blue: [ids.Filip],
+				orange: [ids.Adam],
+				tournamentId,
+			},
+		})
+		const loose = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+
+		expect(startedIn.status).toBe(201)
+		const { id } = await startedIn.json<{ id: string }>()
+		const read = await apiRequest({ path: `/api/live/${id}` })
+		expect(await read.json()).toMatchObject({
+			tournament: { id: tournamentId, name: "Jarní pohár" },
+		})
+		const looseRead = await apiRequest({ path: `/api/live/${loose}` })
+		expect(await looseRead.json()).toMatchObject({ tournament: null })
+
+		await apiRequest({
+			path: `/api/tournaments/${tournamentId}`,
+			method: "DELETE",
+			cookie: admin.cookie,
+		})
+		const afterDelete = await apiRequest({ path: `/api/live/${id}` })
+		expect(await afterDelete.json()).toMatchObject({ tournament: null })
+	})
+})
