@@ -12,32 +12,39 @@ import {
 import { Button } from "@/components/ui/button"
 
 type CancelMatchDialogProps = {
-	disabled: boolean
+	disabled?: boolean
 	label?: string
 	ariaLabel?: string
 	compact?: boolean
+	// Given, the dialog is opened from elsewhere (a ⋯ menu) and shows no button.
+	open?: boolean
+	onOpenChange?: (open: boolean) => void
 	onConfirm: () => void
 }
 
 export const CancelMatchDialog = ({
-	disabled,
+	disabled = false,
 	label = "Zrušit zápas",
 	ariaLabel,
 	compact = false,
+	open,
+	onOpenChange,
 	onConfirm,
 }: CancelMatchDialogProps) => (
-	<AlertDialog>
-		<AlertDialogTrigger asChild>
-			<Button
-				variant="ghost"
-				aria-label={ariaLabel}
-				size={compact ? "sm" : "default"}
-				className={compact ? "text-destructive" : "h-11 text-destructive"}
-				disabled={disabled}
-			>
-				{label}
-			</Button>
-		</AlertDialogTrigger>
+	<AlertDialog open={open} onOpenChange={onOpenChange}>
+		{open === undefined && (
+			<AlertDialogTrigger asChild>
+				<Button
+					variant="ghost"
+					aria-label={ariaLabel}
+					size={compact ? "sm" : "default"}
+					className={compact ? "text-destructive" : "h-11 text-destructive"}
+					disabled={disabled}
+				>
+					{label}
+				</Button>
+			</AlertDialogTrigger>
+		)}
 		<AlertDialogContent>
 			<AlertDialogHeader>
 				<AlertDialogTitle>Zrušit rozehraný zápas?</AlertDialogTitle>
