@@ -902,4 +902,23 @@ describe("namesakes", () => {
 			"Zapsán zápas Ota N. 10:5 Ota S.",
 		)
 	})
+
+	it("lists a pair Obrana first in the positions it finished in", async () => {
+		const [ondra, evka, rudolf] = await Promise.all(
+			["Ondra Hrubý", "Evka Tichá", "Rudolf"].map(createPlayer),
+		)
+
+		const recorded = await sent("/api/matches", {
+			mode: "2v1",
+			blue: [ondra.id, evka.id],
+			orange: [rudolf.id],
+			scoreBlue: 10,
+			scoreOrange: 4,
+			roleSwaps: [{ side: "blue", scoreBlue: 3, scoreOrange: 2 }],
+		})
+
+		expect(await latestSummary(recorded.id)).toBe(
+			"Zapsán zápas Evka & Ondra 10:4 Rudolf",
+		)
+	})
 })
