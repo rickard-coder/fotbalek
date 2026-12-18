@@ -15,3 +15,8 @@ it("upper-cases Czech letters", () => {
 	expect(initialsOf("šárka čermáková")).toBe("ŠČ")
 	expect(initialsOf("ťuk")).toBe("ŤU")
 })
+
+it("keeps an emoji whole instead of splitting it", () => {
+	expect(initialsOf("Transhonza 🫃👨‍🍼")).toBe("T🫃")
+	expect(initialsOf("🍺")).toBe("🍺")
+})

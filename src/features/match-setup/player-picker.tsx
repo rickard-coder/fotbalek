@@ -129,6 +129,7 @@ export const PlayerPicker = ({
 				}}
 				onKeyDown={onKeyDown}
 				onFocus={() => setOpen(true)}
+				onClick={() => setOpen(true)}
 				onBlur={() => setOpen(false)}
 			/>
 			<p
