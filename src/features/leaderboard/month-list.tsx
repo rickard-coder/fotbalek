@@ -21,7 +21,7 @@ export const MonthList = ({ rows }: MonthListProps) => (
 					{signedGain(row.gain)}
 				</span>
 				<span className="h-4 text-xs leading-4 text-muted-foreground tabular-nums">
-					{row.rating} ELO
+					ELO {row.rating}
 				</span>
 			</RankedRow>
 		))}
