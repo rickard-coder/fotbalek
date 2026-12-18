@@ -9,19 +9,63 @@ import {
 import { matchFactsOf, withAccount } from "../services/permit"
 import type { Snapshot } from "./snapshots"
 
-type ChangeFacts = {
+// What the undo rule reads from one side of a change, so a list of changes
+// need not load whole snapshots. A player's ids are the seats a merge moved.
+export type SnapshotFacts =
+	| {
+			entity: "match"
+			createdBy: string
+			playedAt: number
+			playerIds: string[]
+	  }
+	| { entity: "tournament"; createdBy: string }
+	| { entity: "player"; playerIds: string[] }
+
+export type ChangeFacts = {
+	entity: string
+	entityId: string
+	before: SnapshotFacts | null
+	after: SnapshotFacts | null
+}
+
+type StoredChange = {
 	entity: string
 	entityId: string
 	before: unknown
 	after: unknown
 }
 
+export const snapshotFacts = (
+	snapshot: Snapshot | null,
+): SnapshotFacts | null => {
+	if (snapshot === null) return null
+	if (snapshot.entity === "match") {
+		return { entity: "match", ...matchFactsOf(snapshot) }
+	}
+	if (snapshot.entity === "tournament") {
+		return {
+			entity: "tournament",
+			createdBy: snapshot.rows.tournament[0].createdBy,
+		}
+	}
+	return {
+		entity: "player",
+		playerIds: (snapshot.rows.matchPlayer ?? []).map((seat) => seat.playerId),
+	}
+}
+
+// Only match, player and tournament changes store snapshots; the rest have none.
+export const changeFactsOf = (row: StoredChange): ChangeFacts => ({
+	entity: row.entity,
+	entityId: row.entityId,
+	before: snapshotFacts(row.before as Snapshot | null),
+	after: snapshotFacts(row.after as Snapshot | null),
+})
+
 const ALLOW = { ok: true } as const
 
-const snapshotsOf = (row: ChangeFacts) =>
-	[row.before, row.after].filter(
-		(snapshot): snapshot is Snapshot => snapshot !== null,
-	)
+const factsOf = (row: ChangeFacts) =>
+	[row.before, row.after].filter((facts) => facts !== null)
 
 // A merge moves seats from one player to another, so both appear in its seat rows.
 const playerIdsOf = (row: ChangeFacts) =>
@@ -29,10 +73,8 @@ const playerIdsOf = (row: ChangeFacts) =>
 		? [
 				...new Set([
 					row.entityId,
-					...snapshotsOf(row).flatMap((snapshot) =>
-						snapshot.entity === "player"
-							? (snapshot.rows.matchPlayer ?? []).map((seat) => seat.playerId)
-							: [],
+					...factsOf(row).flatMap((facts) =>
+						facts.entity === "player" ? facts.playerIds : [],
 					),
 				]),
 			]
@@ -52,14 +94,12 @@ export const undoVerdict = ({
 	accounts,
 	now,
 }: UndoVerdictParams): Verdict => {
-	const verdicts: Verdict[] = snapshotsOf(row).flatMap((snapshot) => {
-		if (snapshot.entity === "match") {
-			return [canChangeMatch({ viewer, match: matchFactsOf(snapshot), now })]
+	const verdicts: Verdict[] = factsOf(row).flatMap((facts) => {
+		if (facts.entity === "match") {
+			return [canChangeMatch({ viewer, match: facts, now })]
 		}
-		if (snapshot.entity === "tournament") {
-			return [
-				canRunTournament({ viewer, tournament: snapshot.rows.tournament[0] }),
-			]
+		if (facts.entity === "tournament") {
+			return [canRunTournament({ viewer, tournament: facts })]
 		}
 		return []
 	})

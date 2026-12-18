@@ -54,5 +54,5 @@ export const scoreGoal = async (params: ScoreGoalParams) => {
 		.returning({ scoreBlue: match.scoreBlue, scoreOrange: match.scoreOrange })
 	if (!scored) return refuseGoal({ db, actor, id })
 	if (hasWinner(scored)) await finishWonMatch({ db, actor, id })
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }

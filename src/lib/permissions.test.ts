@@ -9,7 +9,7 @@ import {
 const eva = { id: "u-eva", playerId: "p-eva", role: "member" as const }
 const seat = (id: string) => ({ id, name: id })
 const match = {
-	createdBy: "u-admin",
+	mine: false,
 	playedAt: Date.now(),
 	blue: [seat("p-eva")],
 	orange: [seat("p-guest")],
@@ -22,9 +22,9 @@ describe("permissions in the app", () => {
 		expect(
 			mayEditPlayer({ viewer: null, player: { id: "p-x", hasAccount: false } }),
 		).toBe(false)
-		expect(
-			mayRunTournament({ viewer: null, tournament: { createdBy: "u-eva" } }),
-		).toBe(false)
+		expect(mayRunTournament({ viewer: null, tournament: { mine: true } })).toBe(
+			false,
+		)
 	})
 
 	it("reads the players of a match from both sides", () => {
@@ -50,8 +50,30 @@ describe("permissions in the app", () => {
 				player: { id: "p-ivan", hasAccount: true },
 			}),
 		).toBe(false)
+		expect(mayRunTournament({ viewer: eva, tournament: { mine: true } })).toBe(
+			true,
+		)
+	})
+})
+
+describe("what the viewer created", () => {
+	const theirs = { ...match, mine: true, blue: [seat("p-ivan")] }
+
+	it("lets the creator change and cancel a match they do not play in", () => {
+		expect(mayChangeMatch({ viewer: eva, match: theirs })).toBe(true)
+		expect(mayCancelLive({ viewer: eva, match: theirs })).toBe(true)
 		expect(
-			mayRunTournament({ viewer: eva, tournament: { createdBy: "u-eva" } }),
+			mayChangeMatch({ viewer: eva, match: { ...theirs, mine: false } }),
+		).toBe(false)
+	})
+
+	it("lets only the creator or the admin run a tournament", () => {
+		const admin = { id: "u-admin", playerId: null, role: "admin" as const }
+		expect(mayRunTournament({ viewer: eva, tournament: { mine: false } })).toBe(
+			false,
+		)
+		expect(
+			mayRunTournament({ viewer: admin, tournament: { mine: false } }),
 		).toBe(true)
 	})
 })

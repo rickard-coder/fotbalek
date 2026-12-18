@@ -1,4 +1,15 @@
 const PRAGUE = "Europe/Prague"
+// The furthest a Date reaches either side of 1970; Intl throws beyond it.
+const MAX_DATE_MS = 8.64e15
+
+export const NO_DATE = "—"
+
+const isDate = (ms: number) =>
+	Number.isFinite(ms) && Math.abs(ms) <= MAX_DATE_MS
+
+// A bad timestamp shows as a dash instead of breaking the page around it.
+export const formatMoment = (format: Intl.DateTimeFormat, ms: number) =>
+	isDate(ms) ? format.format(ms) : NO_DATE
 
 const dayKey = new Intl.DateTimeFormat("en-CA", {
 	timeZone: PRAGUE,
@@ -22,6 +33,7 @@ const pragueDayNumber = (ms: number) => {
 type DayLabelParams = { ts: number; now: number }
 
 export const dayLabel = ({ ts, now }: DayLabelParams) => {
+	if (!isDate(ts)) return NO_DATE
 	const diff = pragueDayNumber(now) - pragueDayNumber(ts)
 	if (diff === 0) return "Dnes"
 	if (diff === 1) return "Včera"

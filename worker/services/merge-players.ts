@@ -7,11 +7,12 @@ import { refuseConflict } from "../history/refuse-conflict"
 import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { getPlayer } from "./get-player"
+import { idInput } from "./input-bounds"
 import { moveEntrants, repointEntrants } from "./move-entrants"
 import { type Acting, permitPlayers } from "./permit"
 import { IN_PLAY, playerUsage } from "./player-usage"
 
-export const mergePlayersInput = z.object({ intoId: z.string().min(1) })
+export const mergePlayersInput = z.object({ intoId: idInput })
 
 export type MergePlayersInput = z.infer<typeof mergePlayersInput>
 type MergePlayersParams = MergePlayersInput & {

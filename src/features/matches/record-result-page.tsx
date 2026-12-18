@@ -56,7 +56,10 @@ export const RecordResultPage = () => {
 	const [scoreOrange, setScoreOrange] = useState(0)
 	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>([])
 	const [minutes, setMinutes] = useState("")
-	const [playedAt, setPlayedAt] = useState(() => toLocalInput(Date.now()))
+	const [openedAt] = useState(() => toLocalInput(Date.now()))
+	// null until the date is picked; an untouched date logs the moment of saving.
+	const [pickedAt, setPickedAt] = useState<string | null>(null)
+	const playedAt = pickedAt ?? openedAt
 	const [optionsOpen, setOptionsOpen] = useState(false)
 
 	const record = useMutation({
@@ -69,7 +72,7 @@ export const RecordResultPage = () => {
 					orange: idsOf(orange),
 					scoreBlue,
 					scoreOrange,
-					playedAt: fromLocalInput(playedAt),
+					playedAt: pickedAt === null ? Date.now() : fromLocalInput(pickedAt),
 					...(duration > 0 ? { durationMinutes: duration } : {}),
 					roleSwaps: inPlayOrder(roleSwaps),
 				},
@@ -202,7 +205,7 @@ export const RecordResultPage = () => {
 				<WhenFields
 					playedAt={playedAt}
 					minutes={minutes}
-					onPlayedAtChange={setPlayedAt}
+					onPlayedAtChange={setPickedAt}
 					onMinutesChange={setMinutes}
 				/>
 				<RoleSwapsEditor

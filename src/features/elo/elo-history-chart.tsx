@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
+import { formatMoment } from "@/lib/format"
 
 export type EloSeriesPoint = {
 	matchId: string
@@ -151,7 +152,7 @@ export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
 									r="2.5"
 									fill={line.color}
 								>
-									<title>{`${line.name}: ${point.rating} ELO · ${fullDayLabel.format(point.playedAt)}`}</title>
+									<title>{`${line.name}: ${point.rating} ELO · ${formatMoment(fullDayLabel, point.playedAt)}`}</title>
 								</circle>
 							))}
 						</g>
@@ -164,7 +165,7 @@ export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
 					fontSize="10"
 					fill="var(--muted-foreground)"
 				>
-					{dayLabel.format(firstAt)}
+					{formatMoment(dayLabel, firstAt)}
 				</text>
 				{!single && (
 					<text
@@ -174,7 +175,7 @@ export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
 						fontSize="10"
 						fill="var(--muted-foreground)"
 					>
-						{dayLabel.format(lastAt)}
+						{formatMoment(dayLabel, lastAt)}
 					</text>
 				)}
 			</svg>

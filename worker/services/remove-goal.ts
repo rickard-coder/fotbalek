@@ -6,12 +6,13 @@ import { Refusal } from "../refusal"
 import { getLiveRow } from "./check-live-status"
 import { clampRoleSwaps } from "./clamp-role-swaps"
 import { getLiveMatch } from "./list-live-matches"
+import type { Acting } from "./permit"
 import { type ScoreGoalInput, shiftScore } from "./score-goal"
 
-type RemoveGoalParams = ScoreGoalInput & { db: Db; id: string }
+type RemoveGoalParams = ScoreGoalInput & { db: Db; actor: Acting; id: string }
 
 export const removeGoal = async (params: RemoveGoalParams) => {
-	const { db, id, side } = params
+	const { db, actor, id, side } = params
 	const score = side === "blue" ? match.scoreBlue : match.scoreOrange
 	const lastOfSide = sql`(select max(key) from json_each(${match.goalLog}) where value = ${side})`
 	const shifted = shiftScore({ side, by: -1 })
@@ -48,5 +49,5 @@ export const removeGoal = async (params: RemoveGoalParams) => {
 			scored === 0 ? "Tenhle tým nemá žádný gól." : STALE_VERSION,
 		)
 	}
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }

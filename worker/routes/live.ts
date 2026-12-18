@@ -21,6 +21,7 @@ import {
 import { swapRoles } from "../services/swap-roles"
 import { undoGoal } from "../services/undo-goal"
 import { validated } from "../validated"
+import { viewerIdOf } from "./viewer-id-of"
 
 type UserEnv = { Bindings: Env; Variables: { user: SessionUser } }
 
@@ -55,9 +56,22 @@ const drivesLive = createMiddleware<UserEnv>(async (c, next) => {
 })
 
 export const live = new Hono<{ Bindings: Env }>()
-	.get("/", async (c) => c.json(await listLiveMatches({ db: getDb(c.env) })))
+	.get("/", async (c) =>
+		c.json(
+			await listLiveMatches({
+				db: getDb(c.env),
+				viewerId: await viewerIdOf(c),
+			}),
+		),
+	)
 	.get("/:id", async (c) =>
-		c.json(await getLiveMatch({ db: getDb(c.env), id: c.req.param("id") })),
+		c.json(
+			await getLiveMatch({
+				db: getDb(c.env),
+				id: c.req.param("id"),
+				viewerId: await viewerIdOf(c),
+			}),
+		),
 	)
 	.post(
 		"/",
@@ -97,6 +111,7 @@ export const live = new Hono<{ Bindings: Env }>()
 			c.json(
 				await removeGoal({
 					db: getDb(c.env),
+					actor: c.var.user,
 					id: c.req.param("id"),
 					...c.req.valid("json"),
 				}),
@@ -111,6 +126,7 @@ export const live = new Hono<{ Bindings: Env }>()
 			c.json(
 				await swapRoles({
 					db: getDb(c.env),
+					actor: c.var.user,
 					id: c.req.param("id"),
 					...c.req.valid("json"),
 				}),
@@ -126,10 +142,22 @@ export const live = new Hono<{ Bindings: Env }>()
 		),
 	)
 	.post("/:id/pause", requireUser, drivesLive, async (c) =>
-		c.json(await pauseMatch({ db: getDb(c.env), id: c.req.param("id") })),
+		c.json(
+			await pauseMatch({
+				db: getDb(c.env),
+				actor: c.var.user,
+				id: c.req.param("id"),
+			}),
+		),
 	)
 	.post("/:id/resume", requireUser, drivesLive, async (c) =>
-		c.json(await resumeMatch({ db: getDb(c.env), id: c.req.param("id") })),
+		c.json(
+			await resumeMatch({
+				db: getDb(c.env),
+				actor: c.var.user,
+				id: c.req.param("id"),
+			}),
+		),
 	)
 	.post("/:id/cancel", requireUser, async (c) =>
 		c.json(

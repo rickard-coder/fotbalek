@@ -1,26 +1,30 @@
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { match, matchPlayer } from "../db/schema"
+import { checkDuration, checkPlayedAt } from "../domain/played-at"
+import { MAX_ROLE_SWAPS } from "../domain/role-swaps"
 import { describeMatch } from "../history/describe-match"
-import { type Actor, changeInsert } from "../history/record-change"
+import { changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import type { MatchSnapshot } from "../history/snapshots"
 import { checkMatch, checkSwaps } from "./check-match"
+import { idInput, teamInput } from "./input-bounds"
+import type { Acting } from "./permit"
 import { placeInTournament } from "./place-in-tournament"
 import { planTournamentEdit } from "./plan-tournament-edit"
 import { seatsOf } from "./seats-of"
 
 export const recordMatchInput = z.object({
 	mode: z.enum(match.mode.enumValues),
-	blue: z.array(z.string().min(1)),
-	orange: z.array(z.string().min(1)),
+	blue: teamInput,
+	orange: teamInput,
 	scoreBlue: z.number().int(),
 	scoreOrange: z.number().int(),
 	playedAt: z.number().int().optional(),
 	durationMinutes: z.number().int().positive().optional(),
-	tournamentId: z.string().min(1).optional(),
-	blueEntrantId: z.string().min(1).optional(),
-	orangeEntrantId: z.string().min(1).optional(),
+	tournamentId: idInput.optional(),
+	blueEntrantId: idInput.optional(),
+	orangeEntrantId: idInput.optional(),
 	roleSwaps: z
 		.array(
 			z.object({
@@ -29,11 +33,12 @@ export const recordMatchInput = z.object({
 				scoreOrange: z.number().int(),
 			}),
 		)
+		.max(MAX_ROLE_SWAPS)
 		.optional(),
 })
 
 export type RecordMatchInput = z.infer<typeof recordMatchInput>
-type RecordMatchParams = RecordMatchInput & { db: Db; actor: Actor }
+type RecordMatchParams = RecordMatchInput & { db: Db; actor: Acting }
 
 const MINUTE_MS = 60_000
 
@@ -42,6 +47,10 @@ export const durationMsOf = (minutes: number | null) =>
 
 export const recordMatch = async (params: RecordMatchParams) => {
 	const { db, actor, mode, blue, orange, scoreBlue, scoreOrange } = params
+	const now = Date.now()
+	const playedAt = params.playedAt ?? now
+	checkPlayedAt({ playedAt, now, admin: actor.role === "admin" })
+	checkDuration(params.durationMinutes)
 	await checkMatch({ db, mode, blue, orange, scoreBlue, scoreOrange })
 	const placement = await placeInTournament({
 		db,
@@ -52,7 +61,6 @@ export const recordMatch = async (params: RecordMatchParams) => {
 		blueEntrantId: params.blueEntrantId,
 		orangeEntrantId: params.orangeEntrantId,
 	})
-	const now = Date.now()
 	const id = crypto.randomUUID()
 	const seats = seatsOf({ matchId: id, mode, blue, orange })
 	const roleSwaps = params.roleSwaps ?? []
@@ -71,7 +79,7 @@ export const recordMatch = async (params: RecordMatchParams) => {
 					goalLog: [],
 					roleSwaps,
 					lastScoreAt: null,
-					playedAt: params.playedAt ?? now,
+					playedAt,
 					durationMs: durationMsOf(params.durationMinutes ?? null),
 					...placement,
 					createdBy: actor.id,

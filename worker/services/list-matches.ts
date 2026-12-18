@@ -4,26 +4,33 @@ import type { Db } from "../db/get-db"
 import { change, match, matchPlayer, player } from "../db/schema"
 import { Refusal } from "../refusal"
 import { MATCH_MISSING } from "./get-finished-match"
+import { idInput } from "./input-bounds"
 import { olderThan } from "./older-than"
 
 export const listMatchesInput = z.object({
 	mode: z.enum(match.mode.enumValues).optional(),
-	tournamentId: z.string().min(1).optional(),
+	tournamentId: idInput.optional(),
 	tournament: z.literal("any").optional(),
 	before: z.coerce.number().int().positive().optional(),
-	beforeId: z.string().min(1).optional(),
+	beforeCreatedAt: z.coerce.number().int().nonnegative().optional(),
+	beforeId: idInput.optional(),
 })
 
 export type ListMatchesInput = z.infer<typeof listMatchesInput>
-type ListMatchesParams = ListMatchesInput & { db: Db }
-type GetMatchParams = { db: Db; id: string }
-type WithPlayersParams = { db: Db; rows: (typeof match.$inferSelect)[] }
+// The signed-in viewer, if any, so each match can say whether they logged it.
+type ForViewer = { viewerId: string | null }
+type ListMatchesParams = ListMatchesInput & ForViewer & { db: Db }
+type GetMatchParams = ForViewer & { db: Db; id: string }
+type WithPlayersParams = ForViewer & {
+	db: Db
+	rows: (typeof match.$inferSelect)[]
+}
 
 const PAGE_SIZE = 50
 
 const isListed = and(eq(match.status, "finished"), isNull(match.deletedAt))
 
-const withPlayers = async ({ db, rows }: WithPlayersParams) => {
+const withPlayers = async ({ db, rows, viewerId }: WithPlayersParams) => {
 	if (rows.length === 0) return []
 	const matchIds = rows.map((row) => row.id)
 	const [seats, updates] = await db.batch([
@@ -43,9 +50,11 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 			.selectDistinct({ matchId: change.entityId })
 			.from(change)
 			.where(
+				// An edit that was undone no longer counts.
 				and(
 					eq(change.entity, "match"),
 					eq(change.action, "update"),
+					isNull(change.revertedAt),
 					inArray(change.entityId, matchIds),
 				),
 			),
@@ -62,9 +71,10 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 		scoreBlue: row.scoreBlue,
 		scoreOrange: row.scoreOrange,
 		playedAt: row.playedAt,
+		createdAt: row.createdAt,
 		durationMs: row.durationMs,
 		tournamentId: row.tournamentId,
-		createdBy: row.createdBy,
+		mine: viewerId !== null && row.createdBy === viewerId,
 		version: row.version,
 		blue: sideOf(row.id, "blue"),
 		orange: sideOf(row.id, "orange"),
@@ -74,7 +84,7 @@ const withPlayers = async ({ db, rows }: WithPlayersParams) => {
 }
 
 export const listMatches = async (params: ListMatchesParams) => {
-	const { db, mode, tournamentId, tournament, before, beforeId } = params
+	const { db, viewerId, mode, tournamentId, tournament } = params
 	const rows = await db
 		.select()
 		.from(match)
@@ -86,20 +96,25 @@ export const listMatches = async (params: ListMatchesParams) => {
 					? undefined
 					: eq(match.tournamentId, tournamentId),
 				tournament === "any" ? isNotNull(match.tournamentId) : undefined,
-				olderThan({ time: match.playedAt, id: match.id, before, beforeId }),
+				olderThan([
+					{ column: match.playedAt, value: params.before },
+					{ column: match.createdAt, value: params.beforeCreatedAt },
+					{ column: match.id, value: params.beforeId },
+				]),
 			),
 		)
-		.orderBy(desc(match.playedAt), desc(match.id))
+		// Matches logged with the same time come newest entered first.
+		.orderBy(desc(match.playedAt), desc(match.createdAt), desc(match.id))
 		.limit(PAGE_SIZE)
-	return withPlayers({ db, rows })
+	return withPlayers({ db, rows, viewerId })
 }
 
-export const getMatch = async ({ db, id }: GetMatchParams) => {
+export const getMatch = async ({ db, id, viewerId }: GetMatchParams) => {
 	const rows = await db
 		.select()
 		.from(match)
 		.where(and(eq(match.id, id), isListed))
-	const [found] = await withPlayers({ db, rows })
+	const [found] = await withPlayers({ db, rows, viewerId })
 	if (!found) throw new Refusal(404, MATCH_MISSING)
 	return found
 }

@@ -3,9 +3,10 @@ import type { Db } from "../db/get-db"
 import { match, matchSegment } from "../db/schema"
 import { getLiveRow } from "./check-live-status"
 import { getLiveMatch } from "./list-live-matches"
+import type { Acting } from "./permit"
 
 type PauseLiveParams = { db: Db; now: number; matches?: SQL }
-type PauseMatchParams = { db: Db; id: string }
+type PauseMatchParams = { db: Db; actor: Acting; id: string }
 
 export const pauseLive = ({ db, now, matches }: PauseLiveParams) => {
 	const running = and(eq(match.status, "live"), matches)
@@ -33,8 +34,8 @@ export const pauseLive = ({ db, now, matches }: PauseLiveParams) => {
 	] as const
 }
 
-export const pauseMatch = async ({ db, id }: PauseMatchParams) => {
+export const pauseMatch = async ({ db, actor, id }: PauseMatchParams) => {
 	await getLiveRow({ db, id, allowed: ["live"] })
 	await db.batch(pauseLive({ db, now: Date.now(), matches: eq(match.id, id) }))
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }

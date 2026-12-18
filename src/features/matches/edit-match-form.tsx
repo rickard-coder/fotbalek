@@ -40,7 +40,11 @@ import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
 import type { RoleSwap } from "../../../worker/domain/positions"
 import { DeleteMatchDialog } from "./delete-match-dialog"
-import { editMatchChanges, originalMinutes } from "./edit-match-changes"
+import {
+	editMatchChanges,
+	listedTournamentId,
+	originalMinutes,
+} from "./edit-match-changes"
 import { formatMatchMeta } from "./format-match-meta"
 import { mustOpenOptions, optionsSummary } from "./options-summary"
 import { checkFormSwaps, mirrorSwaps, pairSides, pairSwaps } from "./role-swaps"
@@ -76,10 +80,19 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const [deleting, setDeleting] = useState(false)
 	const [optionsOpen, setOptionsOpen] = useState(false)
 
-	const chosenTournament =
-		mode === "2v1" || tournamentId === NO_TOURNAMENT ? null : tournamentId
+	const shownTournament = listedTournamentId({
+		id: tournamentId === NO_TOURNAMENT ? null : tournamentId,
+		listed: tournaments.data,
+	})
+	const chosenTournament = mode === "2v1" ? null : shownTournament
 	const changes = editMatchChanges({
-		match,
+		match: {
+			...match,
+			tournamentId: listedTournamentId({
+				id: match.tournamentId,
+				listed: tournaments.data,
+			}),
+		},
 		form: {
 			mode,
 			blue: idsOf(blue),
@@ -105,6 +118,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		onSuccess: async () => {
 			await queryClient.invalidateQueries()
 			toast.success("Uloženo. Žebříček a ELO jsou přepočítané.")
+			await navigate({ to: "/zapasy" })
 		},
 		onError: async (error) => {
 			toast.error(error.message)
@@ -250,7 +264,10 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				) : (
 					<div className="flex flex-col gap-1.5">
 						<Label htmlFor="tournament">Turnaj</Label>
-						<Select value={tournamentId} onValueChange={setTournamentId}>
+						<Select
+							value={shownTournament ?? NO_TOURNAMENT}
+							onValueChange={setTournamentId}
+						>
 							<SelectTrigger id="tournament" className="w-full">
 								<SelectValue />
 							</SelectTrigger>

@@ -1010,6 +1010,46 @@ describe("swap roles", () => {
 		expect(await changesOf(id)).toEqual([])
 	})
 
+	it("takes a swap back when the same side swaps again at the same score", async () => {
+		const id = await startedTwoOnTwo()
+		await goal(id, "blue")
+		await swap(id, "blue")
+		await swap(id, "orange")
+
+		const response = await swap(id, "blue")
+
+		expect(response.status).toBe(200)
+		expect(await response.json()).toMatchObject({
+			roleSwaps: [{ side: "orange", scoreBlue: 1, scoreOrange: 0 }],
+			blue: [
+				{ id: ids.Tereza, role: "defense" },
+				{ id: ids.Ondra, role: "attack" },
+			],
+		})
+		const twice = await startedTwoOnTwo()
+		await goal(twice, "orange")
+		await swap(twice, "blue")
+		await swap(twice, "blue")
+		expect(await matchRow(twice)).toMatchObject({ roleSwaps: [] })
+	})
+
+	it("cancels two swaps of one side that an undone goal brings to the same score", async () => {
+		const id = await startedTwoOnTwo()
+		await goal(id, "blue")
+		await swap(id, "blue")
+		await goal(id, "orange")
+		await swap(id, "blue")
+		await swap(id, "orange")
+
+		const response = await act(id, "undo-goal")
+
+		expect(await response.json()).toMatchObject({
+			scoreBlue: 1,
+			scoreOrange: 0,
+			roleSwaps: [{ side: "orange", scoreBlue: 1, scoreOrange: 0 }],
+		})
+	})
+
 	it("leaves the last goal time alone", async () => {
 		const id = await startedTwoOnTwo()
 		await goal(id, "blue")

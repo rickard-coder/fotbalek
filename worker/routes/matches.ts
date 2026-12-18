@@ -11,16 +11,29 @@ import {
 } from "../services/list-matches"
 import { recordMatch, recordMatchInput } from "../services/record-match"
 import { validated } from "../validated"
+import { viewerIdOf } from "./viewer-id-of"
 
 export const matches = new Hono<{ Bindings: Env }>()
 	.get(
 		"/",
 		validated({ target: "query", schema: listMatchesInput }),
 		async (c) =>
-			c.json(await listMatches({ db: getDb(c.env), ...c.req.valid("query") })),
+			c.json(
+				await listMatches({
+					db: getDb(c.env),
+					viewerId: await viewerIdOf(c),
+					...c.req.valid("query"),
+				}),
+			),
 	)
 	.get("/:id", async (c) =>
-		c.json(await getMatch({ db: getDb(c.env), id: c.req.param("id") })),
+		c.json(
+			await getMatch({
+				db: getDb(c.env),
+				id: c.req.param("id"),
+				viewerId: await viewerIdOf(c),
+			}),
+		),
 	)
 	.post(
 		"/",

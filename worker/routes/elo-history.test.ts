@@ -4,6 +4,7 @@ import {
 	applyTestMigrations,
 	signInAdmin,
 } from "../__support__/test-app"
+import { EARLIEST_PLAYED_AT as AT } from "../domain/played-at"
 
 type Point = {
 	playerId: string
@@ -58,8 +59,8 @@ beforeAll(async () => {
 	for (const name of ["Adam", "Bára", "Cyril"]) {
 		ids[name] = (await send("/api/players", "POST", { name })).id
 	}
-	matchIds.push((await record([ids.Adam!], [ids.Bára!], 1_000)).id)
-	matchIds.push((await record([ids.Adam!], [ids.Bára!], 2_000)).id)
+	matchIds.push((await record([ids.Adam!], [ids.Bára!], AT + 1_000)).id)
+	matchIds.push((await record([ids.Adam!], [ids.Bára!], AT + 2_000)).id)
 })
 
 describe("elo history", () => {
@@ -80,7 +81,10 @@ describe("elo history", () => {
 		expect(body.points).toHaveLength(4)
 		const adam = body.points.filter((point) => point.playerId === ids.Adam)
 		expect(adam.map((point) => point.matchId)).toEqual(matchIds)
-		expect(adam.map((point) => point.playedAt)).toEqual([1_000, 2_000])
+		expect(adam.map((point) => point.playedAt)).toEqual([
+			AT + 1_000,
+			AT + 2_000,
+		])
 		expect(adam[0]!.rating).toBe(1031)
 		const { rows } = await get<LeaderboardBody>("/api/leaderboard?mode=1v1")
 		for (const player of body.players) {
@@ -95,7 +99,11 @@ describe("elo history", () => {
 	it("draws a 2 na 1 match in its own league only", async () => {
 		const before = await eloHistory()
 
-		const { id } = await record([ids.Adam!], [ids.Bára!, ids.Cyril!], 3_000)
+		const { id } = await record(
+			[ids.Adam!],
+			[ids.Bára!, ids.Cyril!],
+			AT + 3_000,
+		)
 
 		const after = await eloHistory()
 		expect(after).toEqual(before)

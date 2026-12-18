@@ -10,6 +10,7 @@ import {
 import { getDb } from "../db/get-db"
 import { matchPlayer } from "../db/schema"
 import { computeRatings } from "../domain/elo"
+import { EARLIEST_PLAYED_AT as AT } from "../domain/played-at"
 import { loadFinishedMatches } from "../services/load-finished-matches"
 
 type Row = {
@@ -90,7 +91,7 @@ const send = async (path: string, method: string, body?: unknown) => {
 
 const PLAYED = [
 	{
-		playedAt: 1_000,
+		playedAt: AT + 1_000,
 		blue: ["Tereza"],
 		orange: ["Ondra"],
 		scoreBlue: 10,
@@ -98,14 +99,14 @@ const PLAYED = [
 		durationMinutes: 5,
 	},
 	{
-		playedAt: 2_000,
+		playedAt: AT + 2_000,
 		blue: ["Ondra", "Filip"],
 		orange: ["Adam", "Bára"],
 		scoreBlue: 10,
 		scoreOrange: 8,
 	},
 	{
-		playedAt: 3_000,
+		playedAt: AT + 3_000,
 		blue: ["Tereza", "Kuba"],
 		orange: ["Ondra", "Filip"],
 		scoreBlue: 10,
@@ -181,7 +182,8 @@ describe("loadFinishedMatches", () => {
 		)
 		expect(matches.find((loaded) => loaded.id === matchIds[2])).toEqual({
 			id: matchIds[2],
-			playedAt: 3_000,
+			playedAt: AT + 3_000,
+			createdAt: expect.any(Number),
 			mode: "2v2",
 			blue: [ids.Tereza, ids.Kuba],
 			orange: [ids.Ondra, ids.Filip],

@@ -7,10 +7,11 @@ import { type PlayerSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { checkPlayerName } from "./check-player-name"
 import { getPlayer } from "./get-player"
+import { nameInput } from "./input-bounds"
 import { type Acting, permitPlayers } from "./permit"
 
 export const renamePlayerInput = z.object({
-	name: z.string(),
+	name: nameInput,
 	version: z.number().int(),
 })
 

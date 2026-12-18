@@ -21,3 +21,20 @@ describe("nextCursor", () => {
 		expect(nextCursor(params([item(9, "a")]))).toBeUndefined()
 	})
 })
+
+describe("nextCursor with an entry time", () => {
+	it("adds the last item's entry time between its time and id", () => {
+		expect(
+			nextCursor({
+				page: [
+					{ at: 9, createdAt: 3, id: "a" },
+					{ at: 9, createdAt: 2, id: "b" },
+				],
+				size: 2,
+				timeOf: (it) => it.at,
+				createdAtOf: (it) => it.createdAt,
+				idOf: (it) => it.id,
+			}),
+		).toEqual({ before: 9, beforeCreatedAt: 2, beforeId: "b" })
+	})
+})

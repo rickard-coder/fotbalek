@@ -1,6 +1,9 @@
+import { and, eq, isNull } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
+import { tournament } from "../db/schema"
 import { canChangeMatch } from "../domain/permissions"
+import { checkDuration, checkPlayedAt } from "../domain/played-at"
 import { sameMembers } from "../domain/same-members"
 import { describeMatch } from "../history/describe-match"
 import { changeInsert } from "../history/record-change"
@@ -9,6 +12,7 @@ import { type MatchSnapshot, restoreSnapshot } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { checkMatch, checkSwaps } from "./check-match"
 import { getFinishedMatch } from "./get-finished-match"
+import { idInput } from "./input-bounds"
 import { type Acting, matchFactsOf, permit } from "./permit"
 import { placeInTournament } from "./place-in-tournament"
 import { planTournamentEdit } from "./plan-tournament-edit"
@@ -17,24 +21,39 @@ import { lineupOf, seatsOf } from "./seats-of"
 
 export const editMatchInput = recordMatchInput.partial().extend({
 	durationMinutes: z.number().int().positive().nullable().optional(),
-	tournamentId: z.string().min(1).nullable().optional(),
+	tournamentId: idInput.nullable().optional(),
 	version: z.number().int(),
 })
 
 export type EditMatchInput = z.infer<typeof editMatchInput>
 type EditMatchParams = EditMatchInput & { db: Db; actor: Acting; id: string }
+type ShownTournamentIdParams = { db: Db; id: string | null }
+
+// A deleted tournament keeps its matches until the purge; an edit sees them in none.
+const shownTournamentId = async ({ db, id }: ShownTournamentIdParams) => {
+	if (id === null) return null
+	const shown = await db
+		.select({ id: tournament.id })
+		.from(tournament)
+		.where(and(eq(tournament.id, id), isNull(tournament.deletedAt)))
+		.get()
+	return shown ? id : null
+}
 
 export const editMatch = async (params: EditMatchParams) => {
 	const { db, actor, id, version } = params
+	const now = Date.now()
 	const before = await getFinishedMatch({ db, id })
-	permit(
-		canChangeMatch({
-			viewer: actor,
-			match: matchFactsOf(before),
-			now: Date.now(),
-		}),
-	)
+	permit(canChangeMatch({ viewer: actor, match: matchFactsOf(before), now }))
 	if (before.version !== version) throw new Refusal(409, STALE_VERSION)
+	if (params.playedAt !== undefined) {
+		checkPlayedAt({
+			playedAt: params.playedAt,
+			now,
+			admin: actor.role === "admin",
+		})
+	}
+	checkDuration(params.durationMinutes)
 	const [row] = before.rows.match
 	const seated = lineupOf(before.rows.matchPlayer)
 	const blue = params.blue ?? seated.blue
@@ -50,7 +69,7 @@ export const editMatch = async (params: EditMatchParams) => {
 				? row.durationMs
 				: durationMsOf(params.durationMinutes),
 		roleSwaps: params.roleSwaps ?? row.roleSwaps,
-		updatedAt: Date.now(),
+		updatedAt: now,
 	}
 	await checkMatch({
 		db,
@@ -71,17 +90,22 @@ export const editMatch = async (params: EditMatchParams) => {
 				: seat,
 	)
 	checkSwaps({ ...scored, seats, swaps: scored.roleSwaps })
+	const storedTournamentId = await shownTournamentId({
+		db,
+		id: row.tournamentId,
+	})
 	const tournamentId =
-		params.tournamentId === undefined ? row.tournamentId : params.tournamentId
+		params.tournamentId === undefined ? storedTournamentId : params.tournamentId
+	const lineupChanged = !(
+		sameMembers({ left: blue, right: seated.blue }) &&
+		sameMembers({ left: orange, right: seated.orange })
+	)
+	// A new lineup is placed again, which takes a match of a deleted tournament out of it.
 	const replaced =
-		tournamentId !== row.tournamentId ||
+		tournamentId !== storedTournamentId ||
 		(params.blueEntrantId ?? row.blueEntrantId) !== row.blueEntrantId ||
 		(params.orangeEntrantId ?? row.orangeEntrantId) !== row.orangeEntrantId ||
-		(tournamentId !== null &&
-			!(
-				sameMembers({ left: blue, right: seated.blue }) &&
-				sameMembers({ left: orange, right: seated.orange })
-			))
+		(row.tournamentId !== null && lineupChanged)
 	const edited = {
 		...scored,
 		...(replaced

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { finishedMatch } from "../__support__/finished-match"
-import { computeRatingHistory, computeRatings, K } from "./elo"
+import { computeRatingHistory, computeRatings, inPlayOrder, K } from "./elo"
 
 describe("computeRatings", () => {
 	it.each([
@@ -188,5 +188,49 @@ describe("computeRatingHistory", () => {
 			const last = history.filter((point) => point.playerId === playerId).at(-1)
 			expect(last?.rating).toBe(rating)
 		}
+	})
+})
+
+describe("inPlayOrder", () => {
+	it("puts matches logged with the same time in the order they were entered", () => {
+		const entered = ["m-c", "m-a", "m-b"].map((id, index) =>
+			finishedMatch({
+				id,
+				playedAt: 5,
+				createdAt: 100 + index,
+				blue: ["a"],
+				orange: ["b"],
+			}),
+		)
+
+		expect(inPlayOrder(entered.toReversed()).map(({ id }) => id)).toEqual([
+			"m-c",
+			"m-a",
+			"m-b",
+		])
+		expect(
+			computeRatingHistory({ matches: entered.toReversed() })
+				.filter((point) => point.playerId === "a")
+				.map((point) => point.matchId),
+		).toEqual(["m-c", "m-a", "m-b"])
+	})
+
+	it("still goes by the time played first", () => {
+		const late = finishedMatch({
+			id: "m1",
+			playedAt: 2,
+			createdAt: 1,
+			blue: ["a"],
+			orange: ["b"],
+		})
+		const early = finishedMatch({
+			id: "m2",
+			playedAt: 1,
+			createdAt: 2,
+			blue: ["a"],
+			orange: ["b"],
+		})
+
+		expect(inPlayOrder([late, early]).map(({ id }) => id)).toEqual(["m2", "m1"])
 	})
 })

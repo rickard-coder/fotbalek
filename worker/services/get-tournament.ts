@@ -2,7 +2,8 @@ import type { Db } from "../db/get-db"
 import type { BracketSlot } from "../domain/bracket"
 import { loadTournament } from "./load-tournament"
 
-type GetTournamentParams = { db: Db; id: string }
+// The signed-in viewer, if any, so the tournament can say whether they created it.
+type GetTournamentParams = { db: Db; id: string; viewerId: string | null }
 type Score = { blueEntrantId: string; scoreBlue: number; scoreOrange: number }
 type SlotScoresParams = { slot: BracketSlot; played: Score | undefined }
 
@@ -15,7 +16,11 @@ const slotScores = ({ slot, played }: SlotScoresParams) => {
 	}
 }
 
-export const getTournament = async ({ db, id }: GetTournamentParams) => {
+export const getTournament = async ({
+	db,
+	id,
+	viewerId,
+}: GetTournamentParams) => {
 	const { snapshot, entrants, progress } = await loadTournament({ db, id })
 	const [row] = snapshot.rows.tournament
 	const labels = new Map(entrants.map((listed) => [listed.id, listed.label]))
@@ -30,7 +35,7 @@ export const getTournament = async ({ db, id }: GetTournamentParams) => {
 			name: row.name,
 			format: row.format,
 			mode: row.mode,
-			createdBy: row.createdBy,
+			mine: viewerId !== null && row.createdBy === viewerId,
 			bracketOrder: row.bracketOrder,
 			createdAt: row.createdAt,
 			version: snapshot.version,

@@ -20,11 +20,18 @@ import {
 	updateTournamentInput,
 } from "../services/update-tournament"
 import { validated } from "../validated"
+import { viewerIdOf } from "./viewer-id-of"
 
 export const tournaments = new Hono<{ Bindings: Env }>()
 	.get("/", async (c) => c.json(await listTournaments({ db: getDb(c.env) })))
 	.get("/:id", async (c) =>
-		c.json(await getTournament({ db: getDb(c.env), id: c.req.param("id") })),
+		c.json(
+			await getTournament({
+				db: getDb(c.env),
+				id: c.req.param("id"),
+				viewerId: await viewerIdOf(c),
+			}),
+		),
 	)
 	.post(
 		"/",

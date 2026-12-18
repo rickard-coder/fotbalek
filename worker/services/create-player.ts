@@ -6,8 +6,9 @@ import { type Actor, changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
 import type { PlayerSnapshot } from "../history/snapshots"
 import { checkPlayerName } from "./check-player-name"
+import { nameInput } from "./input-bounds"
 
-export const createPlayerInput = z.object({ name: z.string() })
+export const createPlayerInput = z.object({ name: nameInput })
 
 export type CreatePlayerInput = z.infer<typeof createPlayerInput>
 type CreatePlayerParams = CreatePlayerInput & { db: Db; actor: Actor }

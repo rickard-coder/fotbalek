@@ -7,9 +7,10 @@ import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
 import { getLiveRow } from "./check-live-status"
 import { getLiveMatch } from "./list-live-matches"
+import type { Acting } from "./permit"
 import type { ScoreGoalInput } from "./score-goal"
 
-type SwapRolesParams = ScoreGoalInput & { db: Db; id: string }
+type SwapRolesParams = ScoreGoalInput & { db: Db; actor: Acting; id: string }
 type SwapParams = SwapRolesParams & { version: number }
 
 const UNFINISHED: ("live" | "paused")[] = ["live", "paused"]
@@ -48,11 +49,21 @@ const correctStart = ({ db, id, side, version }: SwapParams) => {
 		})
 }
 
-const appendSwap = async ({ db, id, side }: SwapRolesParams) => {
+// The same side swapping again at the same score takes its swap back.
+const toggleSwap = ({ side }: Pick<SwapRolesParams, "side">) => {
+	const sameSwap = sql`json_extract(value, '$.side') = ${side} and json_extract(value, '$.scoreBlue') = ${match.scoreBlue} and json_extract(value, '$.scoreOrange') = ${match.scoreOrange}`
+	const earlier = sql`(select max(key) from json_each(${match.roleSwaps}) where ${sameSwap})`
+	return sql`case when ${earlier} is null
+		then json_insert(${match.roleSwaps}, '$[#]', json_object('side', ${side}, 'scoreBlue', ${match.scoreBlue}, 'scoreOrange', ${match.scoreOrange}))
+		else (select json_group_array(json(value) order by key) from json_each(${match.roleSwaps}) where key <> ${earlier})
+	end`
+}
+
+const swapAtScore = async ({ db, id, side }: SwapRolesParams) => {
 	const [swapped] = await db
 		.update(match)
 		.set({
-			roleSwaps: sql`json_insert(${match.roleSwaps}, '$[#]', json_object('side', ${side}, 'scoreBlue', ${match.scoreBlue}, 'scoreOrange', ${match.scoreOrange}))`,
+			roleSwaps: toggleSwap({ side }),
 			updatedAt: Date.now(),
 			version: sql`${match.version} + 1`,
 		})
@@ -72,7 +83,7 @@ const appendSwap = async ({ db, id, side }: SwapRolesParams) => {
 }
 
 export const swapRoles = async (params: SwapRolesParams) => {
-	const { db, id, side } = params
+	const { db, actor, id, side } = params
 	const row = await getLiveRow({ db, id, allowed: UNFINISHED })
 	const roled = await db
 		.select({ role: matchPlayer.role })
@@ -89,7 +100,7 @@ export const swapRoles = async (params: SwapRolesParams) => {
 	if (row.scoreBlue === 0 && row.scoreOrange === 0) {
 		await correctStart({ ...params, version: row.version })
 	} else {
-		await appendSwap(params)
+		await swapAtScore(params)
 	}
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }

@@ -46,6 +46,7 @@ export const MatchesPage = () => {
 				page: last,
 				size: 50,
 				timeOf: (item) => item.playedAt,
+				createdAtOf: (item) => item.createdAt,
 				idOf: (item) => item.id,
 			}),
 	})

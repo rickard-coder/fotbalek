@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dayLabel, formatClock } from "./format"
+import { dayLabel, formatClock, formatMoment, NO_DATE } from "./format"
 
 const lateNight = Date.UTC(2026, 11, 3, 23, 30)
 
@@ -32,6 +32,23 @@ describe("dayLabel", () => {
 				now: Date.UTC(2026, 11, 4, 23, 30),
 			}),
 		).toBe("Včera")
+	})
+})
+
+describe("a moment no calendar has", () => {
+	const NOW = Date.UTC(2026, 11, 4, 8)
+
+	it("shows a dash instead of throwing", () => {
+		for (const ts of [9e15, -9e15, Number.NaN, Number.POSITIVE_INFINITY]) {
+			expect(dayLabel({ ts, now: NOW })).toBe(NO_DATE)
+			expect(formatMoment(new Intl.DateTimeFormat("cs-CZ"), ts)).toBe(NO_DATE)
+		}
+	})
+
+	it("still formats the last moment a date can hold", () => {
+		expect(formatMoment(new Intl.DateTimeFormat("en-CA"), 8.64e15)).toBe(
+			"275760-09-13",
+		)
 	})
 })
 

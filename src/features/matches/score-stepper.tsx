@@ -1,12 +1,56 @@
 import { Minus, Plus } from "lucide-react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { GOAL } from "../../../worker/domain/game-rules"
+import { parseScore } from "./parse-score"
+
+const NUMBER_CLASS = "w-10 text-center font-mono text-3xl font-bold"
+
+type ScoreInputProps = {
+	value: number
+	label: string
+	className?: string
+	onChange: (value: number) => void
+}
+
+// The score as a field to type into; anything but 0–10 goes back to the last
+// valid score when the field is left.
+const ScoreInput = ({ value, label, className, onChange }: ScoreInputProps) => {
+	// What is being typed; null shows the score itself.
+	const [draft, setDraft] = useState<string | null>(null)
+
+	return (
+		<input
+			type="text"
+			inputMode="numeric"
+			pattern="[0-9]*"
+			maxLength={2}
+			aria-label={label}
+			value={draft ?? String(value)}
+			onFocus={(event) => event.currentTarget.select()}
+			onChange={(event) => {
+				setDraft(event.target.value)
+				const score = parseScore(event.target.value)
+				if (score !== null) onChange(score)
+			}}
+			onBlur={() => setDraft(null)}
+			className={cn(
+				NUMBER_CLASS,
+				"rounded-md bg-transparent outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+				className,
+			)}
+		/>
+	)
+}
 
 type GoalButtonsProps = {
 	value: number
 	max: number
 	// What the buttons change, e.g. "gól: Modří".
 	label: string
+	// Makes the number a field to type into, named by this label.
+	inputLabel?: string
 	className?: string
 	// Tighter spacing where two sets sit side by side in a narrow box.
 	compact?: boolean
@@ -17,6 +61,7 @@ export const GoalButtons = ({
 	value,
 	max,
 	label,
+	inputLabel,
 	className,
 	compact = false,
 	onChange,
@@ -33,12 +78,18 @@ export const GoalButtons = ({
 		>
 			<Minus />
 		</Button>
-		<span
-			aria-live="polite"
-			className={cn("w-10 text-center font-mono text-3xl font-bold", className)}
-		>
-			{value}
-		</span>
+		{inputLabel ? (
+			<ScoreInput
+				value={value}
+				label={inputLabel}
+				className={className}
+				onChange={onChange}
+			/>
+		) : (
+			<span aria-live="polite" className={cn(NUMBER_CLASS, className)}>
+				{value}
+			</span>
+		)}
 		<Button
 			type="button"
 			variant="outline"
@@ -59,15 +110,17 @@ type ScoreStepperProps = {
 	onChange: (score: number) => void
 }
 
-const GOAL = 10
-
-// A team's final score, set with − / +; sits next to the team name.
-export const ScoreStepper = ({ side, score, onChange }: ScoreStepperProps) => (
-	<GoalButtons
-		value={score}
-		max={GOAL}
-		label={`gól: ${side === "blue" ? "Modří" : "Oranžoví"}`}
-		className={side === "blue" ? "text-team-blue" : "text-team-orange"}
-		onChange={onChange}
-	/>
-)
+// A team's final score, typed or set with − / +; sits next to the team name.
+export const ScoreStepper = ({ side, score, onChange }: ScoreStepperProps) => {
+	const team = side === "blue" ? "Modří" : "Oranžoví"
+	return (
+		<GoalButtons
+			value={score}
+			max={GOAL}
+			label={`gól: ${team}`}
+			inputLabel={`Skóre: ${team}`}
+			className={side === "blue" ? "text-team-blue" : "text-team-orange"}
+			onChange={onChange}
+		/>
+	)
+}

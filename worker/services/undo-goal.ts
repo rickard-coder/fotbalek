@@ -144,7 +144,7 @@ const reopenMatch = async ({ db, actor, id }: UndoGoalParams) => {
 		.catch((error) => {
 			throw refuseConflict({ error })
 		})
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }
 
 export const undoGoal = async ({ db, actor, id }: UndoGoalParams) => {
@@ -172,7 +172,7 @@ export const undoGoal = async ({ db, actor, id }: UndoGoalParams) => {
 			),
 		)
 		.returning({ id: match.id })
-	if (undone) return getLiveMatch({ db, id })
+	if (undone) return getLiveMatch({ db, id, viewerId: actor.id })
 	const row = await db.select().from(match).where(eq(match.id, id)).get()
 	if (row?.status === "finished" && row.deletedAt === null) {
 		return reopenMatch({ db, actor, id })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { MatchItem } from "@/lib/api-types"
 import { toLocalInput } from "../../lib/local-datetime"
-import { editMatchChanges } from "./edit-match-changes"
+import { editMatchChanges, listedTournamentId } from "./edit-match-changes"
 
 const match = {
 	mode: "1v1",
@@ -143,5 +143,24 @@ describe("editMatchChanges", () => {
 				form: { ...doublesForm, roleSwaps },
 			}),
 		).toEqual({ orange: ["c", "d"], roleSwaps })
+	})
+})
+
+describe("listedTournamentId", () => {
+	const listed = [{ id: "t-open" }]
+
+	it("keeps a tournament that is listed, and none", () => {
+		expect(listedTournamentId({ id: "t-open", listed })).toBe("t-open")
+		expect(listedTournamentId({ id: null, listed })).toBeNull()
+	})
+
+	it("shows a deleted tournament's match in none", () => {
+		expect(listedTournamentId({ id: "t-deleted", listed })).toBeNull()
+	})
+
+	it("keeps the id until the list has loaded", () => {
+		expect(listedTournamentId({ id: "t-open", listed: undefined })).toBe(
+			"t-open",
+		)
 	})
 })

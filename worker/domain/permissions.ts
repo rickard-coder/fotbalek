@@ -17,6 +17,9 @@ export type Viewer = {
 	role: "admin" | "member"
 }
 
+// Who created a record; null where only "not the viewer" is known, as in the app.
+type CreatedBy = string | null
+
 const allow = { ok: true } as const
 const refuse = (message: string) => ({ ok: false, message }) as const
 
@@ -47,7 +50,7 @@ export const canEditPlayer = ({
 
 type CanChangeMatchParams = {
 	viewer: Viewer
-	match: { createdBy: string; playedAt: number; playerIds: string[] }
+	match: { createdBy: CreatedBy; playedAt: number; playerIds: string[] }
 	now: number
 }
 
@@ -65,7 +68,7 @@ export const canChangeMatch = ({
 
 type CanCancelLiveParams = {
 	viewer: Viewer
-	match: { createdBy: string; playerIds: string[] }
+	match: { createdBy: CreatedBy; playerIds: string[] }
 }
 
 export const canCancelLive = ({
@@ -80,7 +83,7 @@ export const canCancelLive = ({
 
 type CanRunTournamentParams = {
 	viewer: Viewer
-	tournament: { createdBy: string }
+	tournament: { createdBy: CreatedBy }
 }
 
 export const canRunTournament = ({

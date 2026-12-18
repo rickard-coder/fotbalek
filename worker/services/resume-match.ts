@@ -6,10 +6,11 @@ import { refuseConflict } from "../history/refuse-conflict"
 import { getLiveRow } from "./check-live-status"
 import { getLiveMatch } from "./list-live-matches"
 import { pauseLive } from "./pause-match"
+import type { Acting } from "./permit"
 
-type ResumeMatchParams = { db: Db; id: string }
+type ResumeMatchParams = { db: Db; actor: Acting; id: string }
 
-export const resumeMatch = async ({ db, id }: ResumeMatchParams) => {
+export const resumeMatch = async ({ db, actor, id }: ResumeMatchParams) => {
 	const { version } = await getLiveRow({ db, id, allowed: ["paused"] })
 	const now = Date.now()
 	await db
@@ -28,5 +29,5 @@ export const resumeMatch = async ({ db, id }: ResumeMatchParams) => {
 		.catch((error) => {
 			throw refuseConflict({ error })
 		})
-	return getLiveMatch({ db, id })
+	return getLiveMatch({ db, id, viewerId: actor.id })
 }
