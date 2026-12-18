@@ -774,6 +774,23 @@ describe("look-alike names", () => {
 		}
 	})
 
+	it("refuses a look-alike of a hidden player, but not the very same name", async () => {
+		const hidden = await createPlayer("Ivo")
+		await db
+			.update(player)
+			.set({ hiddenAt: Date.now() })
+			.where(eq(player.id, hidden.id))
+
+		const lookAlike = await named("\u{FF29}\u{FF56}\u{FF4F}")
+		const same = await named("Ivo")
+
+		expect(lookAlike.status).toBe(409)
+		expect(await lookAlike.json()).toEqual({
+			message: "Hráč „Ivo“ už existuje.",
+		})
+		expect(same.status).toBe(201)
+	})
+
 	it("strips a right-to-left override, so the name shows as typed", async () => {
 		const response = await named("\u{202E}avE")
 

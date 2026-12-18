@@ -27,19 +27,28 @@ export const checkPlayerName = async ({
 	}
 	const key = nameKey(cleaned)
 	const looks = lookAlikeKey(cleaned)
-	// Every other visible player, so a name that only reads the same (fullwidth
-	// letters, a hidden character in an older name) is caught too.
+	// Every other player not deleted, so a name that only reads the same
+	// (fullwidth letters, a hidden character in an older name) is caught too,
+	// also for a hidden player, who would show next to it once brought back. A
+	// hidden player's very same name stays free: bringing them back while it is
+	// taken is refused anyway.
 	const others = await db
-		.select({ name: player.name, nameKey: player.nameKey })
+		.select({
+			name: player.name,
+			nameKey: player.nameKey,
+			hiddenAt: player.hiddenAt,
+		})
 		.from(player)
 		.where(
 			and(
-				isVisiblePlayer,
+				isNull(player.deletedAt),
 				exceptId === undefined ? undefined : ne(player.id, exceptId),
 			),
 		)
-	const taken = others.find(
-		(other) => other.nameKey === key || lookAlikeKey(other.name) === looks,
+	const taken = others.find((other) =>
+		other.nameKey === key
+			? other.hiddenAt === null
+			: lookAlikeKey(other.name) === looks,
 	)
 	if (taken) throw new Refusal(409, nameTaken(taken.name))
 	return cleaned
