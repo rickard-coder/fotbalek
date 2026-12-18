@@ -1,15 +1,17 @@
 import type { PlayerProfile } from "@/lib/api-types"
 import { formatClock } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 type LengthStatsProps = Pick<
 	PlayerProfile,
 	"avgDurationMs" | "shortestMs" | "longestMs"
->
+> & { className?: string }
 
 export const LengthStats = ({
 	avgDurationMs,
 	shortestMs,
 	longestMs,
+	className,
 }: LengthStatsProps) => {
 	if (avgDurationMs === null || shortestMs === null || longestMs === null) {
 		return null
@@ -22,7 +24,7 @@ export const LengthStats = ({
 	]
 
 	return (
-		<section className="flex flex-col">
+		<section className={cn("flex flex-col", className)}>
 			<h2 className="mb-1.5 text-[15px] font-semibold">Délka zápasů</h2>
 			<div className="grid grid-cols-3 gap-2">
 				{stats.map(({ label, value }) => (

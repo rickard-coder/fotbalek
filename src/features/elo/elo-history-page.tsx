@@ -10,7 +10,10 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select"
+import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import { api, failure } from "@/lib/api"
+import { useLeague } from "@/lib/league"
+import { MATCH_MODES, modeLabel } from "@/lib/modes"
 import { SLOW_POLL_MS } from "@/lib/polling"
 import {
 	EloHistoryChart,
@@ -23,11 +26,12 @@ const ALL_PLAYERS = "all"
 
 export const EloHistoryPage = () => {
 	const [selected, setSelected] = useState(ALL_PLAYERS)
+	const [league, setLeague] = useLeague()
 	const history = useQuery({
-		queryKey: ["elo-history"],
+		queryKey: ["elo-history", league],
 		queryFn: async () => {
 			const response = await api.api["elo-history"].$get({
-				query: { mode: "2v2" },
+				query: { mode: league },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
@@ -70,6 +74,12 @@ export const EloHistoryPage = () => {
 						<ChevronRight className="size-3.5" aria-hidden="true" />
 					</Link>
 				</div>
+				<ModeToggle
+					label="Liga"
+					modes={MATCH_MODES}
+					value={league}
+					onChange={setLeague}
+				/>
 				{series.length > 0 && (
 					<Select value={active} onValueChange={setSelected}>
 						<SelectTrigger
@@ -97,7 +107,7 @@ export const EloHistoryPage = () => {
 			)}
 			{data && !hasPoints && (
 				<p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
-					Zatím nikdo neodehrál zápas.
+					Zatím žádný zápas {modeLabel(league)}.
 				</p>
 			)}
 			{hasPoints && (

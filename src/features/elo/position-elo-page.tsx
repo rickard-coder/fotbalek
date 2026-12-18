@@ -40,10 +40,7 @@ export const PositionEloPage = () => {
 						ELO v čase
 					</Link>
 				</div>
-				<p className="text-xs text-muted-foreground">
-					Počítá se jen ze zápasů 2 na 2 se zadanými pozicemi. Hlavní ELO se
-					nemění.
-				</p>
+				<p className="text-xs text-muted-foreground">Ze zápasů 2 na 2.</p>
 			</div>
 			{ratings.isError && (
 				<p className="px-4 pb-4 text-sm text-destructive">
