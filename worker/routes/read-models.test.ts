@@ -595,3 +595,173 @@ describe("positions on the profile", () => {
 		})
 	})
 })
+
+describe("monthly table", () => {
+	type MonthRow = {
+		rank: number
+		playerId: string
+		name: string
+		initials: string
+		gain: number
+		won: number
+		lost: number
+		rating: number
+	}
+	type MonthBody = { rows: MonthRow[]; matchCount: number; idle: string[] }
+
+	// Every other match in this file is dated no later than now, so a month
+	// starting a minute from now holds only the ones recorded below.
+	let since: number
+
+	const monthOf = (query: string) =>
+		get<MonthBody>(`/api/leaderboard/month?${query}`)
+
+	const oneOnOne = (blue: string, orange: string, playedAt: number) =>
+		send("/api/matches", "POST", {
+			mode: "1v1",
+			blue: [ids[blue]],
+			orange: [ids[orange]],
+			scoreBlue: 10,
+			scoreOrange: 9,
+			playedAt,
+		})
+
+	beforeAll(async () => {
+		for (const name of [
+			"Radim",
+			"Vilém",
+			"Quido",
+			"Prokop",
+			"Chrudoš",
+			"Hugo",
+			"Tobiáš",
+		]) {
+			ids[name] = (await send("/api/players", "POST", { name })).id
+		}
+		since = Date.now() + MINUTE_MS
+		// Last month: Radim and Vilém play, then sit this one out.
+		await oneOnOne("Radim", "Vilém", since - 1_000)
+		// Quido wins twice by a goal, Prokop once by three.
+		await oneOnOne("Quido", "Chrudoš", since)
+		await oneOnOne("Quido", "Hugo", since + 1_000)
+		await send("/api/matches", "POST", {
+			mode: "1v1",
+			blue: [ids.Prokop],
+			orange: [ids.Tobiáš],
+			scoreBlue: 10,
+			scoreOrange: 7,
+			playedAt: since + 2_000,
+		})
+	})
+
+	it("sums each player's ELO changes in the league since the 1st", async () => {
+		const { rows, matchCount } = await monthOf(`mode=1v1&since=${since}`)
+
+		const ratings = new Map(
+			(await leaderboardIn("1v1")).rows.map((row) => [
+				row.playerId,
+				row.rating,
+			]),
+		)
+		expect(matchCount).toBe(3)
+		// Quido's 11.09 + 10.74 and Prokop's 22.18 both show as 22; the tie
+		// goes to more wins. Hugo and Chrudoš tie on -11 and on wins, so the
+		// Czech alphabet decides: H comes before Ch.
+		expect(rows).toEqual(
+			(
+				[
+					["Quido", 22, 2, 0],
+					["Prokop", 22, 1, 0],
+					["Hugo", -11, 0, 1],
+					["Chrudoš", -11, 0, 1],
+					["Tobiáš", -22, 0, 1],
+				] as const
+			).map(([name, gain, won, lost], index) => ({
+				rank: index + 1,
+				playerId: ids[name],
+				name,
+				initials: name.slice(0, 2).toUpperCase(),
+				gain,
+				won,
+				lost,
+				rating: ratings.get(ids[name]!),
+			})),
+		)
+	})
+
+	it("matches the replayed deltas of the month's matches", async () => {
+		const loaded = await loadFinishedMatches({ db })
+		const { deltas } = computeRatings({
+			matches: loaded.filter((found) => found.mode === "1v1"),
+		})
+		const gainOf = (name: string) =>
+			Math.round(
+				loaded
+					.filter((found) => found.mode === "1v1" && found.playedAt >= since)
+					.reduce(
+						(total, found) =>
+							total + (deltas.get(found.id)?.get(ids[name]!) ?? 0),
+						0,
+					),
+			)
+
+		const { rows } = await monthOf(`mode=1v1&since=${since}`)
+
+		for (const row of rows) expect(row.gain).toBe(gainOf(row.name))
+	})
+
+	it("names the league's ranked players without a match this month, in rank order", async () => {
+		const { rows, idle } = await monthOf(`mode=1v1&since=${since}`)
+
+		const played = new Set(rows.map((row) => row.playerId))
+		const ranked = (await leaderboardIn("1v1")).rows
+		expect(idle).toEqual(
+			ranked.filter((row) => !played.has(row.playerId)).map((row) => row.name),
+		)
+		expect(idle).toContain("Radim")
+		expect(idle).toContain("Vilém")
+		expect(idle.indexOf("Radim")).toBeLessThan(idle.indexOf("Vilém"))
+	})
+
+	it("is empty before the month's first match", async () => {
+		const later = since + 10 * MINUTE_MS
+
+		const month = await monthOf(`mode=1v1&since=${later}`)
+
+		expect(month).toEqual({
+			rows: [],
+			matchCount: 0,
+			idle: (await leaderboardIn("1v1")).rows.map((row) => row.name),
+		})
+	})
+
+	it("counts only the picked league, 1 na 1 by default", async () => {
+		expect(await monthOf(`since=${since}`)).toEqual(
+			await monthOf(`mode=1v1&since=${since}`),
+		)
+		expect(await monthOf(`mode=2v2&since=${since}`)).toMatchObject({
+			rows: [],
+			matchCount: 0,
+		})
+	})
+
+	it("refuses a start that is not a time since 2020 and before tomorrow", async () => {
+		const DAY_MS = 24 * 60 * MINUTE_MS
+		for (const query of [
+			"",
+			"mode=1v1",
+			"since=abc",
+			`since=${since}.5`,
+			`since=${Date.UTC(2020, 0, 1) - 1}`,
+			`since=${Date.now() + 2 * DAY_MS}`,
+			`mode=3v3&since=${since}`,
+		]) {
+			const response = await apiRequest({
+				path: `/api/leaderboard/month?${query}`,
+			})
+
+			expect(response.status, query).toBe(400)
+			expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+		}
+	})
+})
