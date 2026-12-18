@@ -3,14 +3,14 @@ import { leagueCaption, parseLeague } from "./league"
 
 describe("parseLeague", () => {
 	it("keeps a stored match mode", () => {
-		expect(parseLeague("1v1")).toBe("1v1")
+		expect(parseLeague("2v2")).toBe("2v2")
 		expect(parseLeague("2v1")).toBe("2v1")
 	})
 
-	it("falls back to 2 na 2 for anything else", () => {
-		expect(parseLeague("xyz")).toBe("2v2")
-		expect(parseLeague("")).toBe("2v2")
-		expect(parseLeague(null)).toBe("2v2")
+	it("falls back to 1 na 1 for anything else", () => {
+		expect(parseLeague("xyz")).toBe("1v1")
+		expect(parseLeague("")).toBe("1v1")
+		expect(parseLeague(null)).toBe("1v1")
 	})
 })
 

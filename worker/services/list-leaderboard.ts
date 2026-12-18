@@ -11,7 +11,7 @@ import { loadFinishedMatches } from "./load-finished-matches"
 
 // Every rating belongs to one league: the finished matches of one mode.
 export const leagueInput = z.object({
-	mode: z.enum(match.mode.enumValues).default("2v2"),
+	mode: z.enum(match.mode.enumValues).default("1v1"),
 })
 
 export type LeagueInput = z.infer<typeof leagueInput>

@@ -202,7 +202,9 @@ describe("loadFinishedMatches", () => {
 
 describe("leaderboard", () => {
 	it("ranks everyone who played 2 na 2 by rating", async () => {
-		const { rows, matchCount } = await get<LeaderboardBody>("/api/leaderboard")
+		const { rows, matchCount } = await get<LeaderboardBody>(
+			"/api/leaderboard?mode=2v2",
+		)
 
 		const expected = replayed(playedIn("2v2"))
 		expect(matchCount).toBe(2)
@@ -227,9 +229,9 @@ describe("leaderboard", () => {
 	})
 
 	it("is the top 5 on the home page, which leaves live matches to /api/live", async () => {
-		const home = await get<HomeBody>("/api/home")
+		const home = await get<HomeBody>("/api/home?mode=2v2")
 
-		const { rows } = await get<LeaderboardBody>("/api/leaderboard")
+		const { rows } = await get<LeaderboardBody>("/api/leaderboard?mode=2v2")
 		expect(home).toEqual({
 			leaderboard: rows.slice(0, 5),
 			playerCount: 6,
@@ -240,7 +242,9 @@ describe("leaderboard", () => {
 
 describe("profile", () => {
 	it("averages the length of only the matches that have one", async () => {
-		const profile = await get<ProfileBody>(`/api/players/${ids.Ondra}/profile`)
+		const profile = await get<ProfileBody>(
+			`/api/players/${ids.Ondra}/profile?mode=2v2`,
+		)
 
 		// Of Ondra's two 2 na 2 matches only the second has a length.
 		expect(profile).toMatchObject({
@@ -266,10 +270,12 @@ describe("profile", () => {
 	})
 
 	it("carries the rank, the rounded ratings and the last three matches", async () => {
-		const { rows } = await get<LeaderboardBody>("/api/leaderboard")
+		const { rows } = await get<LeaderboardBody>("/api/leaderboard?mode=2v2")
 		const ondra = rows.find((row) => row.playerId === ids.Ondra)!
 
-		const profile = await get<ProfileBody>(`/api/players/${ids.Ondra}/profile`)
+		const profile = await get<ProfileBody>(
+			`/api/players/${ids.Ondra}/profile?mode=2v2`,
+		)
 
 		expect(profile.rank).toBe(ondra.rank)
 		expect(profile.rating).toBe(ondra.rating)
@@ -321,11 +327,15 @@ describe("profile", () => {
 })
 
 describe("leagues", () => {
-	it("default to 2 na 2, rated from 2 na 2 matches alone", async () => {
+	it("default to 1 na 1", async () => {
 		const byDefault = await get<LeaderboardBody>("/api/leaderboard")
+
+		expect(byDefault).toEqual(await leaderboardIn("1v1"))
+	})
+
+	it("rate 2 na 2 from 2 na 2 matches alone", async () => {
 		const twoOnTwo = await leaderboardIn("2v2")
 
-		expect(byDefault).toEqual(twoOnTwo)
 		// Tereza's 1 na 1 win does not move her 2 na 2 rating.
 		expect(
 			twoOnTwo.rows.find((row) => row.playerId === ids.Tereza),
@@ -409,9 +419,11 @@ describe("after changes", () => {
 	it("leaves a hidden player off the leaderboard but keeps their name in matches", async () => {
 		await send(`/api/players/${ids.Kuba}`, "DELETE")
 
-		const { rows } = await get<LeaderboardBody>("/api/leaderboard")
-		const home = await get<HomeBody>("/api/home")
-		const tereza = await get<ProfileBody>(`/api/players/${ids.Tereza}/profile`)
+		const { rows } = await get<LeaderboardBody>("/api/leaderboard?mode=2v2")
+		const home = await get<HomeBody>("/api/home?mode=2v2")
+		const tereza = await get<ProfileBody>(
+			`/api/players/${ids.Tereza}/profile?mode=2v2`,
+		)
 
 		expect(rows.map((row) => row.playerId)).not.toContain(ids.Kuba)
 		expect(home.leaderboard.map((row) => row.playerId)).not.toContain(ids.Kuba)
@@ -524,7 +536,8 @@ describe("2 na 1", () => {
 
 describe("positions on the profile", () => {
 	const positionsOf = async (name: string) =>
-		(await get<ProfileBody>(`/api/players/${ids[name]}/profile`)).positions
+		(await get<ProfileBody>(`/api/players/${ids[name]}/profile?mode=2v2`))
+			.positions
 
 	beforeAll(async () => {
 		for (const name of ["Hana", "Ivan", "Jana", "Libor"]) {

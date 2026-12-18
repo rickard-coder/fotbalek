@@ -3,7 +3,7 @@ import { MATCH_MODES, type Mode, modeLabel } from "./modes"
 import { plural } from "./plural"
 
 const STORAGE_KEY = "league"
-const DEFAULT_LEAGUE: Mode = "2v2"
+const DEFAULT_LEAGUE: Mode = "1v1"
 
 // Every mounted league switch re-reads the stored pick when one of them changes it.
 const listeners = new Set<() => void>()

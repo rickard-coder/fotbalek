@@ -63,11 +63,11 @@ beforeAll(async () => {
 })
 
 describe("elo history", () => {
-	it("defaults to the 2 na 2 league", async () => {
-		expect(await get<EloHistoryBody>("/api/elo-history")).toEqual({
-			players: [],
-			points: [],
-		})
+	it("defaults to the 1 na 1 league", async () => {
+		expect(await get<EloHistoryBody>("/api/elo-history")).toEqual(
+			await eloHistory("1v1"),
+		)
+		expect(await eloHistory("2v2")).toEqual({ players: [], points: [] })
 	})
 
 	it("returns the rating after every match of the league, player by player", async () => {
