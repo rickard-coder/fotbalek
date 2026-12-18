@@ -27,6 +27,7 @@ import {
 import { SwapPositionsItem, TeamSlots } from "./team-slots"
 import { usePlayers } from "./use-players"
 import { useStartLive } from "./use-start-live"
+import { WinChanceBar } from "./win-chance-bar"
 
 export const NewMatchPage = () => {
 	const me = useMe()
@@ -113,6 +114,7 @@ export const NewMatchPage = () => {
 				canAddPlayer
 				onChange={setOrange}
 			/>
+			<WinChanceBar mode={mode} blue={blue} orange={orange} />
 			<Button
 				className="mt-1.5 h-11"
 				disabled={!complete || start.isPending}
