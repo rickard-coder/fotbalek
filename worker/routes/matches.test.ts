@@ -1087,6 +1087,53 @@ describe("positions", () => {
 		expect(await db.$count(match)).toBe(matchesBefore)
 	})
 
+	it("refuses a swap at or after the end of the match, or twice at one score", async () => {
+		const lineup = {
+			blue: [ids.Tereza!, ids.Filip!],
+			orange: [ids.Ondra!, ids.Adam!],
+			scoreBlue: 10,
+			scoreOrange: 5,
+		}
+		const refused = [
+			[{ side: "blue", scoreBlue: 10, scoreOrange: 0 }],
+			[{ side: "orange", scoreBlue: 10, scoreOrange: 5 }],
+			[{ side: "blue", scoreBlue: 9, scoreOrange: 6 }],
+			[
+				{ side: "blue", scoreBlue: 4, scoreOrange: 2 },
+				{ side: "blue", scoreBlue: 4, scoreOrange: 2 },
+			],
+		] satisfies RoleSwap[][]
+
+		for (const roleSwaps of refused) {
+			const response = await recordMatch({ ...lineup, roleSwaps })
+
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({ message: NOT_THERE })
+		}
+		const lastMoment = await recordMatch({
+			...lineup,
+			roleSwaps: [{ side: "blue", scoreBlue: 9, scoreOrange: 5 }],
+		})
+		expect(lastMoment.status).toBe(201)
+	})
+
+	it("refuses more swaps than a match can hold", async () => {
+		const roleSwaps = Array.from({ length: 41 }, (_, index) => ({
+			side: index % 2 === 0 ? ("blue" as const) : ("orange" as const),
+			scoreBlue: Math.min(index, 9),
+			scoreOrange: 0,
+		}))
+
+		const response = await recordMatch({
+			blue: [ids.Tereza!, ids.Filip!],
+			orange: [ids.Ondra!, ids.Adam!],
+			roleSwaps,
+		})
+
+		expect(response.status).toBe(400)
+		expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+	})
+
 	it("keeps the stored swaps when an edit leaves them out", async () => {
 		const id = await recordedTwoOnTwo(SWAPS)
 

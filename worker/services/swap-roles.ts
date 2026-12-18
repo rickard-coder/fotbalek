@@ -48,11 +48,21 @@ const correctStart = ({ db, id, side, version }: SwapParams) => {
 		})
 }
 
+// The same side swapping again at the same score takes its swap back.
+const toggleSwap = ({ side }: Pick<SwapRolesParams, "side">) => {
+	const sameSwap = sql`json_extract(value, '$.side') = ${side} and json_extract(value, '$.scoreBlue') = ${match.scoreBlue} and json_extract(value, '$.scoreOrange') = ${match.scoreOrange}`
+	const earlier = sql`(select max(key) from json_each(${match.roleSwaps}) where ${sameSwap})`
+	return sql`case when ${earlier} is null
+		then json_insert(${match.roleSwaps}, '$[#]', json_object('side', ${side}, 'scoreBlue', ${match.scoreBlue}, 'scoreOrange', ${match.scoreOrange}))
+		else (select json_group_array(json(value) order by key) from json_each(${match.roleSwaps}) where key <> ${earlier})
+	end`
+}
+
 const appendSwap = async ({ db, id, side }: SwapRolesParams) => {
 	const [swapped] = await db
 		.update(match)
 		.set({
-			roleSwaps: sql`json_insert(${match.roleSwaps}, '$[#]', json_object('side', ${side}, 'scoreBlue', ${match.scoreBlue}, 'scoreOrange', ${match.scoreOrange}))`,
+			roleSwaps: toggleSwap({ side }),
 			updatedAt: Date.now(),
 			version: sql`${match.version} + 1`,
 		})

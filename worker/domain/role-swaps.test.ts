@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { RoleSwap } from "./positions"
 import { checkRoleSwaps } from "./role-swaps"
 
 const PAIRS = [
@@ -42,7 +43,7 @@ describe("checkRoleSwaps", () => {
 					{ side: "blue", scoreBlue: 0, scoreOrange: 0 },
 					{ side: "orange", scoreBlue: 3, scoreOrange: 2 },
 					{ side: "blue", scoreBlue: 3, scoreOrange: 2 },
-					{ side: "blue", scoreBlue: 10, scoreOrange: 7 },
+					{ side: "blue", scoreBlue: 9, scoreOrange: 7 },
 				],
 			}),
 		).toEqual({ ok: true })
@@ -87,6 +88,53 @@ describe("checkRoleSwaps", () => {
 				}),
 			).toEqual({ ok: false, message: NOT_THERE })
 		}
+	})
+
+	it("refuses a swap at or after the end of a 10:5, and takes one just before it", () => {
+		const atScore = (swap: RoleSwap) =>
+			checkRoleSwaps({
+				seats: [...PAIRS],
+				scoreBlue: 10,
+				scoreOrange: 5,
+				swaps: [swap],
+			})
+
+		for (const swap of [
+			{ side: "blue", scoreBlue: 10, scoreOrange: 0 },
+			{ side: "orange", scoreBlue: 10, scoreOrange: 5 },
+			{ side: "blue", scoreBlue: 9, scoreOrange: 6 },
+		] as const) {
+			expect(atScore(swap)).toEqual({ ok: false, message: NOT_THERE })
+		}
+		expect(atScore({ side: "blue", scoreBlue: 9, scoreOrange: 5 })).toEqual({
+			ok: true,
+		})
+	})
+
+	it("refuses a swap at or after the end when orange wins", () => {
+		expect(
+			checkRoleSwaps({
+				seats: [...PAIRS],
+				scoreBlue: 3,
+				scoreOrange: 10,
+				swaps: [{ side: "orange", scoreBlue: 3, scoreOrange: 10 }],
+			}),
+		).toEqual({ ok: false, message: NOT_THERE })
+	})
+
+	it("refuses the same side swapping twice at one score", () => {
+		expect(
+			checkRoleSwaps({
+				seats: [...PAIRS],
+				scoreBlue: 10,
+				scoreOrange: 4,
+				swaps: [
+					{ side: "blue", scoreBlue: 4, scoreOrange: 2 },
+					{ side: "orange", scoreBlue: 4, scoreOrange: 2 },
+					{ side: "blue", scoreBlue: 4, scoreOrange: 2 },
+				],
+			}),
+		).toEqual({ ok: false, message: NOT_THERE })
 	})
 
 	it("refuses a negative score", () => {

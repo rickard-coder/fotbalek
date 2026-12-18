@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { match, matchPlayer } from "../db/schema"
 import { checkDuration, checkPlayedAt } from "../domain/played-at"
+import { MAX_ROLE_SWAPS } from "../domain/role-swaps"
 import { describeMatch } from "../history/describe-match"
 import { changeInsert } from "../history/record-change"
 import { refuseConflict } from "../history/refuse-conflict"
@@ -31,6 +32,7 @@ export const recordMatchInput = z.object({
 				scoreOrange: z.number().int(),
 			}),
 		)
+		.max(MAX_ROLE_SWAPS)
 		.optional(),
 })
 
