@@ -8,6 +8,7 @@ import { MoreOptions } from "@/components/more-options"
 import { PageTitle } from "@/components/page-title"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { lastMode, rememberMode } from "@/features/match-setup/last-mode"
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import {
 	chosenIds,
@@ -16,6 +17,7 @@ import {
 	type Mode,
 	type Slots,
 	seatCount,
+	sidesOf,
 	slotsForMode,
 } from "@/features/match-setup/slots"
 import { SwapPositionsItem, TeamSlots } from "@/features/match-setup/team-slots"
@@ -44,9 +46,11 @@ export const RecordResultPage = () => {
 	const players = usePlayers()
 	const navigate = useNavigate()
 	const queryClient = useQueryClient()
-	const [mode, setMode] = useState<Mode>("2v2")
-	const [blue, setBlue] = useState<Slots>(emptySlots(2))
-	const [orange, setOrange] = useState<Slots>(emptySlots(2))
+	const [mode, setMode] = useState<Mode>(lastMode)
+	const [blue, setBlue] = useState<Slots>(() => emptySlots(sidesOf(mode).blue))
+	const [orange, setOrange] = useState<Slots>(() =>
+		emptySlots(sidesOf(mode).orange),
+	)
 	const [scoreBlue, setScoreBlue] = useState(10)
 	const [scoreOrange, setScoreOrange] = useState(0)
 	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>([])
@@ -73,6 +77,7 @@ export const RecordResultPage = () => {
 			return response.json()
 		},
 		onSuccess: async () => {
+			rememberMode(mode)
 			await queryClient.invalidateQueries()
 			toast.success("Zápas zapsán.")
 			await navigate({ to: "/zapasy" })

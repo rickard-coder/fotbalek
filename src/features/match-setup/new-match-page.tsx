@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { MATCH_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
+import { lastMode } from "./last-mode"
 import { ModeToggle } from "./mode-toggle"
 import {
 	chosenIds,
@@ -19,6 +20,7 @@ import {
 	type Slots,
 	seatCount,
 	shuffleSeats,
+	sidesOf,
 	slotsForMode,
 } from "./slots"
 import { SwapPositionsItem, TeamSlots } from "./team-slots"
@@ -29,9 +31,11 @@ export const NewMatchPage = () => {
 	const me = useMe()
 	const players = usePlayers()
 	const start = useStartLive()
-	const [mode, setMode] = useState<Mode>("2v2")
-	const [blue, setBlue] = useState<Slots>(emptySlots(2))
-	const [orange, setOrange] = useState<Slots>(emptySlots(2))
+	const [mode, setMode] = useState<Mode>(lastMode)
+	const [blue, setBlue] = useState<Slots>(() => emptySlots(sidesOf(mode).blue))
+	const [orange, setOrange] = useState<Slots>(() =>
+		emptySlots(sidesOf(mode).orange),
+	)
 
 	if (me.isPending) return null
 	if (!me.data) {

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { api, failure } from "@/lib/api"
+import { rememberMode } from "./last-mode"
 import type { Mode } from "./slots"
 
 type StartLiveParams = {
@@ -20,7 +21,8 @@ export const useStartLive = () => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
-		onSuccess: async (match) => {
+		onSuccess: async (match, params) => {
+			rememberMode(params.mode)
 			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
 			await navigate({ to: "/zapas/zivy/$id", params: { id: match.id } })
 		},
