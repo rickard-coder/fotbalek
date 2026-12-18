@@ -1,4 +1,5 @@
 import { FormChip } from "@/features/leaderboard/form-chip"
+import { EloDelta } from "@/features/matches/elo-delta"
 import type { PlayerProfile } from "@/lib/api-types"
 import { dayLabel, formatScore } from "@/lib/format"
 import { modeLabel } from "@/lib/modes"
@@ -38,8 +39,13 @@ export const RecentMatches = ({ playerId, matches }: RecentMatchesProps) => {
 						className="flex min-h-11 items-center gap-2.5 border-t py-1.5"
 					>
 						<FormChip result={match.won ? "V" : "P"} size="md" />
-						<span className="w-12 font-mono font-semibold">
-							{formatScore(own, other)}
+						<span className="flex shrink-0 items-baseline gap-1.5">
+							<span className="w-9 font-mono font-semibold">
+								{formatScore(own, other)}
+							</span>
+							{match.ratingChange !== null && (
+								<EloDelta change={match.ratingChange} className="w-[26px]" />
+							)}
 						</span>
 						<span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug break-words text-foreground/80">
 							{detail}
