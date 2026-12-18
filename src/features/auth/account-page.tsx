@@ -12,6 +12,7 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { useMe } from "@/lib/use-me"
 import { InviteColleagueCard } from "./invite-colleague-card"
+import { OpenInvitesCard } from "./open-invites-card"
 import { PasskeysCard } from "./passkeys-card"
 
 export const AccountPage = () => {
@@ -69,6 +70,10 @@ export const AccountPage = () => {
 			</Card>
 			<PasskeysCard playerName={me.data.name} />
 			<InviteColleagueCard />
+			{/* The admin sees every open invite in Správa. */}
+			{me.data.role === "member" && (
+				<OpenInvitesCard showCreator={false} hideWhenEmpty />
+			)}
 			{me.data.role === "admin" && (
 				<Button variant="outline" asChild>
 					<Link to="/sprava">Správa účtů</Link>

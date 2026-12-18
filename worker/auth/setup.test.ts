@@ -12,10 +12,13 @@ import { change, user } from "../db/schema"
 
 const db = getDb(env)
 
+const previewOf = (token: string) =>
+	apiRequest({ path: "/api/invites/preview", method: "POST", body: { token } })
+
 beforeAll(() => applyTestMigrations())
 
 it("offers the setup invite while nobody has an account", async () => {
-	const response = await apiRequest({ path: `/api/invites/${env.SETUP_TOKEN}` })
+	const response = await previewOf(env.SETUP_TOKEN)
 
 	expect(response.status).toBe(200)
 	expect(await response.json()).toEqual({ kind: "setup", players: [] })
@@ -70,7 +73,7 @@ it("makes the first account the admin and signs it in", async () => {
 it("answers the setup token like an unknown token once there is an admin", async () => {
 	const answers = async (token: string) => {
 		const redeemed = await redeem({ token, newPlayerName: "Druhý" })
-		const preview = await apiRequest({ path: `/api/invites/${token}` })
+		const preview = await previewOf(token)
 		return [
 			{ status: redeemed.status, body: await redeemed.json() },
 			{ status: preview.status, body: await preview.json() },

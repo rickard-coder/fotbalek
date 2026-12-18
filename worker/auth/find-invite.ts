@@ -11,7 +11,7 @@ export const INVITE_USED = "Pozvánka už byla použita."
 
 export const HAS_ADMIN = "Fotbálek už má správce."
 
-const INVITE_MISSING = "Pozvánka neexistuje."
+export const INVITE_MISSING = "Pozvánka neexistuje."
 
 export const findInvite = async ({ db, env, token }: FindInviteParams) => {
 	if (await isSetupToken({ env, token })) {

@@ -37,8 +37,8 @@ export const InvitePage = () => {
 		queryKey: ["invite", token],
 		retry: false,
 		queryFn: async () => {
-			const response = await api.api.invites[":token"].$get({
-				param: { token },
+			const response = await api.api.invites.preview.$post({
+				json: { token },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()

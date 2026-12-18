@@ -44,6 +44,9 @@ const createRecoveryInvite = async (userId: string) => {
 	return inviteTokenOf(url)
 }
 
+const previewOf = (token: string) =>
+	apiRequest({ path: "/api/invites/preview", method: "POST", body: { token } })
+
 const removeAccess = (userId: string) =>
 	apiRequest({
 		path: `/api/admin/users/${userId}/remove-access`,
@@ -303,7 +306,7 @@ describe("invite preview", () => {
 		})
 		const token = await createJoinInvite(admin.cookie)
 
-		const response = await apiRequest({ path: `/api/invites/${token}` })
+		const response = await previewOf(token)
 
 		expect(response.status).toBe(200)
 		const preview = await response.json<{
@@ -327,7 +330,7 @@ describe("invite preview", () => {
 		const token = await createJoinInvite(admin.cookie)
 		await redeem({ token, newPlayerName: "Radek" })
 
-		const response = await apiRequest({ path: `/api/invites/${token}` })
+		const response = await previewOf(token)
 
 		expect(response.status).toBe(410)
 	})
@@ -448,7 +451,7 @@ describe("admin", () => {
 		await removeAccess(member.userId)
 		const token = await createRecoveryInvite(member.userId)
 
-		const preview = await apiRequest({ path: `/api/invites/${token}` })
+		const preview = await previewOf(token)
 		const response = await redeem({ token, newPlayerName: "Ignorováno" })
 		const again = await redeem({ token })
 
@@ -680,5 +683,168 @@ describe("session", () => {
 		})
 
 		expect(response.status).toBe(200)
+	})
+})
+
+describe("open invites", () => {
+	type OpenInvite = {
+		id: string
+		kind: "join" | "recovery"
+		creatorName: string
+		targetName: string | null
+		createdAt: number
+		expiresAt: number
+	}
+
+	const TOO_MANY = "Máš moc otevřených pozvánek. Nějakou nejdřív zruš."
+
+	const listOf = async (cookie: string) => {
+		const response = await apiRequest({ path: "/api/invites", cookie })
+		expect(response.status).toBe(200)
+		return response.json<OpenInvite[]>()
+	}
+
+	const idOf = async (token: string) => hashInviteToken(token)
+
+	const revoke = (cookie: string, id: string) =>
+		apiRequest({ path: `/api/invites/${id}`, method: "DELETE", cookie })
+
+	it("lets a recovery invite live 24 hours", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Obnovovaná",
+		})
+		const token = await createRecoveryInvite(member.userId)
+
+		const stored = await db
+			.select()
+			.from(invite)
+			.where(eq(invite.id, await idOf(token)))
+			.get()
+
+		expect(stored!.expiresAt - stored!.createdAt).toBe(DAY_MS)
+	})
+
+	it("caps a member at 5 open join invites, and a revoked one frees a place", async () => {
+		const member = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Zvoucí Hodně",
+		})
+		const used = await createJoinInvite(member.cookie)
+		await redeem({ token: used, newPlayerName: "Pozvaný Hodně" })
+		const tokens: string[] = []
+		for (let index = 0; index < 5; index++) {
+			tokens.push(await createJoinInvite(member.cookie))
+		}
+
+		const sixth = await apiRequest({
+			path: "/api/invites",
+			method: "POST",
+			cookie: member.cookie,
+		})
+		expect(sixth.status).toBe(409)
+		expect(await sixth.json()).toEqual({ message: TOO_MANY })
+		expect(await accountChanges(member.userId)).toHaveLength(7)
+
+		expect((await revoke(member.cookie, await idOf(tokens[0]!))).status).toBe(
+			200,
+		)
+		const again = await apiRequest({
+			path: "/api/invites",
+			method: "POST",
+			cookie: member.cookie,
+		})
+		expect(again.status).toBe(201)
+	})
+
+	it("lists a member's own open invites and every open invite to the admin", async () => {
+		const eva = await signInMember({ adminCookie: admin.cookie, name: "Eva" })
+		const ivan = await signInMember({ adminCookie: admin.cookie, name: "Ivan" })
+		const evas = await createJoinInvite(eva.cookie)
+		const ivans = await createJoinInvite(ivan.cookie)
+		const spent = await createJoinInvite(eva.cookie)
+		await redeem({ token: spent, newPlayerName: "Evin Host" })
+		const recovery = await createRecoveryInvite(ivan.userId)
+
+		const forEva = await listOf(eva.cookie)
+		const forAdmin = await listOf(admin.cookie)
+
+		expect(forEva).toEqual([
+			{
+				id: await idOf(evas),
+				kind: "join",
+				creatorName: "Eva",
+				targetName: null,
+				createdAt: expect.any(Number),
+				expiresAt: expect.any(Number),
+			},
+		])
+		const adminIds = forAdmin.map((listed) => listed.id)
+		expect(adminIds).toContain(await idOf(evas))
+		expect(adminIds).toContain(await idOf(ivans))
+		expect(adminIds).not.toContain(await idOf(spent))
+		expect(
+			forAdmin.filter((listed) => listed.targetName === "Ivan"),
+		).toMatchObject([
+			{ id: await idOf(recovery), kind: "recovery", creatorName: "Admin" },
+		])
+		expect((await apiRequest({ path: "/api/invites" })).status).toBe(401)
+	})
+
+	it("lets only the creator or the admin revoke an invite, which then can't be used", async () => {
+		const owner = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Majitelka",
+		})
+		const other = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Cizinec",
+		})
+		const first = await createJoinInvite(owner.cookie)
+		const second = await createJoinInvite(owner.cookie)
+
+		const byOther = await revoke(other.cookie, await idOf(first))
+		const byOwner = await revoke(owner.cookie, await idOf(first))
+		const byAdmin = await revoke(admin.cookie, await idOf(second))
+		const missing = await revoke(admin.cookie, "missing")
+
+		expect(byOther.status).toBe(403)
+		expect(await byOther.json()).toEqual({
+			message: "Pozvánku může zrušit jen ten, kdo ji vytvořil, nebo správce.",
+		})
+		expect(byOwner.status).toBe(200)
+		expect(byAdmin.status).toBe(200)
+		expect(missing.status).toBe(404)
+		expect(await listOf(owner.cookie)).toEqual([])
+		const redeemed = await redeem({ token: first, newPlayerName: "Pozdě" })
+		expect(redeemed.status).toBe(410)
+	})
+
+	it("is previewed by POST and no longer by the token in the URL", async () => {
+		const token = await createJoinInvite(admin.cookie)
+
+		const posted = await previewOf(token)
+		const inUrl = await apiRequest({ path: `/api/invites/${token}` })
+
+		expect(posted.status).toBe(200)
+		expect(await posted.json()).toMatchObject({ kind: "join" })
+		expect(inUrl.status).toBe(404)
+	})
+
+	it("refuses oversized tokens and names", async () => {
+		const token = await createJoinInvite(admin.cookie)
+		const long = "x".repeat(201)
+
+		const responses = [
+			await previewOf(long),
+			await redeem({ token: long, newPlayerName: "Někdo" }),
+			await redeem({ token, newPlayerName: long }),
+			await redeem({ token, playerId: "x".repeat(65) }),
+		]
+
+		for (const response of responses) {
+			expect(response.status).toBe(400)
+		}
+		expect((await previewOf(token)).status).toBe(200)
 	})
 })

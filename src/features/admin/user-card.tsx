@@ -37,6 +37,7 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["invites"] }),
 		onError: (error) => toast.error(error.message),
 	})
 
@@ -49,6 +50,7 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 		},
 		onSuccess: async () => {
 			await queryClient.invalidateQueries({ queryKey: ["admin-users"] })
+			await queryClient.invalidateQueries({ queryKey: ["invites"] })
 			toast.success(`Přístup odebrán: ${user.name}.`)
 		},
 		onError: (error) => toast.error(error.message),

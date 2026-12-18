@@ -13,9 +13,10 @@ import { Refusal } from "../refusal"
 import { nameTaken } from "./check-player-name"
 
 export const redeemInviteInput = z.object({
-	token: z.string().min(1),
-	playerId: z.string().min(1).optional(),
-	newPlayerName: z.string().optional(),
+	token: z.string().min(1).max(200),
+	playerId: z.string().min(1).max(64).optional(),
+	// Bounded before the name is cleaned and checked.
+	newPlayerName: z.string().max(200).optional(),
 })
 
 export type RedeemInviteParams = z.infer<typeof redeemInviteInput> & {
