@@ -1,4 +1,3 @@
-import { ArrowDownUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { LiveMatch } from "@/lib/api-types"
 import { positionLabel } from "@/lib/positions"
@@ -9,13 +8,10 @@ type ScorePanelProps = {
 	seats: LiveMatch["blue"]
 	score: number
 	showControls: boolean
-	showSwap: boolean
 	canAdd: boolean
 	canRemove: boolean
-	canSwap: boolean
 	onAdd: () => void
 	onRemove: () => void
-	onSwap: () => void
 }
 
 const GOAL = 10
@@ -25,13 +21,10 @@ export const ScorePanel = ({
 	seats,
 	score,
 	showControls,
-	showSwap,
 	canAdd,
 	canRemove,
-	canSwap,
 	onAdd,
 	onRemove,
-	onSwap,
 }: ScorePanelProps) => {
 	const blue = side === "blue"
 	const label = blue ? "Modří" : "Oranžoví"
@@ -49,20 +42,7 @@ export const ScorePanel = ({
 					/>
 					{label}
 				</span>
-				{paired ? (
-					showSwap && (
-						<Button
-							variant="ghost"
-							size="sm"
-							aria-label={`Prohodit pozice: ${label}`}
-							disabled={!canSwap}
-							onClick={onSwap}
-						>
-							<ArrowDownUp />
-							Prohodit pozice
-						</Button>
-					)
-				) : (
+				{!paired && (
 					<span className="truncate text-[13px] text-muted-foreground">
 						{seats.map((seat) => seat.name).join(" · ")}
 					</span>

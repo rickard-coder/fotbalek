@@ -58,26 +58,13 @@ type ScoreStepperProps = {
 
 const GOAL = 10
 
-export const ScoreStepper = ({ side, score, onChange }: ScoreStepperProps) => {
-	const label = side === "blue" ? "Modří" : "Oranžoví"
-
-	return (
-		<div className="flex items-center justify-between gap-3">
-			<span className="inline-flex items-center gap-2 text-sm font-semibold">
-				<span
-					className={cn(
-						"size-2.5 rounded-[3px]",
-						side === "blue" ? "bg-team-blue" : "bg-team-orange",
-					)}
-				/>
-				{label}
-			</span>
-			<GoalButtons
-				value={score}
-				max={GOAL}
-				label={`gól: ${label}`}
-				onChange={onChange}
-			/>
-		</div>
-	)
-}
+// A team's final score, set with − / +; sits next to the team name.
+export const ScoreStepper = ({ side, score, onChange }: ScoreStepperProps) => (
+	<GoalButtons
+		value={score}
+		max={GOAL}
+		label={`gól: ${side === "blue" ? "Modří" : "Oranžoví"}`}
+		className={side === "blue" ? "text-team-blue" : "text-team-orange"}
+		onChange={onChange}
+	/>
+)

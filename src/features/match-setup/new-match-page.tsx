@@ -1,7 +1,13 @@
 import { Link } from "@tanstack/react-router"
-import { ArrowLeftRight, Shuffle } from "lucide-react"
+import { ArrowLeftRight, PenLine, Shuffle } from "lucide-react"
 import { useState } from "react"
+import { ActionsMenu } from "@/components/actions-menu"
+import { PageTitle } from "@/components/page-title"
 import { Button } from "@/components/ui/button"
+import {
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
 import { MATCH_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
 import { ModeToggle } from "./mode-toggle"
@@ -15,7 +21,7 @@ import {
 	shuffleSeats,
 	slotsForMode,
 } from "./slots"
-import { TeamSlots } from "./team-slots"
+import { SwapPositionsItem, TeamSlots } from "./team-slots"
 import { usePlayers } from "./use-players"
 import { useStartLive } from "./use-start-live"
 
@@ -48,18 +54,48 @@ export const NewMatchPage = () => {
 		setOrange(blue)
 	}
 
+	const shuffle = () => {
+		const shuffled = shuffleSeats({ blue, orange })
+		setBlue(shuffled.blue)
+		setOrange(shuffled.orange)
+	}
+
 	const takenIds = chosenIds(blue, orange)
 	const complete = takenIds.length === seatCount(mode)
 
 	return (
 		<>
-			<h1 className="text-lg font-semibold">Nový zápas</h1>
+			<PageTitle title="Nový zápas">
+				<ActionsMenu>
+					{mode === "2v2" && (
+						<DropdownMenuItem disabled={takenIds.length < 2} onSelect={shuffle}>
+							<Shuffle />
+							Rozlosovat týmy náhodně
+						</DropdownMenuItem>
+					)}
+					{mode === "2v1" && (
+						<DropdownMenuItem onSelect={swap}>
+							<ArrowLeftRight />
+							Prohodit týmy
+						</DropdownMenuItem>
+					)}
+					<SwapPositionsItem side="blue" slots={blue} onChange={setBlue} />
+					<SwapPositionsItem
+						side="orange"
+						slots={orange}
+						onChange={setOrange}
+					/>
+					{/* 1 na 1 has no team or position actions to set apart. */}
+					{mode !== "1v1" && <DropdownMenuSeparator />}
+					<DropdownMenuItem asChild>
+						<Link to="/zapas/vysledek">
+							<PenLine />
+							Zapsat jen konečný výsledek
+						</Link>
+					</DropdownMenuItem>
+				</ActionsMenu>
+			</PageTitle>
 			<ModeToggle value={mode} modes={MATCH_MODES} onChange={changeMode} />
-			<span className="text-[13px] text-muted-foreground">
-				{mode === "2v1"
-					? "Hraje se do 10 gólů. Zápas 2 na 1 se do žebříčku nepočítá."
-					: "Hraje se do 10 gólů. Výsledek se započítá do žebříčku."}
-			</span>
 			<TeamSlots
 				side="blue"
 				slots={blue}
@@ -76,42 +112,15 @@ export const NewMatchPage = () => {
 				canAddPlayer
 				onChange={setOrange}
 			/>
-			{mode === "2v2" && (
-				<Button
-					type="button"
-					variant="outline"
-					className="h-11"
-					disabled={takenIds.length < 2}
-					onClick={() => {
-						const shuffled = shuffleSeats({ blue, orange })
-						setBlue(shuffled.blue)
-						setOrange(shuffled.orange)
-					}}
-				>
-					<Shuffle />
-					Rozlosovat týmy náhodně
-				</Button>
-			)}
-			{mode === "2v1" && (
-				<Button type="button" variant="outline" className="h-11" onClick={swap}>
-					<ArrowLeftRight />
-					Prohodit týmy
-				</Button>
-			)}
-			<div className="flex flex-col gap-2 pt-2">
-				<Button
-					className="h-11"
-					disabled={!complete || start.isPending}
-					onClick={() =>
-						start.mutate({ mode, blue: idsOf(blue), orange: idsOf(orange) })
-					}
-				>
-					Začít zápas
-				</Button>
-				<Button asChild variant="ghost" className="h-11">
-					<Link to="/zapas/vysledek">Zapsat jen konečný výsledek</Link>
-				</Button>
-			</div>
+			<Button
+				className="mt-1.5 h-11"
+				disabled={!complete || start.isPending}
+				onClick={() =>
+					start.mutate({ mode, blue: idsOf(blue), orange: idsOf(orange) })
+				}
+			>
+				Začít zápas
+			</Button>
 		</>
 	)
 }

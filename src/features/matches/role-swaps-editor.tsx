@@ -38,7 +38,7 @@ export const RoleSwapsEditor = ({
 
 	return (
 		<section className="flex flex-col gap-2">
-			<h2 className="text-[15px] font-semibold">Prohození pozic</h2>
+			<h2 className="text-sm font-medium">Prohození pozic</h2>
 			{sides.map((side) => {
 				const name = side === "blue" ? "Modří" : "Oranžoví"
 				return (

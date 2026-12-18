@@ -1,16 +1,23 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "@tanstack/react-router"
-import { Pause, Play, Trophy, Undo2 } from "lucide-react"
+import { ArrowDownUp, Pause, Play, Trophy, Undo2, X } from "lucide-react"
+import { useState } from "react"
+import { ActionsMenu } from "@/components/actions-menu"
+import { PageTitle } from "@/components/page-title"
 import { Button } from "@/components/ui/button"
+import {
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
 import { useStartLive } from "@/features/match-setup/use-start-live"
 import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { formatClock } from "@/lib/format"
-import { leadLine } from "@/lib/lead-line"
 import { modeLabel } from "@/lib/modes"
 import { mayCancelLive } from "@/lib/permissions"
 import { LIVE_POLL_MS, PAUSED_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
+import { cn } from "@/lib/utils"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
 import { newestLive } from "./newest-live"
@@ -24,6 +31,7 @@ export const LivePage = () => {
 	const queryClient = useQueryClient()
 	const actions = useLiveActions({ id })
 	const rematch = useStartLive()
+	const [cancelling, setCancelling] = useState(false)
 	const query = useQuery({
 		queryKey: ["live", id],
 		queryFn: async () => {
@@ -76,60 +84,83 @@ export const LivePage = () => {
 		actions.swapRoles.isPending ||
 		actions.pause.isPending ||
 		actions.resume.isPending
-	const { lead, remaining } = leadLine(match)
+	const mayCancel = mayCancelLive({ viewer: me.data, match })
+	const pairedSides = (["blue", "orange"] as const).filter((side) =>
+		match[side].some((seat) => seat.role !== null),
+	)
+	const hasActions = pairedSides.length > 0 || playing || mayCancel
 	const seatNames = (seats: typeof match.blue) => seats.map((seat) => seat.name)
 
 	return (
 		<>
-			<div className="flex items-baseline justify-between">
-				<h1 className="text-lg font-semibold">
-					Zápas · {modeLabel(match.mode)}
-				</h1>
-				<span className="text-[13px] text-muted-foreground">
-					Hraje se do 10
+			<PageTitle title={`Zápas · ${modeLabel(match.mode)}`}>
+				<span
+					className={cn(
+						"font-mono text-[15px] font-semibold whitespace-nowrap",
+						paused && "text-muted-foreground",
+					)}
+				>
+					{paused ? `Přerušeno · ${formatClock(clock)}` : formatClock(clock)}
 				</span>
-			</div>
-			<div className="flex items-center justify-between">
-				<span className="font-mono text-2xl font-semibold">
-					{formatClock(clock)}
-				</span>
-				{paused && (
-					<span className="text-sm font-medium text-muted-foreground">
-						Přerušeno
-					</span>
+				{signedIn && !finished && hasActions && (
+					<ActionsMenu>
+						{pairedSides.map((side) => (
+							<DropdownMenuItem
+								key={side}
+								disabled={busy}
+								onSelect={() => actions.swapRoles.mutate(side)}
+							>
+								<ArrowDownUp />
+								Prohodit pozice: {side === "blue" ? "Modří" : "Oranžoví"}
+							</DropdownMenuItem>
+						))}
+						{playing && (
+							<DropdownMenuItem
+								disabled={busy}
+								onSelect={() => actions.pause.mutate()}
+							>
+								<Pause />
+								Přerušit zápas
+							</DropdownMenuItem>
+						)}
+						{mayCancel && (
+							<>
+								{(pairedSides.length > 0 || playing) && (
+									<DropdownMenuSeparator />
+								)}
+								<DropdownMenuItem
+									variant="destructive"
+									disabled={actions.cancel.isPending}
+									onSelect={() => setCancelling(true)}
+								>
+									<X />
+									Zrušit zápas…
+								</DropdownMenuItem>
+							</>
+						)}
+					</ActionsMenu>
 				)}
-			</div>
+			</PageTitle>
 			<ScorePanel
 				side="blue"
 				seats={match.blue}
 				score={match.scoreBlue}
 				showControls={signedIn && playing}
-				showSwap={signedIn && !finished}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreBlue > 0}
-				canSwap={!busy}
 				onAdd={() => actions.goal.mutate("blue")}
 				onRemove={() => actions.removeGoal.mutate("blue")}
-				onSwap={() => actions.swapRoles.mutate("blue")}
 			/>
-			{playing && (
-				<div className="flex flex-col gap-2 rounded-xl border px-4 py-3">
-					<div className="flex flex-col gap-0.5 text-sm">
-						<span className="font-semibold">{lead}</span>
-						<span className="text-muted-foreground">{remaining}</span>
-					</div>
-					{signedIn && (
-						<Button
-							variant="outline"
-							className="h-11"
-							disabled={busy || match.goalLog.length === 0}
-							onClick={() => actions.undoGoal.mutate()}
-						>
-							<Undo2 />
-							Vrátit gól
-						</Button>
-					)}
-				</div>
+			{playing && signedIn && (
+				<Button
+					variant="outline"
+					className="h-11"
+					disabled={busy || match.goalLog.length === 0}
+					onClick={() => actions.undoGoal.mutate()}
+				>
+					<Undo2 />
+					Vrátit gól
+				</Button>
 			)}
 			{finished && (
 				<div className="flex flex-col gap-3 rounded-xl border px-4 py-3">
@@ -183,34 +214,17 @@ export const LivePage = () => {
 				seats={match.orange}
 				score={match.scoreOrange}
 				showControls={signedIn && playing}
-				showSwap={signedIn && !finished}
 				canAdd={!busy}
 				canRemove={!busy && match.scoreOrange > 0}
-				canSwap={!busy}
 				onAdd={() => actions.goal.mutate("orange")}
 				onRemove={() => actions.removeGoal.mutate("orange")}
-				onSwap={() => actions.swapRoles.mutate("orange")}
 			/>
-			{signedIn && !finished && (
-				<div className="grid grid-cols-2 gap-2">
-					{playing && (
-						<Button
-							variant="outline"
-							className="h-11"
-							disabled={busy}
-							onClick={() => actions.pause.mutate()}
-						>
-							<Pause />
-							Přerušit
-						</Button>
-					)}
-					{mayCancelLive({ viewer: me.data, match }) && (
-						<CancelMatchDialog
-							disabled={actions.cancel.isPending}
-							onConfirm={() => actions.cancel.mutate()}
-						/>
-					)}
-				</div>
+			{signedIn && mayCancel && (
+				<CancelMatchDialog
+					open={cancelling}
+					onOpenChange={setCancelling}
+					onConfirm={() => actions.cancel.mutate()}
+				/>
 			)}
 		</>
 	)
