@@ -1,7 +1,7 @@
 import { Hono } from "hono"
 import { describe, expect, it } from "vitest"
 import type { Env } from "./env"
-import { rateLimit } from "./rate-limit"
+import { rateLimit, rateLimitKey } from "./rate-limit"
 
 const fakeLimiter = (success: boolean) => {
 	const keys: string[] = []
@@ -50,5 +50,44 @@ describe("rateLimit", () => {
 		const response = await post({})
 
 		expect(response.status).toBe(200)
+	})
+})
+
+describe("rateLimitKey", () => {
+	it("keys an IPv4 address on the whole address", () => {
+		expect(rateLimitKey("203.0.113.7")).toBe("203.0.113.7")
+		expect(rateLimitKey("::ffff:203.0.113.7")).toBe("203.0.113.7")
+	})
+
+	it("keys an IPv6 address on its /64 network, however it is written", () => {
+		const key = "2001:db8:85a3:1::/64"
+
+		expect(rateLimitKey("2001:db8:85a3:1:2:3:4:5")).toBe(key)
+		expect(rateLimitKey("2001:0DB8:85a3:0001::9")).toBe(key)
+		expect(rateLimitKey("2001:db8:85a3:1:ffff::")).toBe(key)
+		expect(rateLimitKey("2001:db8::1")).toBe("2001:db8:0:0::/64")
+		expect(rateLimitKey("::1")).toBe("0:0:0:0::/64")
+	})
+
+	it("keys a request without an address together", () => {
+		expect(rateLimitKey(undefined)).toBe("unknown")
+	})
+
+	it("counts two addresses of one IPv6 network together", async () => {
+		const limiter = fakeLimiter(true)
+
+		await post(
+			{ WRITE_LIMITER: limiter },
+			{ "cf-connecting-ip": "2001:db8:85a3:1::a" },
+		)
+		await post(
+			{ WRITE_LIMITER: limiter },
+			{ "cf-connecting-ip": "2001:db8:85a3:1::b" },
+		)
+
+		expect(limiter.keys).toEqual([
+			"2001:db8:85a3:1::/64",
+			"2001:db8:85a3:1::/64",
+		])
 	})
 })
