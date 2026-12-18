@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { RoleSwap } from "./positions"
-import { checkRoleSwaps } from "./role-swaps"
+import { checkRoleSwaps, normaliseRoleSwaps } from "./role-swaps"
 
 const PAIRS = [
 	{ side: "blue", role: "defense" },
@@ -162,5 +162,58 @@ describe("checkRoleSwaps", () => {
 				}),
 			).toEqual({ ok: false, message: OUT_OF_ORDER })
 		}
+	})
+})
+
+describe("normaliseRoleSwaps", () => {
+	const swap = (
+		side: RoleSwap["side"],
+		scoreBlue: number,
+		scoreOrange: number,
+	): RoleSwap => ({ side, scoreBlue, scoreOrange })
+
+	it("keeps swaps that could have happened as they are", () => {
+		const swaps = [swap("blue", 3, 2), swap("orange", 3, 2), swap("blue", 9, 5)]
+
+		expect(
+			normaliseRoleSwaps({ swaps, scoreBlue: 10, scoreOrange: 5 }),
+		).toEqual(swaps)
+	})
+
+	it("cancels two swaps of one side at one score, keeping the last of an odd number", () => {
+		expect(
+			normaliseRoleSwaps({
+				swaps: [
+					swap("blue", 3, 2),
+					swap("orange", 3, 2),
+					swap("blue", 3, 2),
+					swap("orange", 5, 4),
+					swap("orange", 5, 4),
+					swap("orange", 5, 4),
+				],
+				scoreBlue: 10,
+				scoreOrange: 7,
+			}),
+		).toEqual([swap("orange", 3, 2), swap("orange", 5, 4)])
+	})
+
+	it("drops a swap at a side's 10, after which nothing was played", () => {
+		expect(
+			normaliseRoleSwaps({
+				swaps: [swap("blue", 4, 4), swap("blue", 10, 5)],
+				scoreBlue: 10,
+				scoreOrange: 5,
+			}),
+		).toEqual([swap("blue", 4, 4)])
+	})
+
+	it("pulls swaps down to a lower score first, so ones that meet there cancel", () => {
+		expect(
+			normaliseRoleSwaps({
+				swaps: [swap("blue", 9, 5), swap("orange", 9, 5), swap("blue", 10, 5)],
+				scoreBlue: 9,
+				scoreOrange: 5,
+			}),
+		).toEqual([swap("orange", 9, 5)])
 	})
 })

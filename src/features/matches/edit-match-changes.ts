@@ -1,6 +1,7 @@
 import type { Mode } from "@/features/match-setup/slots"
 import type { MatchItem } from "@/lib/api-types"
 import type { RoleSwap, Side } from "../../../worker/domain/positions"
+import { normaliseRoleSwaps } from "../../../worker/domain/role-swaps"
 import { fromLocalInput, toLocalInput } from "../../lib/local-datetime"
 import { inPlayOrder, sameSwaps } from "./role-swaps"
 
@@ -36,6 +37,18 @@ export const listedTournamentId = ({ id, listed }: ListedTournamentIdParams) =>
 export const originalMinutes = (durationMs: number | null) =>
 	durationMs === null ? "" : String(Math.round(durationMs / 60_000))
 
+type StoredSwaps = Pick<MatchItem, "roleSwaps" | "scoreBlue" | "scoreOrange">
+
+// The swaps the form starts from: the stored ones as the server keeps them on
+// an edit, so a pair that cancels out or a swap at 10 logged before the rules
+// does not block saving something else.
+export const formSwapsOf = (match: StoredSwaps) =>
+	normaliseRoleSwaps({
+		swaps: match.roleSwaps,
+		scoreBlue: match.scoreBlue,
+		scoreOrange: match.scoreOrange,
+	})
+
 export const editMatchChanges = ({ match, form }: EditMatchChangesParams) => {
 	const roleSwaps = inPlayOrder(form.roleSwaps)
 	// Only a side that changed is sent; the other keeps its stored seats, so a
@@ -68,6 +81,6 @@ export const editMatchChanges = ({ match, form }: EditMatchChangesParams) => {
 		...(form.tournamentId !== match.tournamentId
 			? { tournamentId: form.tournamentId }
 			: {}),
-		...(sameSwaps(roleSwaps, match.roleSwaps) ? {} : { roleSwaps }),
+		...(sameSwaps(roleSwaps, formSwapsOf(match)) ? {} : { roleSwaps }),
 	}
 }

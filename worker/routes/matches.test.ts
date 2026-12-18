@@ -1278,6 +1278,42 @@ describe("positions", () => {
 		})
 	})
 
+	it("lets an edit through a match stored with swaps that cancel out or come at the end, and cleans them", async () => {
+		const doubled = await recordedTwoOnTwo()
+		const atTheEnd = await recordedTwoOnTwo()
+		await db
+			.update(match)
+			.set({ roleSwaps: [SWAPS[0]!, SWAPS[0]!, SWAPS[1]!] })
+			.where(eq(match.id, doubled))
+		await db
+			.update(match)
+			.set({
+				scoreOrange: 5,
+				roleSwaps: [SWAPS[1]!, { side: "blue", scoreBlue: 10, scoreOrange: 5 }],
+			})
+			.where(eq(match.id, atTheEnd))
+
+		const lengthOnly = await editMatch(doubled, {
+			durationMinutes: 12,
+			version: 1,
+		})
+		const lineupOnly = await editMatch(atTheEnd, {
+			blue: [ids.Filip, ids.Tereza],
+			version: 1,
+		})
+
+		expect(lengthOnly.status).toBe(200)
+		expect(await shown(doubled)).toMatchObject({
+			durationMs: 720_000,
+			roleSwaps: [SWAPS[1]],
+		})
+		expect(lineupOnly.status).toBe(200)
+		expect(await shown(atTheEnd)).toMatchObject({
+			roleSwaps: [SWAPS[1]],
+			blue: [{ id: ids.Filip }, { id: ids.Tereza }],
+		})
+	})
+
 	it("does not guess positions for a match from before them", async () => {
 		const id = await recordedTwoOnTwo()
 		await db

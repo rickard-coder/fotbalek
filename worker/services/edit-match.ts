@@ -4,6 +4,7 @@ import type { Db } from "../db/get-db"
 import { tournament } from "../db/schema"
 import { canChangeMatch } from "../domain/permissions"
 import { checkDuration, checkPlayedAt } from "../domain/played-at"
+import { normaliseRoleSwaps } from "../domain/role-swaps"
 import { sameMembers } from "../domain/same-members"
 import { describeMatch } from "../history/describe-match"
 import { changeInsert } from "../history/record-change"
@@ -68,7 +69,16 @@ export const editMatch = async (params: EditMatchParams) => {
 			params.durationMinutes === undefined
 				? row.durationMs
 				: durationMsOf(params.durationMinutes),
-		roleSwaps: params.roleSwaps ?? row.roleSwaps,
+		// Swaps the edit leaves out are kept as the live match would keep them,
+		// so ones stored before the rules (a pair that cancels, one at 10) do
+		// not block an edit of something else.
+		roleSwaps:
+			params.roleSwaps ??
+			normaliseRoleSwaps({
+				swaps: row.roleSwaps,
+				scoreBlue: row.scoreBlue,
+				scoreOrange: row.scoreOrange,
+			}),
 		updatedAt: now,
 	}
 	await checkMatch({

@@ -1,11 +1,22 @@
-import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
+import {
+	and,
+	eq,
+	gt,
+	inArray,
+	isNotNull,
+	isNull,
+	lt,
+	or,
+	sql,
+} from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { match, matchPlayer } from "../db/schema"
+import { GOAL } from "../domain/game-rules"
 import { NO_ROLES } from "../domain/role-swaps"
 import { bumpVersion } from "../history/bump-version"
 import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
-import { getLiveRow } from "./check-live-status"
+import { getLiveRow, MATCH_OVER } from "./check-live-status"
 import { getLiveMatch } from "./list-live-matches"
 import type { Acting } from "./permit"
 import type { ScoreGoalInput } from "./score-goal"
@@ -73,12 +84,16 @@ const swapAtScore = async ({ db, id, side }: SwapRolesParams) => {
 				inArray(match.status, UNFINISHED),
 				isNull(match.deletedAt),
 				or(gt(match.scoreBlue, 0), gt(match.scoreOrange, 0)),
+				// A side with its 10 has won, even before the match is marked finished.
+				lt(match.scoreBlue, GOAL),
+				lt(match.scoreOrange, GOAL),
 			),
 		)
 		.returning({ id: match.id })
 	if (!swapped) {
-		await getLiveRow({ db, id, allowed: UNFINISHED })
-		throw new Refusal(409, STALE_VERSION)
+		const row = await getLiveRow({ db, id, allowed: UNFINISHED })
+		const won = row.scoreBlue >= GOAL || row.scoreOrange >= GOAL
+		throw new Refusal(409, won ? MATCH_OVER : STALE_VERSION)
 	}
 }
 

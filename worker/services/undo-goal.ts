@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { change, match } from "../db/schema"
 import { reopenOpen } from "../domain/reopen-window"
+import { normaliseRoleSwaps } from "../domain/role-swaps"
 import { describeMatch } from "../history/describe-match"
 import { type Actor, changeInsert } from "../history/record-change"
 import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
@@ -51,11 +52,11 @@ const reopened = ({ snapshot, now }: ReopenedParams) => {
 					scoreBlue,
 					scoreOrange,
 					goalLog: row.goalLog.slice(0, -1),
-					roleSwaps: row.roleSwaps.map((swap) => ({
-						...swap,
-						scoreBlue: Math.min(swap.scoreBlue, scoreBlue),
-						scoreOrange: Math.min(swap.scoreOrange, scoreOrange),
-					})),
+					roleSwaps: normaliseRoleSwaps({
+						swaps: row.roleSwaps,
+						scoreBlue,
+						scoreOrange,
+					}),
 					playedAt: snapshot.rows.matchSegment[0]?.startedAt ?? row.playedAt,
 					durationMs: null,
 					lastScoreAt: now,

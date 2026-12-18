@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { MatchItem } from "@/lib/api-types"
 import { toLocalInput } from "../../lib/local-datetime"
-import { editMatchChanges, listedTournamentId } from "./edit-match-changes"
+import {
+	editMatchChanges,
+	formSwapsOf,
+	listedTournamentId,
+} from "./edit-match-changes"
 
 const match = {
 	mode: "1v1",
@@ -60,6 +64,32 @@ describe("editMatchChanges", () => {
 	it("sends nothing for an untouched form", () => {
 		expect(editMatchChanges({ match, form: untouched })).toEqual({})
 		expect(editMatchChanges({ match: doubles, form: doublesForm })).toEqual({})
+	})
+
+	it("starts from stored swaps cleaned as the server keeps them, and sends none untouched", () => {
+		const stored = {
+			...doubles,
+			roleSwaps: [
+				{ side: "orange", scoreBlue: 2, scoreOrange: 1 },
+				{ side: "blue", scoreBlue: 5, scoreOrange: 3 },
+				{ side: "blue", scoreBlue: 5, scoreOrange: 3 },
+				{ side: "blue", scoreBlue: 10, scoreOrange: 7 },
+			],
+		} as unknown as MatchItem
+		const roleSwaps = formSwapsOf(stored)
+
+		expect(roleSwaps).toEqual([
+			{ side: "orange", scoreBlue: 2, scoreOrange: 1 },
+		])
+		expect(
+			editMatchChanges({ match: stored, form: { ...doublesForm, roleSwaps } }),
+		).toEqual({})
+		expect(
+			editMatchChanges({
+				match: stored,
+				form: { ...doublesForm, roleSwaps: [] },
+			}),
+		).toEqual({ roleSwaps: [] })
 	})
 
 	it("sends only the score that changed", () => {

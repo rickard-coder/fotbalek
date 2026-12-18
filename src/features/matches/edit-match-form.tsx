@@ -42,6 +42,7 @@ import type { RoleSwap } from "../../../worker/domain/positions"
 import { DeleteMatchDialog } from "./delete-match-dialog"
 import {
 	editMatchChanges,
+	formSwapsOf,
 	listedTournamentId,
 	originalMinutes,
 } from "./edit-match-changes"
@@ -71,7 +72,9 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const [orange, setOrange] = useState<Slots>(match.orange)
 	const [scoreBlue, setScoreBlue] = useState(match.scoreBlue)
 	const [scoreOrange, setScoreOrange] = useState(match.scoreOrange)
-	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>(match.roleSwaps)
+	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>(() =>
+		formSwapsOf(match),
+	)
 	const [playedAt, setPlayedAt] = useState(toLocalInput(match.playedAt))
 	const [minutes, setMinutes] = useState(originalMinutes(match.durationMs))
 	const [tournamentId, setTournamentId] = useState(

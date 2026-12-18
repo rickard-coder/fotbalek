@@ -1139,6 +1139,17 @@ describe("swap roles", () => {
 		})
 	})
 
+	it("refuses a swap once a side has its 10", async () => {
+		const id = await startedTwoOnTwo()
+		await setScore(id, 10, 4)
+
+		const response = await swap(id, "blue")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: OVER })
+		expect(await matchRow(id)).toMatchObject({ roleSwaps: [] })
+	})
+
 	it("pulls swap points down when a goal is undone", async () => {
 		const untouched = await startedTwoOnTwo()
 		await goal(untouched, "blue")
@@ -1367,6 +1378,33 @@ describe("taking back the winning goal", () => {
 			status: "finished",
 			scoreBlue: 10,
 			scoreOrange: 1,
+		})
+	})
+
+	it("cleans the swaps like any taken-back goal, so two that meet at the new score cancel", async () => {
+		const id = await started({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+		await setScore(id, 9, 5)
+		await goal(id, "blue")
+		await db
+			.update(match)
+			.set({
+				roleSwaps: [
+					{ side: "orange", scoreBlue: 4, scoreOrange: 5 },
+					{ side: "blue", scoreBlue: 9, scoreOrange: 5 },
+					{ side: "blue", scoreBlue: 10, scoreOrange: 5 },
+				],
+			})
+			.where(eq(match.id, id))
+
+		const response = await act(id, "undo-goal", REOPEN)
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(id)).toMatchObject({
+			status: "live",
+			roleSwaps: [{ side: "orange", scoreBlue: 4, scoreOrange: 5 }],
 		})
 	})
 

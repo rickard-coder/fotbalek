@@ -19,6 +19,40 @@ export const MAX_ROLE_SWAPS = 4 * GOAL
 const swapKey = ({ side, scoreBlue, scoreOrange }: RoleSwap) =>
 	`${side}:${scoreBlue}:${scoreOrange}`
 
+type NormaliseRoleSwapsParams = {
+	swaps: RoleSwap[]
+	scoreBlue: number
+	scoreOrange: number
+}
+
+// Swaps as the live match keeps them: pulled down to the score, none once a
+// side has its 10 (nothing is played after it), and two of one side at one
+// score cancel out, as swapping twice is no swap; of an odd number the last
+// one stays. The same rule as clampRoleSwaps, which does it in SQL.
+export const normaliseRoleSwaps = ({
+	swaps,
+	scoreBlue,
+	scoreOrange,
+}: NormaliseRoleSwapsParams) => {
+	const clamped = swaps
+		.map((swap) => ({
+			...swap,
+			scoreBlue: Math.min(swap.scoreBlue, scoreBlue),
+			scoreOrange: Math.min(swap.scoreOrange, scoreOrange),
+		}))
+		.filter((swap) => swap.scoreBlue < GOAL && swap.scoreOrange < GOAL)
+	const copies = new Map<string, number>()
+	const last = new Map<string, number>()
+	clamped.forEach((swap, index) => {
+		copies.set(swapKey(swap), (copies.get(swapKey(swap)) ?? 0) + 1)
+		last.set(swapKey(swap), index)
+	})
+	return clamped.filter(
+		(swap, index) =>
+			copies.get(swapKey(swap))! % 2 === 1 && last.get(swapKey(swap)) === index,
+	)
+}
+
 export const checkRoleSwaps = ({
 	seats,
 	scoreBlue,
