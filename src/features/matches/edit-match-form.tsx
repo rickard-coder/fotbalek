@@ -118,6 +118,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		onSuccess: async () => {
 			await queryClient.invalidateQueries()
 			toast.success("Uloženo. Žebříček a ELO jsou přepočítané.")
+			await navigate({ to: "/zapasy" })
 		},
 		onError: async (error) => {
 			toast.error(error.message)
