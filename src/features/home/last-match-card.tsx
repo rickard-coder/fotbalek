@@ -15,6 +15,8 @@ type LastMatch = NonNullable<HomeData["lastMatch"]>
 type LastMatchCardProps = { match: LastMatch }
 
 const TICK_MS = 30_000
+// Below the drafts' 390 px the icons give way, so both labels fit whole at 360.
+const NARROW_HIDDEN = "max-[389px]:hidden"
 
 // "před 12 min" keeps counting while the page stays open.
 const useNow = () => {
@@ -69,7 +71,7 @@ export const LastMatchCard = ({ match }: LastMatchCardProps) => {
 					disabled={rematch.isPending}
 					onClick={() => rematch.mutate(lineups.same)}
 				>
-					<RotateCcw />
+					<RotateCcw className={NARROW_HIDDEN} />
 					Odveta
 				</Button>
 				<Button
@@ -78,8 +80,9 @@ export const LastMatchCard = ({ match }: LastMatchCardProps) => {
 					disabled={rematch.isPending}
 					onClick={() => rematch.mutate(lineups.swapped)}
 				>
-					<ArrowLeftRight />
-					Odveta, prohodit strany
+					<ArrowLeftRight className={NARROW_HIDDEN} />
+					{/* Narrower still, the label shortens rather than spills. */}
+					<span className="min-w-0 truncate">Odveta, prohodit strany</span>
 				</Button>
 			</div>
 		</section>
