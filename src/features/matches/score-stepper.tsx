@@ -37,7 +37,8 @@ const ScoreInput = ({ value, label, className, onChange }: ScoreInputProps) => {
 			onBlur={() => setDraft(null)}
 			className={cn(
 				NUMBER_CLASS,
-				"rounded-md bg-transparent outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+				// Bordered like the app's other fields, so it reads as one to type into.
+				"h-11 w-14 rounded-md border border-input bg-transparent shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30",
 				className,
 			)}
 		/>
