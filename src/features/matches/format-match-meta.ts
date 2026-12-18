@@ -1,4 +1,5 @@
 import { durationLabel } from "../../lib/duration-label"
+import { formatMoment } from "../../lib/format"
 import { type Mode, modeLabel } from "../../lib/modes"
 
 const clock = new Intl.DateTimeFormat("cs-CZ", {
@@ -8,7 +9,7 @@ const clock = new Intl.DateTimeFormat("cs-CZ", {
 })
 
 // The Prague wall-clock time of a moment, e.g. "9:41".
-export const clockTime = (ms: number) => clock.format(ms)
+export const clockTime = (ms: number) => formatMoment(clock, ms)
 
 type FormatMatchMetaParams = {
 	mode: Mode
