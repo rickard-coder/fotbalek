@@ -47,6 +47,7 @@ export const matchFactsOf = (snapshot: MatchSnapshot) => {
 	return {
 		createdBy: row.createdBy,
 		playedAt: row.playedAt,
+		createdAt: row.createdAt,
 		playerIds: snapshot.rows.matchPlayer.map((seat) => seat.playerId),
 	}
 }

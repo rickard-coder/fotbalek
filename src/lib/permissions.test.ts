@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { LOCK_MS } from "../../worker/domain/permissions"
 import {
 	mayCancelLive,
 	mayChangeMatch,
@@ -11,6 +12,7 @@ const seat = (id: string) => ({ id, name: id })
 const match = {
 	mine: false,
 	playedAt: Date.now(),
+	createdAt: Date.now(),
 	blue: [seat("p-eva")],
 	orange: [seat("p-guest")],
 }
@@ -53,6 +55,24 @@ describe("permissions in the app", () => {
 		expect(mayRunTournament({ viewer: eva, tournament: { mine: true } })).toBe(
 			true,
 		)
+	})
+})
+
+describe("the 7-day lock", () => {
+	it("counts from when a match was logged when it was dated back", () => {
+		const backdated = {
+			...match,
+			playedAt: Date.now() - LOCK_MS - 60_000,
+			createdAt: Date.now() - 60_000,
+		}
+
+		expect(mayChangeMatch({ viewer: eva, match: backdated })).toBe(true)
+		expect(
+			mayChangeMatch({
+				viewer: eva,
+				match: { ...backdated, createdAt: backdated.playedAt },
+			}),
+		).toBe(false)
 	})
 })
 

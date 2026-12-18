@@ -43,6 +43,7 @@ describe("canChangeMatch", () => {
 	const match = {
 		createdBy: "u-admin",
 		playedAt: NOW - 60_000,
+		createdAt: NOW - 60_000,
 		playerIds: ["p-eva", "p-guest"],
 	}
 
@@ -65,8 +66,12 @@ describe("canChangeMatch", () => {
 		})
 	})
 
-	it("locks a match played more than 7 days ago for everyone but the admin", () => {
-		const old = { ...match, playedAt: NOW - LOCK_MS - 1 }
+	it("locks a match played and logged more than 7 days ago for everyone but the admin", () => {
+		const old = {
+			...match,
+			playedAt: NOW - LOCK_MS - 1,
+			createdAt: NOW - LOCK_MS - 1,
+		}
 		expect(LOCK_MS).toBe(7 * 24 * 60 * 60 * 1000)
 		expect(canChangeMatch({ viewer: eva, match: old, now: NOW })).toEqual({
 			ok: false,
@@ -76,10 +81,29 @@ describe("canChangeMatch", () => {
 		expect(
 			canChangeMatch({
 				viewer: eva,
-				match: { ...match, playedAt: NOW - LOCK_MS },
+				match: { ...match, playedAt: NOW - LOCK_MS, createdAt: NOW - LOCK_MS },
 				now: NOW,
 			}),
 		).toEqual(ok)
+	})
+
+	it("keeps a match dated back open for 7 days from when it was logged", () => {
+		const backdated = {
+			...match,
+			playedAt: NOW - LOCK_MS - 60_000,
+			createdAt: NOW - LOCK_MS + 60_000,
+		}
+
+		expect(canChangeMatch({ viewer: eva, match: backdated, now: NOW })).toEqual(
+			ok,
+		)
+		expect(
+			canChangeMatch({
+				viewer: eva,
+				match: backdated,
+				now: NOW + 2 * 60_000,
+			}),
+		).toEqual({ ok: false, message: MATCH_LOCKED })
 	})
 
 	it("refuses a viewer without a player only by the recorder rule", () => {

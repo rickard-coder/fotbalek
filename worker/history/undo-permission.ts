@@ -16,6 +16,7 @@ export type SnapshotFacts =
 			entity: "match"
 			createdBy: string
 			playedAt: number
+			createdAt: number
 			playerIds: string[]
 	  }
 	| { entity: "tournament"; createdBy: string }

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers"
-import { and, eq } from "drizzle-orm"
+import { type AnyColumn, and, eq, sql } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
 	apiRequest,
@@ -8,7 +8,7 @@ import {
 	signInMember,
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
-import { change } from "../db/schema"
+import { change, match } from "../db/schema"
 import {
 	LIVE_ONLY,
 	LOCK_MS,
@@ -61,6 +61,25 @@ const lastChangeOf = async (entityId: string) => {
 		.where(eq(change.entityId, entityId))
 		.orderBy(change.at)
 	return rows.at(-1)!
+}
+
+// Lets time pass for one match: it was played and logged that much earlier.
+const age = async (id: string, ms: number) => {
+	const earlier = (snapshot: AnyColumn) =>
+		sql`json_set(${snapshot}, '$.rows.match[0].playedAt', json_extract(${snapshot}, '$.rows.match[0].playedAt') - ${ms}, '$.rows.match[0].createdAt', json_extract(${snapshot}, '$.rows.match[0].createdAt') - ${ms})`
+	await db.batch([
+		db
+			.update(match)
+			.set({
+				playedAt: sql`${match.playedAt} - ${ms}`,
+				createdAt: sql`${match.createdAt} - ${ms}`,
+			})
+			.where(eq(match.id, id)),
+		db
+			.update(change)
+			.set({ before: earlier(change.before), after: earlier(change.after) })
+			.where(eq(change.entityId, id)),
+	])
 }
 
 beforeAll(async () => {
@@ -169,10 +188,9 @@ describe("matches", () => {
 		expect(outsider.status).toBe(403)
 	})
 
-	it("locks a match played more than 7 days ago for everyone but the admin", async () => {
-		const id = await record(admin.cookie, [eva.playerId], [guests.Host!], {
-			playedAt: Date.now() - LOCK_MS - 60_000,
-		})
+	it("locks a match played and logged more than 7 days ago for everyone but the admin", async () => {
+		const id = await record(admin.cookie, [eva.playerId], [guests.Host!])
+		await age(id, LOCK_MS + 60_000)
 
 		const player = await call(eva.cookie, `/api/matches/${id}`, "DELETE")
 		const byAdmin = await call(admin.cookie, `/api/matches/${id}`, "PATCH", {
@@ -183,6 +201,22 @@ describe("matches", () => {
 		expect(player.status).toBe(403)
 		expect(await player.json()).toEqual({ message: MATCH_LOCKED })
 		expect(byAdmin.status).toBe(200)
+	})
+
+	it("keeps a match dated back changeable for 7 days from when it was logged", async () => {
+		const id = await record(ivan.cookie, [eva.playerId], [guests.Host!], {
+			playedAt: Date.now() - LOCK_MS + 1000,
+		})
+		const recorded = await lastChangeOf(id)
+		await age(id, 2000)
+
+		const history = await (await call(eva.cookie, "/api/history")).json<
+			HistoryItem[]
+		>()
+		const response = await call(eva.cookie, `/api/matches/${id}`, "DELETE")
+
+		expect(history.find((item) => item.id === recorded.id)?.canUndo).toBe(true)
+		expect(response.status).toBe(200)
 	})
 
 	it("lets a player of a match delete it", async () => {

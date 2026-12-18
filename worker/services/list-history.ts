@@ -29,7 +29,7 @@ const factsOf = (snapshot: AnyColumn) => {
 	const at = (path: string) => sql`json_extract(${snapshot}, ${path})`
 	const seatIds = sql`json((select json_group_array(distinct json_extract(value, '$.playerId')) from json_each(${snapshot}, '$.rows.matchPlayer')))`
 	return sql<string | null>`case ${at("$.entity")}
-		when 'match' then json_object('entity', 'match', 'createdBy', ${at("$.rows.match[0].createdBy")}, 'playedAt', ${at("$.rows.match[0].playedAt")}, 'playerIds', ${seatIds})
+		when 'match' then json_object('entity', 'match', 'createdBy', ${at("$.rows.match[0].createdBy")}, 'playedAt', ${at("$.rows.match[0].playedAt")}, 'createdAt', ${at("$.rows.match[0].createdAt")}, 'playerIds', ${seatIds})
 		when 'tournament' then json_object('entity', 'tournament', 'createdBy', ${at("$.rows.tournament[0].createdBy")})
 		when 'player' then json_object('entity', 'player', 'playerIds', ${seatIds})
 	end`

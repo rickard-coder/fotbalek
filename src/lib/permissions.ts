@@ -21,7 +21,7 @@ const createdBy = ({ viewer, mine }: CreatorParams) => (mine ? viewer.id : null)
 
 type MayChangeMatchParams = {
 	viewer: MaybeViewer
-	match: MatchLike & { playedAt: number }
+	match: MatchLike & { playedAt: number; createdAt: number }
 }
 
 type MatchVerdictParams = {
@@ -35,6 +35,7 @@ export const matchVerdict = ({ viewer, match }: MatchVerdictParams) =>
 		match: {
 			createdBy: createdBy({ viewer, mine: match.mine }),
 			playedAt: match.playedAt,
+			createdAt: match.createdAt,
 			playerIds: playerIdsOf(match),
 		},
 		now: Date.now(),

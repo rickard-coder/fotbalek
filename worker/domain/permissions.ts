@@ -50,7 +50,12 @@ export const canEditPlayer = ({
 
 type CanChangeMatchParams = {
 	viewer: Viewer
-	match: { createdBy: CreatedBy; playedAt: number; playerIds: string[] }
+	match: {
+		createdBy: CreatedBy
+		playedAt: number
+		createdAt: number
+		playerIds: string[]
+	}
 	now: number
 }
 
@@ -63,7 +68,10 @@ export const canChangeMatch = ({
 	if (match.createdBy !== viewer.id && !playsIn({ viewer, ...match })) {
 		return refuse(MATCH_ONLY)
 	}
-	return now - match.playedAt > LOCK_MS ? refuse(MATCH_LOCKED) : allow
+	// A match dated back still counts from when it was logged, so its players
+	// get the full 7 days to fix or delete it.
+	const since = Math.max(match.playedAt, match.createdAt)
+	return now - since > LOCK_MS ? refuse(MATCH_LOCKED) : allow
 }
 
 type CanCancelLiveParams = {
