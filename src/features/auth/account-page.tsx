@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -28,6 +28,16 @@ export const AccountPage = () => {
 		await queryClient.invalidateQueries()
 		await navigate({ to: "/" })
 	}
+
+	const signOutOthers = useMutation({
+		mutationFn: async () => {
+			const result = await authClient.revokeOtherSessions()
+			if (result.error)
+				throw new Error("Ostatní zařízení se odhlásit nepovedlo.")
+		},
+		onSuccess: () => toast.success("Ostatní zařízení jsou odhlášená."),
+		onError: (error) => toast.error(error.message),
+	})
 
 	if (!me.data) {
 		return (
@@ -64,6 +74,13 @@ export const AccountPage = () => {
 					<Link to="/sprava">Správa účtů</Link>
 				</Button>
 			)}
+			<Button
+				variant="outline"
+				disabled={signOutOthers.isPending}
+				onClick={() => signOutOthers.mutate()}
+			>
+				Odhlásit ostatní zařízení
+			</Button>
 			<Button variant="outline" onClick={signOut}>
 				Odhlásit
 			</Button>
