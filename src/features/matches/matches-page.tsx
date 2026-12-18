@@ -72,7 +72,8 @@ export const MatchesPage = () => {
 					Historie změn
 				</Link>
 			</div>
-			<div className="flex flex-wrap gap-1.5">
+			{/* One row that scrolls sideways to the screen edge, scrollbar hidden. */}
+			<div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				{FILTERS.map(({ value, label }) => (
 					<button
 						key={value}
@@ -80,7 +81,7 @@ export const MatchesPage = () => {
 						aria-pressed={filter === value}
 						onClick={() => setFilter(value)}
 						className={cn(
-							"h-9 rounded-full border px-3.5 text-[13px] font-medium",
+							"h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap",
 							filter === value &&
 								"border-primary bg-primary text-primary-foreground",
 						)}
