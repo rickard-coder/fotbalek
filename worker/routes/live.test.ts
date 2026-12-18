@@ -1270,6 +1270,7 @@ describe("who drives a live match", () => {
 
 describe("taking back the winning goal", () => {
 	const NOT_ANYMORE = "Vítězný gól už nejde vrátit."
+	const REOPEN = { reopen: true }
 	type LeaderboardBody = { rows: { playerId: string; played: number }[] }
 
 	const playedBy = async (playerId: string) => {
@@ -1291,7 +1292,7 @@ describe("taking back the winning goal", () => {
 		const finished = (await matchRow(id))!
 		expect(await playedBy(ids.Tereza!)).toBe(playedBefore + 1)
 
-		const response = await act(id, "undo-goal")
+		const response = await act(id, "undo-goal", REOPEN)
 
 		expect(response.status).toBe(200)
 		expect(await response.json()).toMatchObject({
@@ -1339,9 +1340,39 @@ describe("taking back the winning goal", () => {
 		expect(await playedBy(ids.Tereza!)).toBe(playedBefore + 1)
 	})
 
+	it("takes back only the winning goal when two phones ask for it", async () => {
+		const id = await finishedAt(10, 0)
+
+		const first = await act(id, "undo-goal", REOPEN)
+		const second = await act(id, "undo-goal", REOPEN)
+
+		expect(first.status).toBe(200)
+		expect(second.status).toBe(409)
+		expect(await second.json()).toEqual({ message: NOT_ANYMORE })
+		expect(await matchRow(id)).toMatchObject({
+			status: "live",
+			scoreBlue: 9,
+			scoreOrange: 0,
+		})
+	})
+
+	it("is never done by a plain undo, which only takes goals of a match in play", async () => {
+		const id = await finishedAt(10, 1)
+
+		const response = await act(id, "undo-goal")
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: OVER })
+		expect(await matchRow(id)).toMatchObject({
+			status: "finished",
+			scoreBlue: 10,
+			scoreOrange: 1,
+		})
+	})
+
 	it("can itself be undone in the history, which finishes the match again", async () => {
 		const id = await finishedAt(10, 6)
-		await act(id, "undo-goal")
+		await act(id, "undo-goal", REOPEN)
 		const reopened = (await changesOf(id)).at(-1)!
 
 		const response = await apiRequest({
@@ -1368,7 +1399,7 @@ describe("taking back the winning goal", () => {
 			.set({ at: Date.now() - 11 * MINUTE_MS })
 			.where(and(eq(change.entity, "match"), eq(change.entityId, id)))
 
-		const response = await act(id, "undo-goal")
+		const response = await act(id, "undo-goal", REOPEN)
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({ message: NOT_ANYMORE })
@@ -1386,7 +1417,7 @@ describe("taking back the winning goal", () => {
 		})
 		expect(edited.status).toBe(200)
 
-		const response = await act(id, "undo-goal")
+		const response = await act(id, "undo-goal", REOPEN)
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({ message: NOT_ANYMORE })
@@ -1408,7 +1439,7 @@ describe("taking back the winning goal", () => {
 		})
 		const { id } = await recorded.json<{ id: string }>()
 
-		const response = await act(id, "undo-goal")
+		const response = await act(id, "undo-goal", REOPEN)
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({ message: NOT_ANYMORE })
@@ -1444,13 +1475,13 @@ describe("taking back the winning goal", () => {
 		const first = await inTournament(ids.Tereza!, ids.Ondra!)
 		await setScore(first, 9, 4)
 		await goal(first, "blue")
-		const alone = await act(first, "undo-goal")
+		const alone = await act(first, "undo-goal", REOPEN)
 		expect(alone.status).toBe(200)
 		expect(await matchRow(first)).toMatchObject({ tournamentId })
 		await goal(first, "blue")
 		await inTournament(ids.Tereza!, ids.Filip!)
 
-		const response = await act(first, "undo-goal")
+		const response = await act(first, "undo-goal", REOPEN)
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({

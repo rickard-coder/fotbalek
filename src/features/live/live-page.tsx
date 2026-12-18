@@ -14,12 +14,12 @@ import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { modeLabel } from "@/lib/modes"
 import { mayCancelLive } from "@/lib/permissions"
-import { LIVE_POLL_MS, PAUSED_POLL_MS } from "@/lib/polling"
 import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
 import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
 import { liveClock } from "./live-clock"
+import { livePollMs, reopenableSince } from "./live-poll"
 import { newestLive } from "./newest-live"
 import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
@@ -43,12 +43,10 @@ export const LivePage = () => {
 				incoming: await response.json(),
 			})
 		},
-		refetchInterval: (query) => {
-			if (query.state.status === "error") return false
-			const status = query.state.data?.status
-			if (status === "live") return LIVE_POLL_MS
-			return status === "paused" ? PAUSED_POLL_MS : false
-		},
+		refetchInterval: (query) =>
+			query.state.status === "error"
+				? false
+				: livePollMs({ match: query.state.data, now: Date.now() }),
 		retry: false,
 	})
 	const match = query.data
@@ -57,12 +55,8 @@ export const LivePage = () => {
 		running: match?.status === "live",
 		fetchedAt: query.dataUpdatedAt,
 	})
-	// A match finished by live scoring keeps its last goal time as the finish.
 	const reopenable = useReopenWindow({
-		finishedAt:
-			match?.status === "finished" && match.goalLog.length > 0
-				? match.lastScoreAt
-				: null,
+		finishedAt: match ? reopenableSince(match) : null,
 	})
 
 	if (query.isError) {
@@ -91,6 +85,7 @@ export const LivePage = () => {
 	const busy =
 		actions.goal.isPending ||
 		actions.undoGoal.isPending ||
+		actions.reopen.isPending ||
 		actions.removeGoal.isPending ||
 		actions.swapRoles.isPending ||
 		actions.pause.isPending ||
@@ -226,7 +221,7 @@ export const LivePage = () => {
 								variant="secondary"
 								className="col-span-2 h-11"
 								disabled={busy}
-								onClick={() => actions.undoGoal.mutate()}
+								onClick={() => actions.reopen.mutate()}
 							>
 								<Undo2 />
 								Vrátit gól

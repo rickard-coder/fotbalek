@@ -19,7 +19,7 @@ import {
 	startLiveMatchInput,
 } from "../services/start-live-match"
 import { swapRoles } from "../services/swap-roles"
-import { undoGoal } from "../services/undo-goal"
+import { undoGoal, undoGoalInput } from "../services/undo-goal"
 import { validated } from "../validated"
 import { viewerIdOf } from "./viewer-id-of"
 
@@ -132,14 +132,20 @@ export const live = new Hono<{ Bindings: Env }>()
 				}),
 			),
 	)
-	.post("/:id/undo-goal", requireUser, drivesLive, async (c) =>
-		c.json(
-			await undoGoal({
-				db: getDb(c.env),
-				actor: c.var.user,
-				id: c.req.param("id"),
-			}),
-		),
+	.post(
+		"/:id/undo-goal",
+		requireUser,
+		validated({ target: "json", schema: undoGoalInput }),
+		drivesLive,
+		async (c) =>
+			c.json(
+				await undoGoal({
+					db: getDb(c.env),
+					actor: c.var.user,
+					id: c.req.param("id"),
+					...c.req.valid("json"),
+				}),
+			),
 	)
 	.post("/:id/pause", requireUser, drivesLive, async (c) =>
 		c.json(

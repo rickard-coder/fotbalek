@@ -53,9 +53,28 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		onError: refuse,
 	})
 
+	// In play this takes off the last goal; it never reopens a finished match.
 	const undoGoal = useMutation({
 		mutationFn: async () => {
-			const response = await api.api.live[":id"]["undo-goal"].$post({ param })
+			const response = await api.api.live[":id"]["undo-goal"].$post({
+				param,
+				json: {},
+			})
+			if (!response.ok) throw await failure(response)
+			return response.json()
+		},
+		onMutate: hold,
+		onSuccess: settle,
+		onError: refuse,
+	})
+
+	// Takes back the winning goal of a match that just finished, and nothing else.
+	const reopen = useMutation({
+		mutationFn: async () => {
+			const response = await api.api.live[":id"]["undo-goal"].$post({
+				param,
+				json: { reopen: true },
+			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
 		},
@@ -133,5 +152,14 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		onError: refuse,
 	})
 
-	return { goal, undoGoal, removeGoal, swapRoles, resume, pause, cancel }
+	return {
+		goal,
+		undoGoal,
+		reopen,
+		removeGoal,
+		swapRoles,
+		resume,
+		pause,
+		cancel,
+	}
 }

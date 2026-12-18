@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, isNull, ne, sql } from "drizzle-orm"
+import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { change, match } from "../db/schema"
 import { reopenOpen } from "../domain/reopen-window"
@@ -18,7 +19,14 @@ import { getLiveMatch } from "./list-live-matches"
 import { pauseLive } from "./pause-match"
 import { lineupOf } from "./seats-of"
 
-type UndoGoalParams = { db: Db; actor: Actor; id: string }
+// The finished screen asks to reopen; a match in play only ever loses its last
+// goal. Keeping the two apart stops a second phone still showing the finish
+// from taking a goal off the match the first phone just reopened.
+export const undoGoalInput = z.object({ reopen: z.boolean().optional() })
+
+type UndoGoalInput = z.infer<typeof undoGoalInput>
+type ReopenMatchParams = { db: Db; actor: Actor; id: string }
+type UndoGoalParams = ReopenMatchParams & UndoGoalInput
 type ReopenedParams = { snapshot: MatchSnapshot; now: number }
 type FollowedUpParams = { db: Db; row: MatchSnapshot["rows"]["match"][0] }
 
@@ -86,7 +94,7 @@ const followedUp = async ({ db, row }: FollowedUpParams) =>
 
 // Taking back the winning goal reopens a match finished by live scoring, while
 // nothing has changed since and the finish is recent; its recording is reverted.
-const reopenMatch = async ({ db, actor, id }: UndoGoalParams) => {
+const reopenMatch = async ({ db, actor, id }: ReopenMatchParams) => {
 	const before = await snapshotOf({ db, entity: "match", id })
 	const [row] = before?.rows.match ?? []
 	if (!before || !row || row.deletedAt !== null) {
@@ -108,6 +116,7 @@ const reopenMatch = async ({ db, actor, id }: UndoGoalParams) => {
 		.get()
 	const now = Date.now()
 	if (
+		row.status !== "finished" ||
 		row.goalLog.length === 0 ||
 		!recorded ||
 		(recorded.after as MatchSnapshot | null)?.version !== before.version ||
@@ -147,7 +156,8 @@ const reopenMatch = async ({ db, actor, id }: UndoGoalParams) => {
 	return getLiveMatch({ db, id, viewerId: actor.id })
 }
 
-export const undoGoal = async ({ db, actor, id }: UndoGoalParams) => {
+export const undoGoal = async ({ db, actor, id, reopen }: UndoGoalParams) => {
+	if (reopen) return reopenMatch({ db, actor, id })
 	const now = Date.now()
 	const last = sql`json_extract(${match.goalLog}, '$[#-1]')`
 	const scoreBlue = sql`${match.scoreBlue} - (${last} = 'blue')`
@@ -174,9 +184,6 @@ export const undoGoal = async ({ db, actor, id }: UndoGoalParams) => {
 		.returning({ id: match.id })
 	if (undone) return getLiveMatch({ db, id, viewerId: actor.id })
 	const row = await db.select().from(match).where(eq(match.id, id)).get()
-	if (row?.status === "finished" && row.deletedAt === null) {
-		return reopenMatch({ db, actor, id })
-	}
 	const live = checkLiveStatus({ row, allowed: ["live"] })
 	throw new Refusal(
 		409,
