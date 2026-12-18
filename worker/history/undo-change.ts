@@ -18,7 +18,7 @@ import { isSnapshotEntity, restoreSnapshot, type Snapshot } from "./snapshots"
 import { undoCancel } from "./undo-cancel"
 import { undoCreate } from "./undo-create"
 import { undoMerge } from "./undo-merge"
-import { accountsFor, undoVerdict } from "./undo-permission"
+import { accountsFor, changeFactsOf, undoVerdict } from "./undo-permission"
 
 type UndoChangeParams = { db: Db; changeId: string; actor: Acting }
 
@@ -64,11 +64,12 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 		.where(eq(change.id, changeId))
 		.get()
 	if (!row) throw new Refusal(404, "Změna neexistuje.")
+	const facts = changeFactsOf(row)
 	permit(
 		undoVerdict({
 			viewer: actor,
-			row,
-			accounts: await accountsFor({ db, rows: [row] }),
+			row: facts,
+			accounts: await accountsFor({ db, rows: [facts] }),
 			now: Date.now(),
 		}),
 	)

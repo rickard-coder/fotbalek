@@ -86,7 +86,10 @@ const undo = (changeId: string, cookie = admin.cookie) =>
 	})
 
 const history = async (query = "") => {
-	const response = await apiRequest({ path: `/api/history${query}` })
+	const response = await apiRequest({
+		path: `/api/history${query}`,
+		cookie: admin.cookie,
+	})
 	return response.json<HistoryItem[]>()
 }
 
