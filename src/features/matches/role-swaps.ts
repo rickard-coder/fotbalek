@@ -1,3 +1,4 @@
+import { GOAL } from "../../../worker/domain/game-rules"
 import {
 	ROLES,
 	type RoleSwap,
@@ -76,20 +77,44 @@ export const checkFormSwaps = ({
 	})
 
 type NextSwapScoreParams = {
+	side: Side
 	swaps: RoleSwap[]
 	scoreBlue: number
 	scoreOrange: number
 }
 
 // A new swap starts halfway through the match, but never before the last one.
+// Where the same pair already swapped at that score, it starts one goal later,
+// given to the side with more goals still to come; a swap stays below 10.
 export const nextSwapScore = ({
+	side,
 	swaps,
 	scoreBlue,
 	scoreOrange,
 }: NextSwapScoreParams) => {
 	const last = inPlayOrder(swaps).at(-1)
-	return {
-		scoreBlue: Math.max(last?.scoreBlue ?? 0, Math.floor(scoreBlue / 2)),
-		scoreOrange: Math.max(last?.scoreOrange ?? 0, Math.floor(scoreOrange / 2)),
+	const topBlue = Math.min(scoreBlue, GOAL - 1)
+	const topOrange = Math.min(scoreOrange, GOAL - 1)
+	const start = {
+		scoreBlue: Math.min(
+			Math.max(last?.scoreBlue ?? 0, Math.floor(scoreBlue / 2)),
+			topBlue,
+		),
+		scoreOrange: Math.min(
+			Math.max(last?.scoreOrange ?? 0, Math.floor(scoreOrange / 2)),
+			topOrange,
+		),
 	}
+	const taken = swaps.some(
+		(swap) =>
+			swap.side === side &&
+			swap.scoreBlue === start.scoreBlue &&
+			swap.scoreOrange === start.scoreOrange,
+	)
+	const roomBlue = topBlue - start.scoreBlue
+	const roomOrange = topOrange - start.scoreOrange
+	if (!taken || (roomBlue <= 0 && roomOrange <= 0)) return start
+	return roomBlue >= roomOrange
+		? { ...start, scoreBlue: start.scoreBlue + 1 }
+		: { ...start, scoreOrange: start.scoreOrange + 1 }
 }

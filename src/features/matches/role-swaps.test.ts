@@ -118,18 +118,62 @@ describe("checkFormSwaps", () => {
 
 describe("nextSwapScore", () => {
 	it("starts the first swap halfway through the match", () => {
-		expect(nextSwapScore({ swaps: [], scoreBlue: 10, scoreOrange: 7 })).toEqual(
-			{ scoreBlue: 5, scoreOrange: 3 },
-		)
+		expect(
+			nextSwapScore({
+				side: "blue",
+				swaps: [],
+				scoreBlue: 10,
+				scoreOrange: 7,
+			}),
+		).toEqual({ scoreBlue: 5, scoreOrange: 3 })
 	})
 
 	it("never starts before the last swap of either pair", () => {
 		expect(
 			nextSwapScore({
+				side: "orange",
 				swaps: [swap("blue", 2, 5), swap("orange", 1, 1)],
 				scoreBlue: 10,
 				scoreOrange: 7,
 			}),
 		).toEqual({ scoreBlue: 5, scoreOrange: 5 })
+	})
+
+	it("starts a second swap of the same pair one goal later, for the side with more goals to come", () => {
+		const swaps = [swap("blue", 5, 3)]
+
+		expect(
+			nextSwapScore({ side: "blue", swaps, scoreBlue: 10, scoreOrange: 6 }),
+		).toEqual({ scoreBlue: 6, scoreOrange: 3 })
+		expect(
+			nextSwapScore({
+				side: "blue",
+				swaps: [swap("blue", 3, 5)],
+				scoreBlue: 6,
+				scoreOrange: 10,
+			}),
+		).toEqual({ scoreBlue: 3, scoreOrange: 6 })
+		expect(
+			nextSwapScore({ side: "orange", swaps, scoreBlue: 10, scoreOrange: 6 }),
+		).toEqual({ scoreBlue: 5, scoreOrange: 3 })
+	})
+
+	it("keeps a later swap below 10", () => {
+		expect(
+			nextSwapScore({
+				side: "blue",
+				swaps: [swap("blue", 9, 2)],
+				scoreBlue: 10,
+				scoreOrange: 3,
+			}),
+		).toEqual({ scoreBlue: 9, scoreOrange: 3 })
+		expect(
+			nextSwapScore({
+				side: "orange",
+				swaps: [swap("orange", 9, 3)],
+				scoreBlue: 10,
+				scoreOrange: 3,
+			}),
+		).toEqual({ scoreBlue: 9, scoreOrange: 3 })
 	})
 })

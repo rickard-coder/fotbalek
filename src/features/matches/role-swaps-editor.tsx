@@ -27,7 +27,7 @@ export const RoleSwapsEditor = ({
 	const add = (side: Side) =>
 		onChange([
 			...swaps,
-			{ side, ...nextSwapScore({ swaps, scoreBlue, scoreOrange }) },
+			{ side, ...nextSwapScore({ side, swaps, scoreBlue, scoreOrange }) },
 		])
 
 	const replace = (index: number, swap: RoleSwap) =>
