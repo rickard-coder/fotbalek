@@ -21,6 +21,7 @@ import { CancelMatchDialog } from "./cancel-match-dialog"
 import { liveClock } from "./live-clock"
 import { livePollMs, reopenableSince } from "./live-poll"
 import { newestLive } from "./newest-live"
+import { RatingChangeList } from "./rating-change-list"
 import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
 import { useLiveClock } from "./use-live-clock"
@@ -174,7 +175,7 @@ export const LivePage = () => {
 				</Button>
 			)}
 			{finished && (
-				<div className="flex flex-col gap-3 rounded-xl border px-4 py-3">
+				<div className="flex flex-col gap-2.5 rounded-xl border px-4 py-3">
 					<span className="inline-flex items-center gap-2 text-[15px] font-semibold">
 						<Trophy className="size-[18px]" aria-hidden="true" />
 						{winLine({
@@ -184,7 +185,8 @@ export const LivePage = () => {
 							scoreOrange: match.scoreOrange,
 						})}
 					</span>
-					<div className="grid grid-cols-2 gap-2">
+					<RatingChangeList match={match} />
+					<div className="mt-0.5 grid grid-cols-2 gap-2">
 						{tournament && (
 							<Button asChild className="h-11">
 								<Link to="/turnaje/$id" params={{ id: tournament.id }}>
