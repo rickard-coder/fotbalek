@@ -31,6 +31,7 @@ import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
 import type { RoleSwap } from "../../../worker/domain/positions"
 import { mustOpenOptions, optionsSummary } from "./options-summary"
+import { pickedPlayedAt } from "./picked-played-at"
 import {
 	checkFormSwaps,
 	inPlayOrder,
@@ -57,7 +58,7 @@ export const RecordResultPage = () => {
 	const [roleSwaps, setRoleSwaps] = useState<RoleSwap[]>([])
 	const [minutes, setMinutes] = useState("")
 	const [openedAt] = useState(() => toLocalInput(Date.now()))
-	// null until the date is picked; an untouched date logs the moment of saving.
+	// null until the date is picked; an untouched date logs the moment the server saves it.
 	const [pickedAt, setPickedAt] = useState<string | null>(null)
 	const playedAt = pickedAt ?? openedAt
 	const [optionsOpen, setOptionsOpen] = useState(false)
@@ -72,7 +73,7 @@ export const RecordResultPage = () => {
 					orange: idsOf(orange),
 					scoreBlue,
 					scoreOrange,
-					playedAt: pickedAt === null ? Date.now() : fromLocalInput(pickedAt),
+					...pickedPlayedAt(pickedAt),
 					...(duration > 0 ? { durationMinutes: duration } : {}),
 					roleSwaps: inPlayOrder(roleSwaps),
 				},
