@@ -29,6 +29,7 @@ type InsertMatchParams = {
 	orange: string[]
 	status?: "live" | "paused" | "finished"
 	deletedAt?: number | null
+	playedAt?: number
 }
 
 const IN_PLAY = "Hráč je v rozehraném zápase nebo v turnaji."
@@ -57,6 +58,7 @@ const insertMatch = async ({
 	orange,
 	status = "finished",
 	deletedAt = null,
+	playedAt = Date.now(),
 }: InsertMatchParams) => {
 	const id = crypto.randomUUID()
 	const now = Date.now()
@@ -67,7 +69,7 @@ const insertMatch = async ({
 			status,
 			scoreBlue: status === "finished" ? 10 : 3,
 			scoreOrange: 4,
-			playedAt: now,
+			playedAt,
 			createdBy: admin.userId,
 			updatedAt: now,
 			deletedAt,
@@ -277,6 +279,45 @@ describe("list", () => {
 			hasAccount: false,
 			version: 1,
 		})
+	})
+
+	it("puts who played most in the last 30 days first, then the rest in Czech order", async () => {
+		const [often, twice, once, old, older, gone, goner] = await Promise.all(
+			[
+				"Žofie",
+				"Zbyněk",
+				"Zuzana",
+				"Alois",
+				"Bedřich",
+				"Cecílie",
+				"Dalibor",
+			].map(createPlayer),
+		)
+		const day = 24 * 60 * 60 * 1000
+		for (const opponent of [twice, twice, once]) {
+			await insertMatch({ blue: [often!.id], orange: [opponent!.id] })
+		}
+		for (let game = 0; game < 4; game++) {
+			await insertMatch({
+				blue: [old!.id],
+				orange: [older!.id],
+				playedAt: Date.now() - 31 * day,
+			})
+			await insertMatch({
+				blue: [gone!.id],
+				orange: [goner!.id],
+				deletedAt: Date.now(),
+			})
+		}
+
+		const names = (await listPlayers()).map((listed) => listed.name)
+
+		expect(names.slice(0, 3)).toEqual(["Žofie", "Zbyněk", "Zuzana"])
+		const rest = names.slice(3)
+		expect(rest).toEqual(rest.toSorted((a, b) => a.localeCompare(b, "cs")))
+		expect(rest).toEqual(
+			expect.arrayContaining(["Alois", "Bedřich", "Cecílie", "Dalibor"]),
+		)
 	})
 })
 
