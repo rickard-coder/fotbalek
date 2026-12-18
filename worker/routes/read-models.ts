@@ -5,6 +5,10 @@ import { getHome } from "../services/get-home"
 import { getPlayerProfile } from "../services/get-player-profile"
 import { listEloHistory } from "../services/list-elo-history"
 import { leagueInput, listLeaderboard } from "../services/list-leaderboard"
+import {
+	listMonthLeaderboard,
+	monthInput,
+} from "../services/list-month-leaderboard"
 import { listPositionElo } from "../services/list-position-elo"
 import { validated } from "../validated"
 
@@ -21,6 +25,17 @@ export const readModels = new Hono<{ Bindings: Env }>()
 		async (c) =>
 			c.json(
 				await listLeaderboard({ db: getDb(c.env), ...c.req.valid("query") }),
+			),
+	)
+	.get(
+		"/leaderboard/month",
+		validated({ target: "query", schema: monthInput }),
+		async (c) =>
+			c.json(
+				await listMonthLeaderboard({
+					db: getDb(c.env),
+					...c.req.valid("query"),
+				}),
 			),
 	)
 	.get(
