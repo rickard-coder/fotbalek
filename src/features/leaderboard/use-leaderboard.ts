@@ -10,15 +10,17 @@ type UseLeaderboardParams = {
 	watch?: boolean
 }
 
-// One league's table, cached by mode for Žebříček and both win chances.
+export const fetchLeaderboard = async (mode: Mode) => {
+	const response = await api.api.leaderboard.$get({ query: { mode } })
+	if (!response.ok) throw await failure(response)
+	return response.json()
+}
+
+// One league's table, cached by mode for Žebříček and Nový zápas.
 export const useLeaderboard = ({ mode, watch = false }: UseLeaderboardParams) =>
 	useQuery({
 		queryKey: ["leaderboard", mode],
-		queryFn: async () => {
-			const response = await api.api.leaderboard.$get({ query: { mode } })
-			if (!response.ok) throw await failure(response)
-			return response.json()
-		},
+		queryFn: () => fetchLeaderboard(mode),
 		placeholderData: watch ? keepPreviousData : undefined,
 		refetchInterval: watch ? SLOW_POLL_MS : false,
 	})

@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef } from "react"
-import { useLeaderboard } from "@/features/leaderboard/use-leaderboard"
+import { useQuery } from "@tanstack/react-query"
+import { fetchLeaderboard } from "@/features/leaderboard/use-leaderboard"
 import { teamChances } from "@/features/match-setup/win-chance"
 import { ChanceStrip } from "@/features/match-setup/win-chance-bar"
 import type { LiveMatch } from "@/lib/api-types"
@@ -10,22 +9,18 @@ type LiveChanceProps = { match: LiveMatch }
 const seatIds = (seats: LiveMatch["blue"]) => seats.map((seat) => seat.id)
 
 // The chance before the match: the league counts the match only once it is
-// finished, so the score doesn't move it. Hidden from then on.
+// finished, so while it is in play the ratings are the ones from before it.
+// They are kept with the match and asked for only until it ends: a reopened
+// match shows them again, an Odveta asks afresh, and a finished page polls
+// nothing. Hidden once the match is finished.
 export const LiveChance = ({ match }: LiveChanceProps) => {
-	const queryClient = useQueryClient()
 	const { mode } = match
-	const leaderboard = useLeaderboard({ mode })
 	const finished = match.status === "finished"
-	const wasFinished = useRef<boolean | null>(null)
-
-	useEffect(() => {
-		// Finishing, or reopening, moves the league. Dropping the old ratings
-		// keeps them off an Odveta, or a reopened match, while new ones load.
-		if (wasFinished.current !== null && wasFinished.current !== finished) {
-			queryClient.resetQueries({ queryKey: ["leaderboard", mode] })
-		}
-		wasFinished.current = finished
-	}, [finished, mode, queryClient])
+	const leaderboard = useQuery({
+		queryKey: ["live", match.id, "chance"],
+		queryFn: () => fetchLeaderboard(mode),
+		enabled: !finished,
+	})
 
 	if (finished) return null
 	if (!leaderboard.data) {
