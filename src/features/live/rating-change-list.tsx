@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react"
 import { EloDelta } from "@/features/matches/elo-delta"
 import type { LiveMatch } from "@/lib/api-types"
 import { modeLabel } from "@/lib/modes"
@@ -27,8 +28,12 @@ export const RatingChangeList = ({ match }: RatingChangeListProps) => {
 					>
 						<span className={cn("size-2 rounded-[2px]", seat?.color)} />
 						<span className="truncate font-medium">{seat?.name}</span>
-						<span className="font-mono text-muted-foreground">
-							{row.before} → {row.after}
+						{/* An icon, as the app's font has no "→". */}
+						<span className="inline-flex items-center gap-1 font-mono text-muted-foreground">
+							{row.before}
+							<ArrowRight aria-hidden="true" className="size-3" />
+							<span className="sr-only">na</span>
+							{row.after}
 						</span>
 						<EloDelta
 							change={row.change}
