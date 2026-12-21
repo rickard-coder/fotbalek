@@ -14,6 +14,7 @@ export default defineConfig(async () => ({
 			miniflare: {
 				bindings: {
 					SETUP_TOKEN: "test-setup-token",
+					TABLE_TOKEN: "test-table-token",
 					BETTER_AUTH_SECRET: "test-secret-at-least-32-characters-long",
 					APP_URL: "http://localhost:8787",
 					TEST_MIGRATIONS: await readD1Migrations("./migrations"),
