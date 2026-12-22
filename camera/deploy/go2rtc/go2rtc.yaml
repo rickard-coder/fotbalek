@@ -1,0 +1,15 @@
+# One connection to the camera; everything else reads go2rtc.
+# No eq/gamma filter, no audio. The CAM_* values come from .env, never from git.
+streams:
+  foos: rtsp://${CAM_USER}:${CAM_PASSWORD}@${CAM_HOST}/${CAM_PATH}#media=video
+  foos_mjpeg: ffmpeg:foos#video=mjpeg#width=1280
+api:
+  listen: ":1984"
+# Internal network only (no published port): the app reads rtsp://go2rtc:8554/foos.
+rtsp:
+  listen: ":8554"
+# A camera that is off is normal; without this every retry logs a warning.
+log:
+  rtsp: error
+webrtc:
+  listen: ""
