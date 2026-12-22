@@ -17,6 +17,7 @@ import { matches } from "./routes/matches"
 import { me } from "./routes/me"
 import { players } from "./routes/players"
 import { readModels } from "./routes/read-models"
+import { table } from "./routes/table"
 import { tournaments } from "./routes/tournaments"
 
 type CronJobParams = { db: Db; now: number }
@@ -64,6 +65,7 @@ const routes = app
 	.route("/api/players", players)
 	.route("/api/matches", matches)
 	.route("/api/live", live)
+	.route("/api/table", table)
 	.route("/api/tournaments", tournaments)
 	.route("/api/history", history)
 	.route("/api", readModels)

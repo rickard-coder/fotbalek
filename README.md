@@ -40,3 +40,10 @@ set with `wrangler secret put <NAME>`:
 - `BETTER_AUTH_SECRET`: session signing secret.
 - `APP_URL`: the public origin; passkeys are bound to its hostname.
 - `SETUP_TOKEN`: one-time token that creates the first (admin) account.
+- `TABLE_TOKEN` (optional): bearer token of a scoring device over the table, such
+  as a camera that detects goals. With it, `POST /api/table/goal` and
+  `POST /api/table/remove-goal` (body `{"side": "blue" | "orange"}`, header
+  `Authorization: Bearer <token>`) add or take back one goal in the match that is
+  running now, and nothing else; a paused or finished match is left alone. The
+  history shows these changes as "Stůl", on behalf of whoever started the match.
+  Without the secret the routes answer 404.
