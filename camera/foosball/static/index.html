@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fotbálek živě</title>
+<style>
+  :root { --red: #d33; --black: #222; --bg: #f4f4f2; --card: #fff; --muted: #666; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: #111; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; background: #111; color: #eee; }
+  header a { color: #9cf; }
+  main { display: grid; gap: 1rem; padding: 1rem; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border-radius: 10px; padding: 1rem; box-shadow: 0 1px 3px #0002; }
+  h2 { margin: 0 0 .6rem; font-size: 1rem; color: var(--muted); font-weight: 600; }
+  .score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; }
+  .team { font-size: .95rem; }
+  .team.red b { color: var(--red); } .team.black b { color: var(--black); }
+  .num { font-size: 4.5rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .num.red { color: var(--red); } .num.black { color: var(--black); }
+  .sep { font-size: 3rem; padding: 0 .6rem; color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; color: var(--muted); margin-top: .5rem; font-variant-numeric: tabular-nums; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .8rem; }
+  button { font: inherit; padding: .7rem; border-radius: 8px; border: 1px solid #ccc; background: #fafafa; cursor: pointer; }
+  button.red { background: var(--red); color: #fff; border: 0; } button.black { background: var(--black); color: #fff; border: 0; }
+  button.primary { background: #1a7f37; color: #fff; border: 0; }
+  #live { width: 100%; border-radius: 8px; background: #000; display: block; }
+  .livewrap { position: relative; }
+  #overlay { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; image-rendering: auto; pointer-events: none; }
+  .toggle { display: flex; gap: .4rem; align-items: center; font-size: .9rem; margin-top: .4rem; }
+  .toggle input { width: auto; }
+  form { display: grid; gap: .5rem; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  input { font: inherit; padding: .6rem; border-radius: 8px; border: 1px solid #ccc; width: 100%; }
+  canvas { width: 100%; image-rendering: pixelated; border-radius: 6px; background: #2b7a3d; }
+  .goal { display: grid; gap: .3rem; padding: .5rem 0; border-top: 1px solid #eee; }
+  .goal video { width: 100%; border-radius: 6px; }
+  .pill { display: inline-block; padding: 0 .5rem; border-radius: 99px; color: #fff; font-size: .85rem; }
+  .pill.red { background: var(--red); } .pill.black { background: var(--black); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  td { padding: .3rem .2rem; border-top: 1px solid #eee; }
+  .status { font-size: .85rem; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Fotbálek živě</strong>
+  <span class="status" id="status">…</span>
+  <a href="/calibrate">kalibrace</a>
+</header>
+<main>
+  <div style="display:grid;gap:1rem">
+    <section>
+      <div class="score">
+        <div class="team red"><b>Červení</b><div id="redNames"></div></div>
+        <div></div>
+        <div class="team black"><b>Černí</b><div id="blackNames"></div></div>
+        <div class="num red" id="redScore">0</div>
+        <div class="sep">:</div>
+        <div class="num black" id="blackScore">0</div>
+      </div>
+      <div class="meta">
+        <span>čas <b id="clock">0:00</b></span>
+        <span>do <b id="target">10</b></span>
+        <span>nejrychlejší střela <b id="maxSpeed">–</b></span>
+        <span>míček teď <b id="speedNow">–</b></span>
+      </div>
+      <div class="meta" id="result"></div>
+      <div class="btns" id="scoreBtns">
+        <button class="red" data-team="red" data-delta="1">+1 Červení</button>
+        <button class="black" data-team="black" data-delta="1">+1 Černí</button>
+        <button data-team="red" data-delta="-1">−1 Červení</button>
+        <button data-team="black" data-delta="-1">−1 Černí</button>
+        <button id="endBtn">Ukončit hru</button>
+        <button id="swapBtn">Prohodit strany</button>
+      </div>
+    </section>
+    <section>
+      <h2>Živý obraz</h2>
+      <div class="livewrap">
+        <img id="live" src="/live.mjpeg" alt="živý obraz stolu">
+        <canvas id="overlay"></canvas>
+      </div>
+      <label class="toggle"><input type="checkbox" id="showDet" checked> Ukázat detekci míčku (obrys hřiště, ústí branek, míček a jeho stopa) <span id="detInfo"></span></label>
+    </section>
+  </div>
+  <div style="display:grid;gap:1rem;align-content:start">
+    <section>
+      <h2>Nová hra</h2>
+      <form id="newGame">
+        <div class="pair"><input name="r1" placeholder="Červený 1" list="players"><input name="r2" placeholder="Červený 2" list="players"></div>
+        <div class="pair"><input name="b1" placeholder="Černý 1" list="players"><input name="b2" placeholder="Černý 2" list="players"></div>
+        <div class="pair"><input name="target" type="number" min="1" max="99" value="10" aria-label="do kolika"><button class="primary">Začít hru</button></div>
+      </form>
+      <datalist id="players"></datalist>
+    </section>
+    <section>
+      <h2>Heatmapa míčku · <span id="halves"></span></h2>
+      <canvas id="heat" width="10" height="16"></canvas>
+    </section>
+    <section>
+      <h2>Poslední góly</h2>
+      <div id="goals"></div>
+    </section>
+    <section>
+      <h2>Odehrané hry</h2>
+      <table id="history"></table>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const teamCz = { red: "Červení", black: "Černí" };
+const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const kmh = (ms) => (ms ? `${(ms * 3.6).toFixed(1)} km/h` : "–");
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await r.json();
+  if (!r.ok) { alert(data.error || r.status); throw new Error(data.error); }
+  return data;
+}
+
+let shownGoals = "";
+let cameraIdle = false;
+const reloadLive = () => { $("live").src = "/live.mjpeg?" + Date.now(); };
+function render(st) {
+  const g = st.game;
+  const idle = st.status === "idle";
+  $("status").textContent = idle ? (g && g.running ? "kamera nemá obraz" : "nehraje se") : `${st.status} · ${st.fps} fps`;
+  if (cameraIdle && !idle) reloadLive();
+  cameraIdle = idle;
+  $("scoreBtns").classList.toggle("hidden", !(g && g.running));
+  if (!g) return;
+  $("redNames").textContent = g.red.join(" + ");
+  $("blackNames").textContent = g.black.join(" + ");
+  $("redScore").textContent = g.score.red;
+  $("blackScore").textContent = g.score.black;
+  $("clock").textContent = fmtClock(g.elapsed_s);
+  $("target").textContent = g.target;
+  $("maxSpeed").textContent = kmh(g.max_speed_ms);
+  $("speedNow").textContent = st.ball ? kmh(st.speed_ms) : "není vidět";
+  $("result").textContent = g.running ? "" : (g.winner ? `Konec, vyhráli ${teamCz[g.winner]}` : "Konec");
+  const total = (g.half_share.red || 0) + (g.half_share.black || 0);
+  $("halves").textContent = total ? `na půlce červených ${Math.round(g.half_share.red * 100)} %, černých ${Math.round(g.half_share.black * 100)} %` : "";
+  drawHeat(g.heat, st.heat_cols, st.heat_rows, st.ball);
+  const key = JSON.stringify(g.goals.map((x) => [x.id, x.clip]));
+  if (key !== shownGoals) { shownGoals = key; renderGoals(g.goals); }
+}
+
+function drawHeat(heat, cols, rows, ball) {
+  const c = $("heat");
+  c.width = cols * 10; c.height = rows * 10;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#2b7a3d"; ctx.fillRect(0, 0, c.width, c.height);
+  const max = Math.max(1, ...(heat || [0]));
+  (heat || []).forEach((v, i) => {
+    if (!v) return;
+    const a = Math.min(0.9, 0.15 + 0.85 * v / max);
+    ctx.fillStyle = `rgba(255,${Math.round(220 - 180 * v / max)},0,${a})`;
+    ctx.fillRect((i % cols) * 10, Math.floor(i / cols) * 10, 10, 10);
+  });
+  ctx.strokeStyle = "#fff8"; ctx.beginPath(); ctx.moveTo(0, c.height / 2); ctx.lineTo(c.width, c.height / 2); ctx.stroke();
+  if (ball) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ball[0] * c.width, ball[1] * c.height, 4, 0, 7); ctx.fill(); }
+}
+
+function renderGoals(goals) {
+  const box = $("goals");
+  box.replaceChildren();
+  for (const g of goals) {
+    const d = document.createElement("div");
+    d.className = "goal";
+    const head = document.createElement("div");
+    const pill = document.createElement("span");
+    pill.className = `pill ${g.team}`; pill.textContent = teamCz[g.team];
+    head.append(pill, ` ${g.score.red}:${g.score.black} · ${new Date(g.t * 1000).toLocaleTimeString("cs")} · ${g.auto ? "automaticky" : "ručně"}${g.speed_ms ? " · " + kmh(g.speed_ms) : ""}`);
+    d.append(head);
+    if (g.clip) {
+      const v = document.createElement("video");
+      v.src = g.clip; v.controls = true; v.muted = true; v.playsInline = true; v.preload = "metadata";
+      d.append(v);
+    }
+    box.append(d);
+  }
+}
+
+async function history() {
+  const games = await api("/api/games");
+  const t = $("history");
+  t.replaceChildren();
+  for (const g of games.slice(0, 15)) {
+    const tr = document.createElement("tr");
+    const cells = [new Date(g.started_at * 1000).toLocaleString("cs"), g.red.join(" + ") || "Červení",
+      `${g.red_score}:${g.black_score}`, g.black.join(" + ") || "Černí"];
+    for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.append(td); }
+    t.append(tr);
+  }
+  const players = await api("/api/players");
+  $("players").replaceChildren(...players.map((p) => Object.assign(document.createElement("option"), { value: p })));
+}
+
+$("newGame").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  await api("/api/games", { red: [f.get("r1"), f.get("r2")], black: [f.get("b1"), f.get("b2")], target: Number(f.get("target") || 10) });
+  history();
+});
+document.querySelectorAll("#scoreBtns [data-team]").forEach((b) => b.addEventListener("click", () =>
+  api("/api/games/current/goal", { team: b.dataset.team, delta: Number(b.dataset.delta) }).then(render)));
+$("endBtn").addEventListener("click", () => confirm("Ukončit hru?") && api("/api/games/current/end", {}).then((s) => { render(s); history(); }));
+$("swapBtn").addEventListener("click", () => api("/api/swap", {}).then(render));
+$("live").addEventListener("error", () => setTimeout(() => { if (!cameraIdle) reloadLive(); }, 3000));
+
+// Detection overlay: ball positions are in warped-field units (x across, y goal to goal);
+// map them back into the camera image through the calibration corners (homography).
+let corners = null, trail = [];
+function quadMap(q) {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  let a, b, c, d, e, f, g, h;
+  if (Math.abs(sx) < 1e-12 && Math.abs(sy) < 1e-12) {
+    a = x1 - x0; b = x2 - x1; c = x0; d = y1 - y0; e = y2 - y1; f = y0; g = 0; h = 0;
+  } else {
+    const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, den = dx1 * dy2 - dx2 * dy1;
+    g = (sx * dy2 - dx2 * sy) / den; h = (dx1 * sy - sx * dy1) / den;
+    a = x1 - x0 + g * x1; b = x3 - x0 + h * x3; c = x0; d = y1 - y0 + g * y1; e = y3 - y0 + h * y3; f = y0;
+  }
+  return (u, v) => { const w = g * u + h * v + 1; return [(a * u + b * v + c) / w, (d * u + e * v + f) / w]; };
+}
+async function loadCorners() { try { corners = (await (await fetch("/api/calibration")).json()).corners; } catch (e) { corners = null; } }
+function drawOverlay(st) {
+  const img = $("live"), cv = $("overlay");
+  if (cv.width !== img.clientWidth || cv.height !== img.clientHeight) { cv.width = img.clientWidth; cv.height = img.clientHeight; }
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!$("showDet").checked || !corners || !cv.width) { $("detInfo").textContent = ""; return; }
+  const m = quadMap(corners), P = (u, v) => { const [x, y] = m(u, v); return [x * cv.width, y * cv.height]; };
+  const poly = (pts, stroke, fill) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const [x, y] = P(u, v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); };
+  poly([[0, 0], [1, 0], [1, 1], [0, 1]], "rgba(255,255,0,.8)");
+  const hw = st.goal_half_width ?? 0.17, gz = st.goal_zone ?? 0.07;
+  poly([[0.5 - hw, 0], [0.5 + hw, 0], [0.5 + hw, gz], [0.5 - hw, gz]], "rgba(0,200,255,.9)", "rgba(0,200,255,.15)");
+  poly([[0.5 - hw, 1 - gz], [0.5 + hw, 1 - gz], [0.5 + hw, 1], [0.5 - hw, 1]], "rgba(0,200,255,.9)", "rgba(0,200,255,.15)");
+  const now = performance.now();
+  if (st.ball) trail.push([now, st.ball[0], st.ball[1]]);
+  trail = trail.filter((p) => now - p[0] < 1000);
+  if (trail.length > 1) {
+    ctx.beginPath(); trail.forEach(([, u, v], i) => { const [x, y] = P(u, v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = "rgba(255,80,200,.8)"; ctx.lineWidth = 2; ctx.stroke();
+  }
+  if (st.ball) {
+    const [x, y] = P(st.ball[0], st.ball[1]);
+    ctx.beginPath(); ctx.arc(x, y, Math.max(8, cv.width / 90), 0, 7); ctx.strokeStyle = "#ff2bd6"; ctx.lineWidth = 3; ctx.stroke();
+    $("detInfo").textContent = `· míček ${kmh(st.speed_ms)}`;
+  } else $("detInfo").textContent = "· míček není vidět";
+}
+$("showDet").addEventListener("change", () => { trail = []; });
+loadCorners(); setInterval(loadCorners, 30000);
+async function overlayTick() {
+  if ($("showDet").checked) { try { drawOverlay(await (await fetch("/api/state")).json()); } catch (e) { /* tick() shows the error */ } }
+  else drawOverlay({});
+  setTimeout(overlayTick, 120);
+}
+overlayTick();
+
+async function tick() {
+  try { render(await (await fetch("/api/state")).json()); } catch (e) { $("status").textContent = "služba nedostupná"; }
+  setTimeout(tick, 500);
+}
+tick(); history();
+</script>
+</body>
+</html>

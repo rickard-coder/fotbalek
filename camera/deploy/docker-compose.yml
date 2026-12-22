@@ -1,0 +1,77 @@
+# No image of our own: the app is standard-library Python and runs on the
+# python3.13 + ffmpeg that the pinned go2rtc image already ships.
+#   docker compose -f deploy/docker-compose.yml --env-file .env up -d
+name: foosball-live
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  networks: [internal]
+
+services:
+  go2rtc:
+    <<: *hardening
+    image: alexxit/go2rtc:1.9.14
+    container_name: foosball-go2rtc
+    mem_limit: 512m
+    environment:
+      CAM_PASSWORD: ${CAM_PASSWORD:?set CAM_PASSWORD in .env}
+      CAM_USER: ${CAM_USER:?set CAM_USER in .env}
+      CAM_HOST: ${CAM_HOST:?set CAM_HOST in .env}
+      CAM_PATH: ${CAM_PATH:?set CAM_PATH in .env}
+    volumes:
+      # directory mounts: a single-file bind mount keeps the old inode after git checkout
+      - ./go2rtc:/config:ro
+
+  app:
+    <<: *hardening
+    image: alexxit/go2rtc:1.9.14
+    container_name: foosball-app
+    mem_limit: 768m
+    cpus: 2
+    working_dir: /srv
+    entrypoint: ["python3", "-m", "foosball"]
+    environment:
+      SOURCE_URL: rtsp://go2rtc:8554/foos
+      DATA_DIR: /data
+      HOST: 0.0.0.0
+      PORT: "8080"
+      PYTHONUNBUFFERED: "1"
+      FIELD_W_M: ${FIELD_W_M:-0.64}
+      FIELD_L_M: ${FIELD_L_M:-1.17}
+      HIDDEN_END: ${HIDDEN_END:-}
+      WHITE_LEVEL: ${WHITE_LEVEL:-225}
+      FOTBALEK_URL: ${FOTBALEK_URL:-}
+      FOTBALEK_RED_SIDE: ${FOTBALEK_RED_SIDE:-}
+      TABLE_TOKEN: ${TABLE_TOKEN:-}
+    volumes:
+      - ../foosball:/srv/foosball:ro
+      - data:/data
+    depends_on: [go2rtc]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  web:
+    <<: *hardening
+    image: nginx:1.30.9-alpine
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    container_name: foosball-web
+    mem_limit: 128m
+    ports:
+      # Local only: the page has no login. Add a private address in a second -f file.
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    volumes:
+      - ./nginx:/etc/nginx/conf.d:ro
+    depends_on: [app, go2rtc]
+
+volumes:
+  data:
+
+networks:
+  internal:

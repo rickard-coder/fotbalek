@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fotbálek · kalibrace</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #111; color: #eee; }
+  main { max-width: 1100px; margin: auto; padding: 1rem; }
+  .wrap { position: relative; }
+  img, canvas { width: 100%; display: block; }
+  canvas { position: absolute; inset: 0; height: 100%; cursor: crosshair; }
+  button { font: inherit; padding: .6rem 1rem; border-radius: 8px; border: 0; margin: .5rem .5rem 0 0; cursor: pointer; }
+  .primary { background: #1a7f37; color: #fff; }
+  a { color: #9cf; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">← zpět</a></p>
+  <h1>Kalibrace hřiště</h1>
+  <p id="hint"></p>
+  <div class="wrap">
+    <img id="snap" alt="snímek stolu">
+    <canvas id="cv"></canvas>
+  </div>
+  <button id="reset">Začít znovu</button>
+  <button id="reload">Nový snímek</button>
+  <button class="primary" id="save" disabled>Uložit</button>
+  <p id="msg"></p>
+</main>
+<script>
+const names = ["levý horní", "pravý horní", "pravý dolní", "levý dolní"];
+const img = document.getElementById("snap"), cv = document.getElementById("cv");
+let pts = [];
+const hint = () => {
+  document.getElementById("hint").textContent = pts.length < 4
+    ? `Klikni na ${names[pts.length]} roh hrací plochy (po směru hodin; „horní“ je branka, která bude nahoře).`
+    : "Hotovo, zkontroluj obrys a ulož.";
+  document.getElementById("save").disabled = pts.length !== 4;
+};
+function draw() {
+  cv.width = img.clientWidth; cv.height = img.clientHeight;
+  const ctx = cv.getContext("2d");
+  ctx.strokeStyle = "#ff0"; ctx.fillStyle = "#ff0"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => { const X = x * cv.width, Y = y * cv.height; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+  if (pts.length === 4) ctx.closePath();
+  ctx.stroke();
+  pts.forEach(([x, y], i) => { ctx.beginPath(); ctx.arc(x * cv.width, y * cv.height, 5, 0, 7); ctx.fill(); ctx.fillText(String(i + 1), x * cv.width + 8, y * cv.height - 8); });
+  hint();
+}
+cv.addEventListener("click", (e) => {
+  if (pts.length >= 4) return;
+  const r = cv.getBoundingClientRect();
+  pts.push([+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.height).toFixed(4)]);
+  draw();
+});
+document.getElementById("reset").onclick = () => { pts = []; draw(); };
+document.getElementById("reload").onclick = () => { img.src = "/snap.jpg?" + Date.now(); };
+document.getElementById("save").onclick = async () => {
+  const r = await fetch("/api/calibration", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ corners: pts }) });
+  const d = await r.json();
+  document.getElementById("msg").textContent = r.ok ? "Uloženo, analýza se restartuje (~10 s učení statické masky)." : `Chyba: ${d.error}`;
+};
+img.onload = draw;
+window.addEventListener("resize", draw);
+fetch("/api/calibration").then((r) => r.json()).then((c) => { pts = c.corners; img.src = "/snap.jpg?" + Date.now(); });
+</script>
+</body>
+</html>
