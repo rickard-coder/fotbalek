@@ -33,7 +33,11 @@ export const rateLimit = ({ binding }: RateLimitParams) =>
 	createMiddleware<{ Bindings: Env }>(async (c, next) => {
 		const limiter = c.env[binding]
 		if (limiter) {
-			const key = rateLimitKey(c.req.header("cf-connecting-ip"))
+			// Agents reach the Worker from their vendor's shared addresses, so they
+			// are counted by whose agent it is.
+			const key = c.env.AGENT_USER
+				? `agent:${c.env.AGENT_USER.id}`
+				: rateLimitKey(c.req.header("cf-connecting-ip"))
 			const { success } = await limiter.limit({ key })
 			if (!success) return c.json({ message: RATE_LIMITED }, 429)
 		}

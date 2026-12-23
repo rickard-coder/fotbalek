@@ -18,8 +18,10 @@
 	},
 	"dependencies": {
 		"@better-auth/passkey": "^1.7.29",
+		"@cloudflare/workers-oauth-provider": "^1.5.0",
 		"@fontsource-variable/geist": "^5.3.0",
 		"@fontsource-variable/geist-mono": "^5.3.0",
+		"@modelcontextprotocol/server": "^2.6.0",
 		"@tanstack/react-query": "^5.108.4",
 		"@tanstack/react-router": "^1.170.46",
 		"better-auth": "^1.7.29",

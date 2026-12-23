@@ -1,0 +1,195 @@
+import { env } from "cloudflare:workers"
+import { beforeAll, describe, expect, it } from "vitest"
+import {
+	authorizeSearch,
+	callTool,
+	connectAgent,
+	mcpRequest,
+	mcpResult,
+	oauthRequest,
+	openConsent,
+	registerClient,
+} from "../__support__/test-agent"
+import {
+	apiRequest,
+	applyTestMigrations,
+	signInAdmin,
+	signInMember,
+} from "../__support__/test-app"
+
+type Connection = { id: string; name: string; connectedAt: number }
+
+let admin: Awaited<ReturnType<typeof signInAdmin>>
+let member: Awaited<ReturnType<typeof signInMember>>
+
+const connectionsOf = async (cookie: string) =>
+	(await apiRequest({ path: "/api/agents", cookie })).json<Connection[]>()
+
+beforeAll(async () => {
+	await applyTestMigrations()
+	admin = await signInAdmin()
+	member = await signInMember({ adminCookie: admin.cookie, name: "Petr" })
+})
+
+describe("an agent without a token", () => {
+	it("is told where to sign in", async () => {
+		const response = await mcpRequest({ method: "tools/list" })
+
+		expect(response.status).toBe(401)
+		const metadataUrl = /resource_metadata="([^"]+)"/.exec(
+			response.headers.get("www-authenticate") ?? "",
+		)![1]!
+		const { resource, authorization_servers } = await (
+			await oauthRequest(metadataUrl)
+		).json<{ resource: string; authorization_servers: string[] }>()
+		expect(resource).toBe(new URL("/mcp", env.APP_URL).href)
+		const server = await (
+			await oauthRequest(
+				`${authorization_servers[0]}/.well-known/oauth-authorization-server`,
+			)
+		).json<Record<string, string>>()
+		expect(server.authorization_endpoint).toBe(
+			new URL("/propojit", env.APP_URL).href,
+		)
+		expect(server.registration_endpoint).toBe(
+			new URL("/oauth/register", env.APP_URL).href,
+		)
+	})
+
+	it("is refused with a made-up token", async () => {
+		const response = await mcpRequest({ token: "a:b:c", method: "tools/list" })
+
+		expect(response.status).toBe(401)
+	})
+})
+
+describe("consent", () => {
+	it("needs a signed-in user", async () => {
+		const { search } = await authorizeSearch(await registerClient())
+		const response = await apiRequest({
+			path: "/api/agents/consent",
+			method: "POST",
+			body: { search },
+		})
+
+		expect(response.status).toBe(401)
+	})
+
+	it("says who asks and where the access goes", async () => {
+		const { search } = await authorizeSearch(await registerClient("Claude"))
+		const { response } = await openConsent({ cookie: member.cookie, search })
+
+		expect(await response.json()).toEqual({
+			handle: expect.any(String),
+			clientName: "Claude",
+			clientDomain: null,
+			redirectHost: "localhost",
+			redirectIsLoopback: true,
+		})
+	})
+
+	it("refuses an unknown client", async () => {
+		const { search } = await authorizeSearch("nobody")
+		const { response } = await openConsent({ cookie: member.cookie, search })
+
+		expect(response.status).toBe(400)
+	})
+
+	it("refuses a handle opened in another browser", async () => {
+		const { search } = await authorizeSearch(await registerClient())
+		const { response } = await openConsent({ cookie: member.cookie, search })
+		const { handle } = await response.json<{ handle: string }>()
+		const decided = await apiRequest({
+			path: "/api/agents/consent/decision",
+			method: "POST",
+			cookie: member.cookie,
+			body: { handle, approve: true },
+		})
+
+		expect(decided.status).toBe(400)
+	})
+
+	it("sends the agent away empty-handed when declined", async () => {
+		const { search } = await authorizeSearch(await registerClient())
+		const consent = await openConsent({ cookie: member.cookie, search })
+		const { handle } = await consent.response.json<{ handle: string }>()
+		const decided = await apiRequest({
+			path: "/api/agents/consent/decision",
+			method: "POST",
+			cookie: consent.cookie,
+			body: { handle, approve: false },
+		})
+		const { redirectTo } = await decided.json<{ redirectTo: string }>()
+
+		const { searchParams } = new URL(redirectTo)
+		expect(searchParams.get("error")).toBe("access_denied")
+		expect(searchParams.has("code")).toBe(false)
+	})
+})
+
+describe("a connected agent", () => {
+	it("knows whose agent it is and calls tools", async () => {
+		const token = await connectAgent({ cookie: member.cookie })
+		const { instructions } = await mcpResult<{ instructions: string }>({
+			token,
+			method: "initialize",
+			params: {
+				protocolVersion: "2025-06-18",
+				capabilities: {},
+				clientInfo: { name: "test", version: "1" },
+			},
+		})
+		const players = await callTool<{ name: string }[]>({
+			token,
+			name: "list_players",
+		})
+
+		expect(instructions).toContain("You act as Petr")
+		expect(players.map(({ name }) => name).toSorted()).toEqual([
+			"Admin",
+			"Petr",
+		])
+	})
+
+	it("is listed for its user only, until disconnected", async () => {
+		const token = await connectAgent({
+			cookie: member.cookie,
+			clientName: "Phone",
+		})
+		const mine = await connectionsOf(member.cookie)
+		const phone = mine.find(({ name }) => name === "Phone")!
+
+		expect(Math.abs(phone.connectedAt - Date.now())).toBeLessThan(60_000)
+		expect(await connectionsOf(admin.cookie)).toEqual([])
+
+		// Somebody else's id does nothing.
+		await apiRequest({
+			path: `/api/agents/${phone.id}`,
+			method: "DELETE",
+			cookie: admin.cookie,
+		})
+		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(200)
+
+		await apiRequest({
+			path: `/api/agents/${phone.id}`,
+			method: "DELETE",
+			cookie: member.cookie,
+		})
+		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(401)
+	})
+
+	it("loses access together with its user", async () => {
+		const leaver = await signInMember({
+			adminCookie: admin.cookie,
+			name: "Odchozí",
+		})
+		const token = await connectAgent({ cookie: leaver.cookie })
+		await apiRequest({
+			path: `/api/admin/users/${leaver.userId}/remove-access`,
+			method: "POST",
+			cookie: admin.cookie,
+		})
+
+		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(401)
+	})
+})

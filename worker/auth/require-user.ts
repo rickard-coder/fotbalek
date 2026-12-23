@@ -8,16 +8,20 @@ import { findAccount } from "./find-account"
 
 type GetSessionUserParams = { env: Env; headers: Headers }
 
-export type SessionUser = NonNullable<
-	Awaited<ReturnType<typeof getSessionUser>>
->
+export type SessionUser = {
+	id: string
+	name: string
+	playerId: string
+	role: "admin" | "member"
+}
 
 type UserEnv = { Bindings: Env; Variables: { user: SessionUser } }
 
 export const getSessionUser = async ({
 	env,
 	headers,
-}: GetSessionUserParams) => {
+}: GetSessionUserParams): Promise<SessionUser | null> => {
+	if (env.AGENT_USER) return env.AGENT_USER
 	const signedIn = await createAuth(env).api.getSession({ headers })
 	if (!signedIn) return null
 	const account = await findAccount({

@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import { csrf } from "hono/csrf"
 import { HTTPException } from "hono/http-exception"
 import { secureHeaders } from "hono/secure-headers"
+import { MCP_PATH, oauthProvider } from "./agents/oauth"
 import { createAuth } from "./auth/create-auth"
 import { type Db, getDb } from "./db/get-db"
 import type { Env } from "./env"
@@ -10,6 +11,7 @@ import { settleLive } from "./jobs/settle-live"
 import { rateLimit } from "./rate-limit"
 import { Refusal } from "./refusal"
 import { admin } from "./routes/admin"
+import { agents } from "./routes/agents"
 import { history } from "./routes/history"
 import { invites } from "./routes/invites"
 import { live } from "./routes/live"
@@ -54,6 +56,19 @@ app.use(
 	csrf({ origin: (origin, c) => origin === new URL(c.env.APP_URL).origin }),
 )
 
+// Agents: the MCP endpoint and the OAuth sign-in that guards it. These stand
+// outside /api because agents call them from other origins, with their own tokens.
+app.use("/oauth/*", rateLimit({ binding: "AUTH_LIMITER" }))
+for (const path of [MCP_PATH, "/oauth/*", "/.well-known/*"]) {
+	app.all(path, (c) =>
+		oauthProvider({ env: c.env, fetchApi: app.fetch }).fetch(
+			c.req.raw,
+			c.env,
+			c.executionCtx as ExecutionContext,
+		),
+	)
+}
+
 const routes = app
 	.on(["GET", "POST"], "/api/auth/*", (c) =>
 		createAuth(c.env).handler(c.req.raw),
@@ -68,6 +83,7 @@ const routes = app
 	.route("/api/table", table)
 	.route("/api/tournaments", tournaments)
 	.route("/api/history", history)
+	.route("/api/agents", agents)
 	.route("/api", readModels)
 
 export type AppType = typeof routes

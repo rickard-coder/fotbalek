@@ -1,4 +1,5 @@
 import { Hono } from "hono"
+import { disconnectAll } from "../agents/connections"
 import { requireAdmin } from "../auth/require-user"
 import { getDb } from "../db/get-db"
 import type { Env } from "../env"
@@ -22,10 +23,8 @@ export const admin = new Hono<{ Bindings: Env }>()
 		),
 	)
 	.post("/users/:id/remove-access", requireAdmin, async (c) => {
-		await removeAccess({
-			db: getDb(c.env),
-			actor: c.var.user,
-			userId: c.req.param("id"),
-		})
+		const userId = c.req.param("id")
+		await removeAccess({ db: getDb(c.env), actor: c.var.user, userId })
+		await disconnectAll({ env: c.env, userId })
 		return c.json({ ok: true })
 	})
