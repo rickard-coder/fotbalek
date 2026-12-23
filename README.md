@@ -53,7 +53,7 @@ set with `wrangler secret put <NAME>`:
 `/mcp` is an MCP server, so an AI agent can do what a person can do in the app,
 such as log a match. The agent signs in through OAuth: it opens `/propojit`,
 where a signed-in person allows it. From then on it acts as that person, with
-their permissions, and its changes are in the history under their name. "Agenti"
+their permissions, and its changes are in the history under their name. "Agents"
 on the account page lists connected agents and disconnects them.
 
 - Claude Code: `claude mcp add --transport http fotbalek https://<host>/mcp`,
