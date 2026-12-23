@@ -23,9 +23,9 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { addPasskey } from "./use-redeem-invite"
 
-type PasskeysCardProps = { playerName: string }
+type PasskeysCardProps = { playerName: string; isAdmin: boolean }
 
-export const PasskeysCard = ({ playerName }: PasskeysCardProps) => {
+export const PasskeysCard = ({ playerName, isAdmin }: PasskeysCardProps) => {
 	const queryClient = useQueryClient()
 	const [removing, setRemoving] = useState<string | null>(null)
 
@@ -116,8 +116,9 @@ export const PasskeysCard = ({ playerName }: PasskeysCardProps) => {
 					<AlertDialogHeader>
 						<AlertDialogTitle>Smazat poslední passkey?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Bez passkey se příště nepřihlásíš. Správce ti musí poslat odkaz k
-							obnově účtu.
+							{isAdmin
+								? "Bez passkey se příště nepřihlásíš a jako správci ti účet nemá kdo obnovit. Nejdřív si přidej jiný."
+								: "Bez passkey se příště nepřihlásíš. Správce ti musí poslat odkaz k obnově účtu."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

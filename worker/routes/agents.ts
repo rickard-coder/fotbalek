@@ -9,6 +9,7 @@ import {
 	AGENT_SCOPE,
 	type AgentProps,
 	CONNECT_PATH,
+	grantedAgentIds,
 	oauthApi,
 } from "../agents/oauth"
 import { requireUser } from "../auth/require-user"
@@ -50,9 +51,16 @@ const orRefuse = async <Result>(work: Promise<Result>) => {
 const cookiesOf = (headers: Headers) => headers.getSetCookie()
 
 export const agents = new Hono<{ Bindings: Env }>()
-	.get("/", requireUser, async (c) =>
-		c.json(await listConnections({ db: getDb(c.env), userId: c.var.user.id })),
-	)
+	.get("/", requireUser, async (c) => {
+		const userId = c.var.user.id
+		return c.json(
+			await listConnections({
+				db: getDb(c.env),
+				userId,
+				grantedIds: grantedAgentIds({ env: c.env, userId }),
+			}),
+		)
+	})
 	.delete("/:id", requireUser, async (c) => {
 		await disconnect({
 			db: getDb(c.env),
@@ -124,7 +132,7 @@ export const agents = new Hono<{ Bindings: Env }>()
 				oauth.completeAuthorization({
 					request: approved.request,
 					userId,
-					metadata: {},
+					metadata: { agentId },
 					scope,
 					props: { userId, agentId } satisfies AgentProps,
 				}),

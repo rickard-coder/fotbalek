@@ -72,7 +72,10 @@ export const AccountPage = () => {
 					</Link>
 				</CardContent>
 			</Card>
-			<PasskeysCard playerName={me.data.name} />
+			<PasskeysCard
+				playerName={me.data.name}
+				isAdmin={me.data.role === "admin"}
+			/>
 			<AgentsCard />
 			<InviteColleagueCard />
 			{/* The admin sees every open invite in Správa. */}

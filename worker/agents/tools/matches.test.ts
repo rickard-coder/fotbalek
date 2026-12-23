@@ -224,6 +224,39 @@ describe("edit_match", () => {
 		expect(namesOf(edited.blue)).toEqual(["Petr", "Adam"])
 	})
 
+	it("keeps a player who has been hidden since, and takes no other", async () => {
+		for (const name of ["Skrytá", "Zmizelý"]) {
+			const added = await apiRequest({
+				path: "/api/players",
+				method: "POST",
+				cookie: admin.cookie,
+				body: { name },
+			})
+			expect(added.status).toBe(201)
+		}
+		const { id, version } = await record({ ...DUEL, orange: ["Skrytá"] })
+		await record({ ...DUEL, orange: ["Zmizelý"] })
+		for (const player of ["Skrytá", "Zmizelý"]) {
+			await callTool({ token, name: "delete_player", args: { player } })
+		}
+
+		const edited = await callTool<Match>({
+			token,
+			name: "edit_match",
+			args: { matchId: id, version, orange: ["Skrytá"], scoreOrange: 4 },
+		})
+		expect(edited).toMatchObject({ scoreOrange: 4 })
+		expect(namesOf(edited.orange)).toEqual(["Skrytá"])
+
+		expect(
+			await refusedTool({
+				token,
+				name: "edit_match",
+				args: { matchId: id, version: edited.version, orange: ["Zmizelý"] },
+			}),
+		).toContain('No player called "Zmizelý"')
+	})
+
 	it("refuses an old version, no change, and somebody else's match", async () => {
 		const { id, version } = await record(DUEL)
 		const refusal = (args: Record<string, unknown>, as = token) =>

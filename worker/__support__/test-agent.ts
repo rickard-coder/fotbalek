@@ -128,6 +128,8 @@ export const connectClient = async ({
 				refresh_token,
 				client_id: clientId,
 			}),
+		// What an agent does when it is signed out on its own side.
+		signOut: () => requestTokens({ token: refresh_token, client_id: clientId }),
 	}
 }
 

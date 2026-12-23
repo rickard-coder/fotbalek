@@ -364,6 +364,29 @@ describe("create", () => {
 		})
 	})
 
+	it("refuses a name with nothing to see in it, also on rename", async () => {
+		const invisible = "\u200B"
+		const nameless = await createTournament({
+			name: invisible,
+			format: "round_robin",
+			entrants: singles("Adam", "Bára"),
+		})
+		const id = await created({
+			name: "Viditelný",
+			format: "round_robin",
+			entrants: singles("Adam", "Bára"),
+		})
+		const renamed = await send(`/api/tournaments/${id}`, "PATCH", {
+			name: invisible,
+			version: 1,
+		})
+
+		for (const response of [nameless, renamed]) {
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({ message: "Zadej název turnaje." })
+		}
+	})
+
 	it("seeds entrants in the given order, labels pairs and logs it", async () => {
 		const id = await created({
 			name: "Jarní pohár",

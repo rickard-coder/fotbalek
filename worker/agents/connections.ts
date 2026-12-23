@@ -7,12 +7,14 @@ import { Refusal } from "../refusal"
 
 type UserParams = { db: Db; userId: string }
 type ConnectionParams = UserParams & { id: string }
+type ListConnectionsParams = UserParams & { grantedIds: Promise<Set<string>> }
 type ConnectParams = UserParams & { clientId: string; clientName: string }
 
 // Slides with use, like a browser session: an agent unused for 30 days signs in again.
 export const CONNECTION_S = 30 * 24 * 60 * 60
 
 const MAX_CLIENT_NAME = 80
+const KV_LAG_MS = 5 * 60 * 1000
 
 const newExpiry = () => Date.now() + CONNECTION_S * 1000
 
@@ -69,16 +71,30 @@ export const connectedUser = async ({
 export const extendConnection = ({ db, userId, id }: ConnectionParams) =>
 	db.update(agent).set({ expiresAt: newExpiry() }).where(isOwn({ userId, id }))
 
-export const listConnections = ({ db, userId }: UserParams) =>
-	db
-		.select({
-			id: agent.id,
-			name: agent.clientName,
-			connectedAt: agent.createdAt,
-		})
-		.from(agent)
-		.where(and(eq(agent.userId, userId), gt(agent.expiresAt, Date.now())))
-		.orderBy(desc(agent.createdAt))
+// Newest first. An agent that signed out by itself only gives up its grant in
+// KV, so one without a grant is left out, unless KV may not list it yet.
+export const listConnections = async ({
+	db,
+	userId,
+	grantedIds,
+}: ListConnectionsParams) => {
+	const now = Date.now()
+	const [rows, granted] = await Promise.all([
+		db
+			.select({
+				id: agent.id,
+				name: agent.clientName,
+				connectedAt: agent.createdAt,
+			})
+			.from(agent)
+			.where(and(eq(agent.userId, userId), gt(agent.expiresAt, now)))
+			.orderBy(desc(agent.createdAt)),
+		grantedIds,
+	])
+	return rows.filter(
+		({ id, connectedAt }) => granted.has(id) || now - connectedAt < KV_LAG_MS,
+	)
+}
 
 export const disconnect = async ({ db, userId, id }: ConnectionParams) => {
 	const [gone] = await db

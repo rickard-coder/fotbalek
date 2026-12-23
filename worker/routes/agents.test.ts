@@ -1,5 +1,6 @@
 import { createExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers"
+import { eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
 	authorizeSearch,
@@ -21,6 +22,8 @@ import {
 	signInAdmin,
 	signInMember,
 } from "../__support__/test-app"
+import { getDb } from "../db/get-db"
+import { agent } from "../db/schema"
 import worker from "../index"
 
 type Connection = { id: string; name: string; connectedAt: number }
@@ -222,6 +225,26 @@ describe("a connected agent", () => {
 		const refused = await refresh()
 		expect(refused.status).toBe(400)
 		expect(await refused.json()).toMatchObject({ error: "invalid_grant" })
+	})
+
+	it("is no longer listed after it signs out by itself", async () => {
+		const { token, signOut } = await connectClient({
+			cookie: member.cookie,
+			clientName: "Tablet",
+		})
+		const listed = async () =>
+			(await connectionsOf(member.cookie)).some(({ name }) => name === "Tablet")
+		// Long enough ago for KV to have caught up.
+		await getDb(env)
+			.update(agent)
+			.set({ createdAt: Date.now() - 60 * 60 * 1000 })
+			.where(eq(agent.clientName, "Tablet"))
+		expect(await listed()).toBe(true)
+
+		expect((await signOut()).status).toBe(200)
+
+		expect(await listed()).toBe(false)
+		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(401)
 	})
 
 	it("loses access together with its user, also after a recovery", async () => {

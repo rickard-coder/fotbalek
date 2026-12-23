@@ -22,6 +22,7 @@ const ACCESS_TOKEN_S = 60 * 60
 // Anyone may register a client, so what it may leave behind is kept small.
 const MAX_CLIENT_METADATA = 4096
 
+type GrantedParams = { env: Env; userId: string }
 type OptionsParams = { env: Env; fetchApi: ApiFetch }
 
 const noApi: ApiFetch = () => new Response(null, { status: 404 })
@@ -89,3 +90,18 @@ export const oauthProvider = (params: OptionsParams) =>
 // Consent, and the list of a user's connected agents.
 export const oauthApi = (env: Env) =>
 	getOAuthApi(optionsFor({ env, fetchApi: noApi }), env)
+
+// The connections of a user that still hold a grant.
+export const grantedAgentIds = async ({ env, userId }: GrantedParams) => {
+	const oauth = oauthApi(env)
+	const ids = new Set<string>()
+	let cursor: string | undefined
+	do {
+		const page = await oauth.listUserGrants(userId, { cursor })
+		for (const { metadata } of page.items) {
+			ids.add((metadata as Pick<AgentProps, "agentId">).agentId)
+		}
+		cursor = page.cursor
+	} while (cursor)
+	return ids
+}
