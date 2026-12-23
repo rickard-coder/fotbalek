@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fotbálek · kalibrace</title>
+<title>Fotbálek · calibration</title>
 <style>
   body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #111; color: #eee; }
   main { max-width: 1100px; margin: auto; padding: 1rem; }
@@ -17,26 +17,26 @@
 </head>
 <body>
 <main>
-  <p><a href="/">← zpět</a></p>
-  <h1>Kalibrace hřiště</h1>
+  <p><a href="/">← Back</a></p>
+  <h1>Calibrate the table</h1>
   <p id="hint"></p>
   <div class="wrap">
-    <img id="snap" alt="snímek stolu">
+    <img id="snap" alt="photo of the table">
     <canvas id="cv"></canvas>
   </div>
-  <button id="reset">Začít znovu</button>
-  <button id="reload">Nový snímek</button>
-  <button class="primary" id="save" disabled>Uložit</button>
+  <button id="reset">Start over</button>
+  <button id="reload">New photo</button>
+  <button class="primary" id="save" disabled>Save</button>
   <p id="msg"></p>
 </main>
 <script>
-const names = ["levý horní", "pravý horní", "pravý dolní", "levý dolní"];
+const names = ["top left", "top right", "bottom right", "bottom left"];
 const img = document.getElementById("snap"), cv = document.getElementById("cv");
 let pts = [];
 const hint = () => {
   document.getElementById("hint").textContent = pts.length < 4
-    ? `Klikni na ${names[pts.length]} roh hrací plochy (po směru hodin; „horní“ je branka, která bude nahoře).`
-    : "Hotovo, zkontroluj obrys a ulož.";
+    ? `Click the ${names[pts.length]} corner of the playing field. Top is the goal you want shown at the top.`
+    : "Check the outline and save.";
   document.getElementById("save").disabled = pts.length !== 4;
 };
 function draw() {
@@ -61,7 +61,7 @@ document.getElementById("reload").onclick = () => { img.src = "/snap.jpg?" + Dat
 document.getElementById("save").onclick = async () => {
   const r = await fetch("/api/calibration", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ corners: pts }) });
   const d = await r.json();
-  document.getElementById("msg").textContent = r.ok ? "Uloženo, analýza se restartuje (~10 s učení statické masky)." : `Chyba: ${d.error}`;
+  document.getElementById("msg").textContent = r.ok ? "Saved. Ready again in about 10 seconds." : `Error: ${d.error}`;
 };
 img.onload = draw;
 window.addEventListener("resize", draw);

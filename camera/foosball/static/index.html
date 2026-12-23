@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fotbálek živě</title>
+<title>Fotbálek live</title>
 <style>
   :root { --red: #d33; --black: #222; --bg: #f4f4f2; --card: #fff; --muted: #666; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
 </head>
 <body>
 <header>
-  <strong>Fotbálek živě</strong>
+  <strong>Fotbálek live</strong>
   <span class="status" id="status">…</span>
   <a href="/calibrate">kalibrace</a>
 </header>
@@ -54,65 +54,65 @@
   <div style="display:grid;gap:1rem">
     <section>
       <div class="score">
-        <div class="team red"><b>Červení</b><div id="redNames"></div></div>
+        <div class="team red"><b>Red</b><div id="redNames"></div></div>
         <div></div>
-        <div class="team black"><b>Černí</b><div id="blackNames"></div></div>
+        <div class="team black"><b>Black</b><div id="blackNames"></div></div>
         <div class="num red" id="redScore">0</div>
         <div class="sep">:</div>
         <div class="num black" id="blackScore">0</div>
       </div>
       <div class="meta">
-        <span>čas <b id="clock">0:00</b></span>
+        <span>time <b id="clock">0:00</b></span>
         <span>do <b id="target">10</b>, o 2</span>
-        <span>nejrychlejší střela <b id="maxSpeed">–</b></span>
-        <span>míček teď <b id="speedNow">–</b></span>
+        <span>fastest shot <b id="maxSpeed">–</b></span>
+        <span>ball now <b id="speedNow">–</b></span>
       </div>
       <div class="meta" id="result"></div>
       <div class="btns" id="scoreBtns">
-        <button class="red" data-team="red" data-delta="1">+1 Červení</button>
-        <button class="black" data-team="black" data-delta="1">+1 Černí</button>
-        <button data-team="red" data-delta="-1">−1 Červení</button>
-        <button data-team="black" data-delta="-1">−1 Černí</button>
-        <button id="endBtn">Ukončit hru</button>
+        <button class="red" data-team="red" data-delta="1">+1 Red</button>
+        <button class="black" data-team="black" data-delta="1">+1 Black</button>
+        <button data-team="red" data-delta="-1">−1 Red</button>
+        <button data-team="black" data-delta="-1">−1 Black</button>
+        <button id="endBtn">End game</button>
         <button id="swapBtn">Prohodit strany</button>
       </div>
     </section>
     <section>
-      <h2>Živý obraz</h2>
+      <h2>Live view</h2>
       <div class="livewrap">
-        <img id="live" src="/live.mjpeg" alt="živý obraz stolu">
+        <img id="live" src="/live.mjpeg" alt="live view of the table">
         <canvas id="overlay"></canvas>
       </div>
-      <label class="toggle"><input type="checkbox" id="showDet" checked> Ukázat detekci míčku (obrys hřiště, ústí branek, míček a jeho stopa) <span id="detInfo"></span></label>
+      <label class="toggle"><input type="checkbox" id="showDet" checked> Show ball detection <span id="detInfo"></span></label>
     </section>
   </div>
   <div style="display:grid;gap:1rem;align-content:start">
     <section>
-      <h2>Nová hra</h2>
+      <h2>New game</h2>
       <form id="newGame">
-        <div class="pair"><input name="r1" placeholder="Červený 1" list="players"><input name="r2" placeholder="Červený 2" list="players"></div>
-        <div class="pair"><input name="b1" placeholder="Černý 1" list="players"><input name="b2" placeholder="Černý 2" list="players"></div>
-        <div class="pair"><input name="target" type="number" min="1" max="99" value="10" aria-label="do kolika"><button class="primary">Začít hru</button></div>
+        <div class="pair"><input name="r1" placeholder="Red 1" list="players"><input name="r2" placeholder="Red 2" list="players"></div>
+        <div class="pair"><input name="b1" placeholder="Black 1" list="players"><input name="b2" placeholder="Black 2" list="players"></div>
+        <div class="pair"><input name="target" type="number" min="1" max="99" value="10" aria-label="goals to win"><button class="primary">Start game</button></div>
       </form>
       <datalist id="players"></datalist>
     </section>
     <section>
-      <h2>Heatmapa míčku · <span id="halves"></span></h2>
+      <h2>Ball heatmap · <span id="halves"></span></h2>
       <canvas id="heat" width="10" height="16"></canvas>
     </section>
     <section>
-      <h2>Poslední góly</h2>
+      <h2>Latest goals</h2>
       <div id="goals"></div>
     </section>
     <section>
-      <h2>Odehrané hry</h2>
+      <h2>Played games</h2>
       <table id="history"></table>
     </section>
   </div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const teamCz = { red: "Červení", black: "Černí" };
+const teamName = { red: "Red", black: "Black" };
 const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const kmh = (ms) => (ms ? `${(ms * 3.6).toFixed(1)} km/h` : "–");
 
@@ -131,7 +131,7 @@ const reloadLive = () => { $("live").src = "/live.mjpeg?" + Date.now(); };
 function render(st) {
   const g = st.game;
   const idle = st.status === "idle";
-  $("status").textContent = idle ? (g && g.running ? "kamera nemá obraz" : "nehraje se") : `${st.status} · ${st.fps} fps`;
+  $("status").textContent = idle ? (g && g.running ? "no picture from the camera" : "no game") : `${st.status} · ${st.fps} fps`;
   if (cameraIdle && !idle) reloadLive();
   cameraIdle = idle;
   $("scoreBtns").classList.toggle("hidden", !(g && g.running));
@@ -143,10 +143,10 @@ function render(st) {
   $("clock").textContent = fmtClock(g.elapsed_s);
   $("target").textContent = g.target;
   $("maxSpeed").textContent = kmh(g.max_speed_ms);
-  $("speedNow").textContent = st.ball ? kmh(st.speed_ms) : "není vidět";
-  $("result").textContent = g.running ? "" : (g.winner ? `Konec, vyhráli ${teamCz[g.winner]}` : "Konec");
+  $("speedNow").textContent = st.ball ? kmh(st.speed_ms) : "not visible";
+  $("result").textContent = g.running ? "" : (g.winner ? `${teamName[g.winner]} won` : "Game over");
   const total = (g.half_share.red || 0) + (g.half_share.black || 0);
-  $("halves").textContent = total ? `na půlce červených ${Math.round(g.half_share.red * 100)} %, černých ${Math.round(g.half_share.black * 100)} %` : "";
+  $("halves").textContent = total ? `red half ${Math.round(g.half_share.red * 100)}%, black half ${Math.round(g.half_share.black * 100)}%` : "";
   drawHeat(g.heat, st.heat_cols, st.heat_rows, st.ball);
   const key = JSON.stringify(g.goals.map((x) => [x.id, x.clip]));
   if (key !== shownGoals) { shownGoals = key; renderGoals(g.goals); }
@@ -176,8 +176,8 @@ function renderGoals(goals) {
     d.className = "goal";
     const head = document.createElement("div");
     const pill = document.createElement("span");
-    pill.className = `pill ${g.team}`; pill.textContent = teamCz[g.team];
-    head.append(pill, ` ${g.score.red}:${g.score.black} · ${new Date(g.t * 1000).toLocaleTimeString("cs")} · ${g.auto ? "automaticky" : "ručně"}${g.speed_ms ? " · " + kmh(g.speed_ms) : ""}`);
+    pill.className = `pill ${g.team}`; pill.textContent = teamName[g.team];
+    head.append(pill, ` ${g.score.red}:${g.score.black} · ${new Date(g.t * 1000).toLocaleTimeString("en-GB")} · ${g.auto ? "automatic" : "manual"}${g.speed_ms ? " · " + kmh(g.speed_ms) : ""}`);
     d.append(head);
     if (g.clip) {
       const v = document.createElement("video");
@@ -194,8 +194,8 @@ async function history() {
   t.replaceChildren();
   for (const g of games.slice(0, 15)) {
     const tr = document.createElement("tr");
-    const cells = [new Date(g.started_at * 1000).toLocaleString("cs"), g.red.join(" + ") || "Červení",
-      `${g.red_score}:${g.black_score}`, g.black.join(" + ") || "Černí"];
+    const cells = [new Date(g.started_at * 1000).toLocaleString("en-GB"), g.red.join(" + ") || "Red",
+      `${g.red_score}:${g.black_score}`, g.black.join(" + ") || "Black"];
     for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.append(td); }
     t.append(tr);
   }
@@ -211,7 +211,7 @@ $("newGame").addEventListener("submit", async (e) => {
 });
 document.querySelectorAll("#scoreBtns [data-team]").forEach((b) => b.addEventListener("click", () =>
   api("/api/games/current/goal", { team: b.dataset.team, delta: Number(b.dataset.delta) }).then(render)));
-$("endBtn").addEventListener("click", () => confirm("Ukončit hru?") && api("/api/games/current/end", {}).then((s) => { render(s); history(); }));
+$("endBtn").addEventListener("click", () => confirm("End the game?") && api("/api/games/current/end", {}).then((s) => { render(s); history(); }));
 $("swapBtn").addEventListener("click", () => api("/api/swap", {}).then(render));
 $("live").addEventListener("error", () => setTimeout(() => { if (!cameraIdle) reloadLive(); }, 3000));
 
@@ -254,8 +254,8 @@ function drawOverlay(st) {
   if (st.ball) {
     const [x, y] = P(st.ball[0], st.ball[1]);
     ctx.beginPath(); ctx.arc(x, y, Math.max(8, cv.width / 90), 0, 7); ctx.strokeStyle = "#ff2bd6"; ctx.lineWidth = 3; ctx.stroke();
-    $("detInfo").textContent = `· míček ${kmh(st.speed_ms)}`;
-  } else $("detInfo").textContent = "· míček není vidět";
+    $("detInfo").textContent = `· ball ${kmh(st.speed_ms)}`;
+  } else $("detInfo").textContent = "· ball not visible";
 }
 $("showDet").addEventListener("change", () => { trail = []; });
 loadCorners(); setInterval(loadCorners, 30000);
@@ -267,7 +267,7 @@ async function overlayTick() {
 overlayTick();
 
 async function tick() {
-  try { render(await (await fetch("/api/state")).json()); } catch (e) { $("status").textContent = "služba nedostupná"; }
+  try { render(await (await fetch("/api/state")).json()); } catch (e) { $("status").textContent = "service unavailable"; }
   setTimeout(tick, 500);
 }
 tick(); history();
