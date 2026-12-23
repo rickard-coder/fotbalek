@@ -47,3 +47,19 @@ set with `wrangler secret put <NAME>`:
   running now, and nothing else; a paused or finished match is left alone. The
   history shows these changes as "Stůl", on behalf of whoever started the match.
   Without the secret the routes answer 404.
+
+## Agents (MCP)
+
+`/mcp` is an MCP server, so an AI agent can do what a person can do in the app,
+such as log a match. The agent signs in through OAuth: it opens `/propojit`,
+where a signed-in person allows it. From then on it acts as that person, with
+their permissions, and its changes are in the history under their name. "Agenti"
+on the account page lists connected agents and disconnects them.
+
+- Claude Code: `claude mcp add --transport http fotbalek https://<host>/mcp`,
+  then `/mcp` in a session to sign in.
+- claude.ai: Settings → Connectors → add a custom connector with the URL
+  `https://<host>/mcp`.
+
+Registered clients, grants and tokens live in the KV namespace bound as
+`OAUTH_KV`. The tools are in `worker/agents/tools`.

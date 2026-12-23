@@ -17,7 +17,7 @@ type ServeMcpParams = {
 const instructionsFor = (user: SessionUser) =>
 	`Fotbálek keeps score of an office foosball table: matches, live scoring, ELO, tournaments.
 You act as ${user.name} (player id ${user.playerId}, ${user.role}); "me" and "I" mean this player. Everything you change is logged under their name.
-- Modes: 1v1, 2v2 and 2v1 (one player against two; does not count for ELO). Sides are blue and orange.
+- Modes: 1v1, 2v2 and 2v1 (two players against one), each with its own ELO league. Sides are blue and orange.
 - On a two-player side the first player starts in defense, the second in attack.
 - A match goes to 10 goals and is won by 2 clear goals, so 10:9 is not a result and play goes on to 11:9, 12:10 and so on.
 - To log a match that is over, use record_match. Use start_live_match only to score a match goal by goal as it is played.
@@ -71,7 +71,8 @@ export const serveMcp = ({
 				{
 					title: tool.title,
 					description: tool.description,
-					inputSchema: tool.input,
+					// A misspelled or made-up argument is refused, not silently ignored.
+					inputSchema: tool.input.strict(),
 					annotations: {
 						readOnlyHint: tool.kind === "read",
 						destructiveHint: tool.kind === "destructive",

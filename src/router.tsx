@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router"
 import { AppLayout } from "@/components/app-layout"
 import { UsersPage } from "@/features/admin/users-page"
+import { ConnectPage } from "@/features/agents/connect-page"
 import { AccountPage } from "@/features/auth/account-page"
 import { InvitePage } from "@/features/auth/invite-page"
 import { EloHistoryPage } from "@/features/elo/elo-history-page"
@@ -121,6 +122,11 @@ const accountRoute = createRoute({
 	path: "/ucet",
 	component: AccountPage,
 })
+const connectRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/propojit",
+	component: ConnectPage,
+})
 const adminRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/sprava",
@@ -149,11 +155,19 @@ const routeTree = rootRoute.addChildren([
 	playersRoute,
 	historyRoute,
 	accountRoute,
+	connectRoute,
 	adminRoute,
 	inviteRoute,
 ])
 
-export const router = createRouter({ routeTree })
+// No page keeps state in the query string. The one that comes with an agent to
+// /propojit has to stay exactly as it came, also after a reload, so the router
+// carries it whole instead of parsing and re-encoding it.
+export const router = createRouter({
+	routeTree,
+	parseSearch: (raw): { raw?: string } => (raw ? { raw } : {}),
+	stringifySearch: ({ raw = "" }) => raw,
+})
 
 declare module "@tanstack/react-router" {
 	interface Register {

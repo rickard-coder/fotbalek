@@ -5,7 +5,9 @@ import { type AgentApi, read, ToolRefusal } from "./agent-api"
 export const playerRef = z
 	.string()
 	.min(1)
-	.describe("Player id, full name, or a part of the name only one player has")
+	.describe(
+		"Player id, full name, or a whole word of the name only one player has",
+	)
 
 type Listed = { id: string; name: string }
 type FindPlayerParams = { players: Listed[]; ref: string }

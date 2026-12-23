@@ -10,6 +10,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card"
+import { AgentsCard } from "@/features/agents/agents-card"
 import { authClient } from "@/lib/auth-client"
 import { useMe } from "@/lib/use-me"
 import { InviteColleagueCard } from "./invite-colleague-card"
@@ -72,6 +73,7 @@ export const AccountPage = () => {
 				</CardContent>
 			</Card>
 			<PasskeysCard playerName={me.data.name} />
+			<AgentsCard />
 			<InviteColleagueCard />
 			{/* The admin sees every open invite in Správa. */}
 			{me.data.role === "member" && (
