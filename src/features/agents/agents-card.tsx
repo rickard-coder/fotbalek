@@ -67,7 +67,9 @@ export const AgentsCard = () => {
 					</Button>
 				</div>
 				<div className="flex flex-col gap-1">
-					<p className="text-xs text-muted-foreground">V Claude Code spusť:</p>
+					<p className="text-xs text-muted-foreground">
+						V Claude Code spusť tohle a pak se přihlas přes /mcp:
+					</p>
 					<code className="rounded-md bg-muted px-3 py-2 text-xs select-all wrap-anywhere">
 						{command}
 					</code>

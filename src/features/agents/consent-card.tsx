@@ -102,12 +102,10 @@ export const ConsentCard = ({ search, userId, userName }: ConsentCardProps) => {
 					</Fact>
 					<Fact label="Kam přístup půjde">
 						<bdi>{redirectHost}</bdi>
-						{redirectIsLoopback && (
-							<span className="mt-1 block text-muted-foreground">
-								Je to aplikace na tomhle počítači. Pokračuj, jen když propojení
-								právě spouštíš ty.
-							</span>
-						)}
+						<span className="mt-1 block text-muted-foreground">
+							{redirectIsLoopback && "Je to aplikace na tomhle počítači. "}
+							Pokračuj, jen když propojení právě spouštíš ty.
+						</span>
 					</Fact>
 				</dl>
 				<div className="flex flex-col gap-2">

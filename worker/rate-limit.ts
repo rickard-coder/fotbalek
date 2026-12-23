@@ -1,7 +1,9 @@
 import { createMiddleware } from "hono/factory"
 import type { Env } from "./env"
 
-type RateLimitParams = { binding: "AUTH_LIMITER" | "WRITE_LIMITER" }
+type RateLimitParams = {
+	binding: "AUTH_LIMITER" | "WRITE_LIMITER" | "REGISTER_LIMITER"
+}
 
 export const RATE_LIMITED = "Moc požadavků najednou, zkus to za chvíli."
 

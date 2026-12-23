@@ -23,6 +23,7 @@ export default defineConfig(async () => ({
 				ratelimits: {
 					AUTH_LIMITER: UNLIMITED("1001"),
 					WRITE_LIMITER: UNLIMITED("1002"),
+					REGISTER_LIMITER: UNLIMITED("1003"),
 				},
 			},
 		}),

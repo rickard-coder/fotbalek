@@ -14,10 +14,14 @@ type RefusedParams = {
 	response: Parameters<typeof failure>[0]
 }
 
-// A session that ended meanwhile brings the page back to its sign-in.
+// A session that ended meanwhile brings the page back to its sign-in, and one
+// that changed to the new account.
 const refused = async ({ queryClient, response }: RefusedParams) => {
 	const error = await failure(response)
 	if (error.status === 401) queryClient.setQueryData(["me"], null)
+	if (error.status === 409) {
+		await queryClient.invalidateQueries({ queryKey: ["me"] })
+	}
 	return error
 }
 
@@ -40,7 +44,9 @@ export const useConsent = ({ search, userId }: UseConsentParams) => {
 
 	const decision = useMutation({
 		mutationFn: async (json: DecideParams) => {
-			const response = await api.api.agents.consent.decision.$post({ json })
+			const response = await api.api.agents.consent.decision.$post({
+				json: { ...json, userId },
+			})
 			if (!response.ok) throw await refused({ queryClient, response })
 			const { redirectTo } = await response.json()
 			if (!isSafeRedirect(redirectTo)) {

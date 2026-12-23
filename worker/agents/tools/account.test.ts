@@ -27,16 +27,20 @@ let member: Awaited<ReturnType<typeof signInMember>>
 let adminToken: string
 let token: string
 
-type AddPasskeyParams = { id: string; createdAt: number }
+type AddPasskeyParams = { id: string; createdAt: number; userId?: string }
 
-const addPasskey = ({ id, createdAt }: AddPasskeyParams) =>
+const addPasskey = ({
+	id,
+	createdAt,
+	userId = member.userId,
+}: AddPasskeyParams) =>
 	getDb(env)
 		.insert(passkey)
 		.values({
 			id,
 			name: "Petr",
 			publicKey: "secret-key",
-			userId: member.userId,
+			userId,
 			credentialID: `credential-${id}`,
 			counter: 0,
 			deviceType: "multiDevice",
@@ -171,6 +175,26 @@ describe("sign_out_devices", () => {
 	})
 })
 
+describe("the admin, whom nobody could let back in", () => {
+	it("keeps the last passkey, and the session while there is none", async () => {
+		expect(
+			await refusedTool({ token: adminToken, name: "sign_out_devices" }),
+		).toContain("The admin has no passkey")
+
+		await addPasskey({ id: "only", createdAt: 1_000, userId: admin.userId })
+		expect(
+			await refusedTool({
+				token: adminToken,
+				name: "delete_passkey",
+				args: { passkeyId: "only", confirmDeletingLast: true },
+			}),
+		).toContain("the admin's last passkey")
+		expect(
+			await callTool({ token: adminToken, name: "list_passkeys" }),
+		).toHaveLength(1)
+	})
+})
+
 describe("connected agents", () => {
 	const name = "disconnect_agent"
 
@@ -191,7 +215,7 @@ describe("connected agents", () => {
 		])
 		expect(
 			await refusedTool({ token: adminToken, name, args: { agentId: id } }),
-		).toContain("list_connected_agents")
+		).toBe("Agent už není propojený.")
 		expect(
 			await callTool({ token, name, args: { agentId: id } }),
 		).toMatchObject({ agents: [{ name: "Mine" }] })

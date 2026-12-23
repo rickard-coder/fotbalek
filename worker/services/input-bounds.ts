@@ -9,6 +9,11 @@ export const MAX_NAME_LENGTH = 200
 export const MAX_TEAM_SIZE = 2
 export const MAX_ENTRANTS = 64
 
-export const idInput = z.string().min(1).max(MAX_ID_LENGTH)
+// Only characters ids are made of: agents' tools put ids into API paths, where
+// a slash or a question mark would lead to another route.
+export const idInput = z
+	.string()
+	.regex(/^[\w-]+$/, "Not an id")
+	.max(MAX_ID_LENGTH)
 export const nameInput = z.string().max(MAX_NAME_LENGTH)
 export const teamInput = z.array(idInput).max(MAX_TEAM_SIZE)

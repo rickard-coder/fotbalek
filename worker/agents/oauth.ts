@@ -1,12 +1,13 @@
 import {
 	getOAuthApi,
+	OAuthError,
 	OAuthProvider,
 	type OAuthProviderOptions,
 } from "@cloudflare/workers-oauth-provider"
-import { findAccount } from "../auth/find-account"
 import { getDb } from "../db/get-db"
 import type { Env } from "../env"
 import type { ApiFetch } from "./agent-api"
+import { CONNECTION_S, connectedUser, extendConnection } from "./connections"
 import { serveMcp } from "./mcp"
 
 export const MCP_PATH = "/mcp"
@@ -14,11 +15,12 @@ export const MCP_PATH = "/mcp"
 export const CONNECT_PATH = "/propojit"
 export const AGENT_SCOPE = "fotbalek"
 
-type AgentProps = { userId: string }
+// What a token carries: whose agent it is, and which of their connections.
+export type AgentProps = { userId: string; agentId: string }
 
 const ACCESS_TOKEN_S = 60 * 60
-// Slides with use, like a browser session: an agent unused for 30 days signs in again.
-const REFRESH_TOKEN_S = 30 * 24 * 60 * 60
+// Anyone may register a client, so what it may leave behind is kept small.
+const MAX_CLIENT_METADATA = 4096
 
 type OptionsParams = { env: Env; fetchApi: ApiFetch }
 
@@ -33,18 +35,15 @@ const optionsFor = ({
 		apiRoute: MCP_PATH,
 		apiHandler: {
 			fetch: async (request, handlerEnv, ctx) => {
-				const { userId } = ctx.props as AgentProps
-				const account = await findAccount({ db: getDb(handlerEnv), userId })
-				// Losing access to Fotbálek cuts off the person's agents at once.
-				if (!account || account.accessRemovedAt) {
-					return new Response(null, { status: 401 })
-				}
-				const { id, name, playerId, role } = account
+				const { userId, agentId } = ctx.props as AgentProps
+				const db = getDb(handlerEnv)
+				const user = await connectedUser({ db, userId, id: agentId })
+				if (!user) return new Response(null, { status: 401 })
 				return serveMcp({
 					request,
 					env: handlerEnv,
 					ctx,
-					user: { id, name, playerId, role },
+					user,
 					fetchApi,
 				})
 			},
@@ -62,8 +61,24 @@ const optionsFor = ({
 			resource_name: "Fotbálek",
 		},
 		accessTokenTTL: ACCESS_TOKEN_S,
-		refreshTokenTTL: REFRESH_TOKEN_S,
-		refreshTokenIdleTTL: REFRESH_TOKEN_S,
+		refreshTokenTTL: CONNECTION_S,
+		refreshTokenIdleTTL: CONNECTION_S,
+		// Every new token, the first one included, needs a connection that still stands.
+		tokenExchangeCallback: async ({ props, env: tokenEnv }) => {
+			const { userId, agentId } = props as AgentProps
+			const connection = { db: getDb(tokenEnv), userId, id: agentId }
+			if (!(await connectedUser(connection))) {
+				throw new OAuthError("invalid_grant", {
+					description: "This agent is no longer connected",
+				})
+			}
+			await extendConnection(connection)
+		},
+		clientRegistrationTTL: CONNECTION_S,
+		clientRegistrationCallback: ({ clientMetadata }) =>
+			JSON.stringify(clientMetadata).length > MAX_CLIENT_METADATA
+				? { description: "Client metadata is too long" }
+				: undefined,
 	}
 }
 

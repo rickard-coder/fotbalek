@@ -8,6 +8,8 @@ type CallToolParams = {
 	args?: Record<string, unknown>
 }
 type McpRequestParams = { token?: string; method: string; params?: unknown }
+type DecideParams = { cookie: string; handle: string; approve: boolean }
+type Tokens = { access_token: string; refresh_token: string }
 type ToolResult = { content: { text: string }[]; isError?: boolean }
 
 const REDIRECT_URI = "http://localhost:9999/callback"
@@ -71,8 +73,30 @@ export const openConsent = async (params: {
 	return { response, cookie: [params.cookie, ...bound].join("; ") }
 }
 
-// The whole sign-in an agent goes through, down to its access token.
-export const connectAgent = async ({
+// Answers the consent page as the person signed in with this cookie.
+export const decideConsent = async ({
+	cookie,
+	handle,
+	approve,
+}: DecideParams) => {
+	const me = await apiRequest({ path: "/api/me", cookie })
+	const { user } = await me.json<{ user: { id: string } }>()
+	return apiRequest({
+		path: "/api/agents/consent/decision",
+		method: "POST",
+		cookie,
+		body: { handle, approve, userId: user.id },
+	})
+}
+
+const requestTokens = (body: Record<string, string>) =>
+	oauthRequest("/oauth/token", {
+		method: "POST",
+		body: new URLSearchParams(body),
+	})
+
+// The whole sign-in an agent goes through, down to its tokens.
+export const connectClient = async ({
 	cookie,
 	clientName,
 }: ConnectAgentParams) => {
@@ -80,27 +104,35 @@ export const connectAgent = async ({
 	const { search, verifier } = await authorizeSearch(clientId)
 	const consent = await openConsent({ cookie, search })
 	const { handle } = await consent.response.json<{ handle: string }>()
-	const decided = await apiRequest({
-		path: "/api/agents/consent/decision",
-		method: "POST",
+	const decided = await decideConsent({
 		cookie: consent.cookie,
-		body: { handle, approve: true },
+		handle,
+		approve: true,
 	})
 	if (!decided.ok) throw new Error(await decided.text())
 	const { redirectTo } = await decided.json<{ redirectTo: string }>()
-	const issued = await oauthRequest("/oauth/token", {
-		method: "POST",
-		body: new URLSearchParams({
-			grant_type: "authorization_code",
-			code: new URL(redirectTo).searchParams.get("code")!,
-			client_id: clientId,
-			redirect_uri: REDIRECT_URI,
-			code_verifier: verifier,
-		}),
+	const issued = await requestTokens({
+		grant_type: "authorization_code",
+		code: new URL(redirectTo).searchParams.get("code")!,
+		client_id: clientId,
+		redirect_uri: REDIRECT_URI,
+		code_verifier: verifier,
 	})
 	if (!issued.ok) throw new Error(await issued.text())
-	return (await issued.json<{ access_token: string }>()).access_token
+	const { access_token, refresh_token } = await issued.json<Tokens>()
+	return {
+		token: access_token,
+		refresh: () =>
+			requestTokens({
+				grant_type: "refresh_token",
+				refresh_token,
+				client_id: clientId,
+			}),
+	}
 }
+
+export const connectAgent = async (params: ConnectAgentParams) =>
+	(await connectClient(params)).token
 
 export const mcpRequest = ({ token, method, params }: McpRequestParams) =>
 	oauthRequest("/mcp", {

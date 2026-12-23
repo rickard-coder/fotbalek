@@ -1,3 +1,5 @@
+import { env } from "cloudflare:workers"
+import { eq } from "drizzle-orm"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
 	callTool,
@@ -10,6 +12,8 @@ import {
 	signInAdmin,
 	signInMember,
 } from "../../__support__/test-app"
+import { getDb } from "../../db/get-db"
+import { matchPlayer } from "../../db/schema"
 
 type Side = "blue" | "orange"
 type Seat = { id: string; name: string; role: "defense" | "attack" | null }
@@ -263,6 +267,28 @@ describe("swap_match_sides", () => {
 		})
 		expect(namesOf(swapped.blue)).toEqual(["Eva"])
 		expect(namesOf(swapped.orange)).toEqual(["Petr", "Adam"])
+	})
+})
+
+describe("swap_match_sides on a match from before positions", () => {
+	it("refuses rather than make positions up", async () => {
+		const { id, version } = await record({
+			...DUEL,
+			blue: ["Petr", "Adam"],
+			orange: ["Eva", "Jana Malá"],
+		})
+		await getDb(env)
+			.update(matchPlayer)
+			.set({ role: null })
+			.where(eq(matchPlayer.matchId, id))
+
+		expect(
+			await refusedTool({
+				token,
+				name: "swap_match_sides",
+				args: { matchId: id, version },
+			}),
+		).toContain("no positions recorded")
 	})
 })
 

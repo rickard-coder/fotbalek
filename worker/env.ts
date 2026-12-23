@@ -15,4 +15,5 @@ export type Env = {
 	// Workers Rate Limiting; a missing binding turns its limit off.
 	AUTH_LIMITER?: RateLimit
 	WRITE_LIMITER?: RateLimit
+	REGISTER_LIMITER?: RateLimit
 }

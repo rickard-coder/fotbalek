@@ -1,9 +1,12 @@
+import { createExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers"
 import { beforeAll, describe, expect, it } from "vitest"
 import {
 	authorizeSearch,
 	callTool,
 	connectAgent,
+	connectClient,
+	decideConsent,
 	mcpRequest,
 	mcpResult,
 	oauthRequest,
@@ -13,9 +16,12 @@ import {
 import {
 	apiRequest,
 	applyTestMigrations,
+	inviteTokenOf,
+	redeem,
 	signInAdmin,
 	signInMember,
 } from "../__support__/test-app"
+import worker from "../index"
 
 type Connection = { id: string; name: string; connectedAt: number }
 
@@ -99,25 +105,39 @@ describe("consent", () => {
 		const { search } = await authorizeSearch(await registerClient())
 		const { response } = await openConsent({ cookie: member.cookie, search })
 		const { handle } = await response.json<{ handle: string }>()
-		const decided = await apiRequest({
-			path: "/api/agents/consent/decision",
-			method: "POST",
+		const decided = await decideConsent({
 			cookie: member.cookie,
-			body: { handle, approve: true },
+			handle,
+			approve: true,
 		})
 
 		expect(decided.status).toBe(400)
+	})
+
+	it("connects only the account the page named", async () => {
+		const { search } = await authorizeSearch(await registerClient())
+		const consent = await openConsent({ cookie: member.cookie, search })
+		const { handle } = await consent.response.json<{ handle: string }>()
+		// Another tab signed in as the admin in the meantime.
+		const decided = await apiRequest({
+			path: "/api/agents/consent/decision",
+			method: "POST",
+			cookie: consent.cookie.replace(member.cookie, admin.cookie),
+			body: { handle, approve: true, userId: member.userId },
+		})
+
+		expect(decided.status).toBe(409)
+		expect(await connectionsOf(admin.cookie)).toEqual([])
 	})
 
 	it("sends the agent away empty-handed when declined", async () => {
 		const { search } = await authorizeSearch(await registerClient())
 		const consent = await openConsent({ cookie: member.cookie, search })
 		const { handle } = await consent.response.json<{ handle: string }>()
-		const decided = await apiRequest({
-			path: "/api/agents/consent/decision",
-			method: "POST",
+		const decided = await decideConsent({
 			cookie: consent.cookie,
-			body: { handle, approve: false },
+			handle,
+			approve: false,
 		})
 		const { redirectTo } = await decided.json<{ redirectTo: string }>()
 
@@ -162,12 +182,12 @@ describe("a connected agent", () => {
 		expect(Math.abs(phone.connectedAt - Date.now())).toBeLessThan(60_000)
 		expect(await connectionsOf(admin.cookie)).toEqual([])
 
-		// Somebody else's id does nothing.
-		await apiRequest({
+		const byOther = await apiRequest({
 			path: `/api/agents/${phone.id}`,
 			method: "DELETE",
 			cookie: admin.cookie,
 		})
+		expect(byOther.status).toBe(404)
 		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(200)
 
 		await apiRequest({
@@ -178,18 +198,80 @@ describe("a connected agent", () => {
 		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(401)
 	})
 
-	it("loses access together with its user", async () => {
+	it("gets new tokens while connected and none after", async () => {
+		const { refresh } = await connectClient({
+			cookie: member.cookie,
+			clientName: "Laptop",
+		})
+		const refreshed = await refresh()
+		expect(refreshed.status).toBe(200)
+		const { access_token: token } = await refreshed.json<{
+			access_token: string
+		}>()
+		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(200)
+
+		const { id } = (await connectionsOf(member.cookie)).find(
+			({ name }) => name === "Laptop",
+		)!
+		await apiRequest({
+			path: `/api/agents/${id}`,
+			method: "DELETE",
+			cookie: member.cookie,
+		})
+
+		const refused = await refresh()
+		expect(refused.status).toBe(400)
+		expect(await refused.json()).toMatchObject({ error: "invalid_grant" })
+	})
+
+	it("loses access together with its user, also after a recovery", async () => {
 		const leaver = await signInMember({
 			adminCookie: admin.cookie,
 			name: "Odchozí",
 		})
-		const token = await connectAgent({ cookie: leaver.cookie })
-		await apiRequest({
-			path: `/api/admin/users/${leaver.userId}/remove-access`,
+		const { token, refresh } = await connectClient({ cookie: leaver.cookie })
+		const asAdmin = (action: string) =>
+			apiRequest({
+				path: `/api/admin/users/${leaver.userId}/${action}`,
+				method: "POST",
+				cookie: admin.cookie,
+			})
+		const status = async () =>
+			(await mcpRequest({ token, method: "tools/list" })).status
+		await asAdmin("remove-access")
+		expect(await status()).toBe(401)
+
+		const recovery = await asAdmin("recovery-invite")
+		const { url } = await recovery.json<{ url: string }>()
+		expect((await redeem({ token: inviteTokenOf(url) })).status).toBe(200)
+
+		expect(await status()).toBe(401)
+		expect((await refresh()).status).toBe(400)
+	})
+})
+
+describe("client registration", () => {
+	const register = (client_name: string) =>
+		oauthRequest("/oauth/register", {
 			method: "POST",
-			cookie: admin.cookie,
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				client_name,
+				redirect_uris: ["http://localhost:9999/callback"],
+			}),
 		})
 
-		expect((await mcpRequest({ token, method: "tools/list" })).status).toBe(401)
+	it("refuses oversized metadata, which would be stored", async () => {
+		expect((await register("x".repeat(5000))).status).toBe(400)
+	})
+
+	it("has its own limit", async () => {
+		const response = await worker.fetch(
+			new Request(new URL("/oauth/register", env.APP_URL), { method: "POST" }),
+			{ ...env, REGISTER_LIMITER: { limit: async () => ({ success: false }) } },
+			createExecutionContext(),
+		)
+
+		expect(response.status).toBe(429)
 	})
 })

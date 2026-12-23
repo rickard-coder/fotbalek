@@ -4,7 +4,7 @@ import type { AgentApi } from "./agent-api"
 type ToolContext = { api: AgentApi }
 
 // read: changes nothing. write: adds or changes something, and it can be taken
-// back. destructive: deletes, revokes or replaces; clients ask before it runs.
+// back. destructive: deletes, revokes or lets somebody in; clients ask before it runs.
 type ToolKind = "read" | "write" | "destructive"
 
 export type ToolDefinition<Input extends z.ZodObject = z.ZodObject> = {

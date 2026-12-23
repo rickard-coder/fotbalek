@@ -59,6 +59,8 @@ app.use(
 // Agents: the MCP endpoint and the OAuth sign-in that guards it. These stand
 // outside /api because agents call them from other origins, with their own tokens.
 app.use("/oauth/*", rateLimit({ binding: "AUTH_LIMITER" }))
+// Registering needs no sign-in and leaves a record behind.
+app.use("/oauth/register", rateLimit({ binding: "REGISTER_LIMITER" }))
 for (const path of [MCP_PATH, "/oauth/*", "/.well-known/*"]) {
 	app.all(path, (c) =>
 		oauthProvider({ env: c.env, fetchApi: app.fetch }).fetch(

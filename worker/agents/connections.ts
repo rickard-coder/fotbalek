@@ -1,35 +1,89 @@
-import type { Env } from "../env"
-import { oauthApi } from "./oauth"
+import { and, desc, eq, gt } from "drizzle-orm"
+import { findAccount } from "../auth/find-account"
+import type { SessionUser } from "../auth/require-user"
+import type { Db } from "../db/get-db"
+import { agent } from "../db/schema"
+import { Refusal } from "../refusal"
 
-type UserAgentsParams = { env: Env; userId: string }
-type DisconnectParams = UserAgentsParams & { id: string }
+type UserParams = { db: Db; userId: string }
+type ConnectionParams = UserParams & { id: string }
+type ConnectParams = UserParams & { clientId: string; clientName: string }
 
-const grantsOf = async ({ env, userId }: UserAgentsParams) => {
-	const oauth = oauthApi(env)
-	const grants = []
-	let cursor: string | undefined
-	do {
-		const page = await oauth.listUserGrants(userId, { cursor })
-		grants.push(...page.items)
-		cursor = page.cursor
-	} while (cursor)
-	return grants
+// Slides with use, like a browser session: an agent unused for 30 days signs in again.
+export const CONNECTION_S = 30 * 24 * 60 * 60
+
+const MAX_CLIENT_NAME = 80
+
+const newExpiry = () => Date.now() + CONNECTION_S * 1000
+
+const isOwn = ({ userId, id }: Omit<ConnectionParams, "db">) =>
+	and(eq(agent.id, id), eq(agent.userId, userId))
+
+// A client that publishes its own metadata has a URL for an id, shared by all
+// its installations; a registered one is a single installation.
+const isShared = (clientId: string) => clientId.startsWith("https://")
+
+// Tokens live in KV, which may lag behind by a minute, so whether an agent may
+// still act for its user is decided by its row here.
+export const connect = async (params: ConnectParams) => {
+	const { db, userId, clientId, clientName } = params
+	const id = crypto.randomUUID()
+	const insert = db.insert(agent).values({
+		id,
+		userId,
+		clientId,
+		clientName: clientName.slice(0, MAX_CLIENT_NAME),
+		expiresAt: newExpiry(),
+	})
+	if (isShared(clientId)) await insert
+	else {
+		await db.batch([
+			db
+				.delete(agent)
+				.where(and(eq(agent.userId, userId), eq(agent.clientId, clientId))),
+			insert,
+		])
+	}
+	return id
 }
 
-// Agents allowed to act for this user, newest first.
-export const listConnections = async (params: UserAgentsParams) =>
-	(await grantsOf(params))
-		.map(({ id, metadata, createdAt }) => ({
-			id,
-			name: (metadata as { clientName: string }).clientName,
-			connectedAt: createdAt * 1000,
-		}))
-		.toSorted((a, b) => b.connectedAt - a.connectedAt)
+// Whose agent this is, or null once it was disconnected or its user lost access.
+export const connectedUser = async ({
+	db,
+	userId,
+	id,
+}: ConnectionParams): Promise<SessionUser | null> => {
+	const [account, row] = await Promise.all([
+		findAccount({ db, userId }),
+		db
+			.select({ id: agent.id })
+			.from(agent)
+			.where(and(isOwn({ userId, id }), gt(agent.expiresAt, Date.now())))
+			.get(),
+	])
+	if (!row || !account || account.accessRemovedAt) return null
+	const { name, playerId, role } = account
+	return { id: userId, name, playerId, role }
+}
 
-export const disconnect = ({ env, userId, id }: DisconnectParams) =>
-	oauthApi(env).revokeGrant(id, userId)
+export const extendConnection = ({ db, userId, id }: ConnectionParams) =>
+	db.update(agent).set({ expiresAt: newExpiry() }).where(isOwn({ userId, id }))
 
-export const disconnectAll = async (params: UserAgentsParams) => {
-	const grants = await grantsOf(params)
-	await Promise.all(grants.map(({ id }) => disconnect({ ...params, id })))
+export const listConnections = ({ db, userId }: UserParams) =>
+	db
+		.select({
+			id: agent.id,
+			name: agent.clientName,
+			connectedAt: agent.createdAt,
+		})
+		.from(agent)
+		.where(and(eq(agent.userId, userId), gt(agent.expiresAt, Date.now())))
+		.orderBy(desc(agent.createdAt))
+
+export const disconnect = async ({ db, userId, id }: ConnectionParams) => {
+	const [gone] = await db
+		.delete(agent)
+		.where(isOwn({ userId, id }))
+		.returning({ id: agent.id })
+	if (!gone) throw new Refusal(404, "Agent už není propojený.")
 }

@@ -1,7 +1,7 @@
 import type { InferResponseType } from "hono/client"
 import type { RoleSwap, Side } from "../../domain/positions"
 import { normaliseRoleSwaps } from "../../domain/role-swaps"
-import { type AgentApi, read } from "../agent-api"
+import { type AgentApi, read, ToolRefusal } from "../agent-api"
 import { findPlayer } from "../resolve-players"
 import { modeOf } from "./match-input"
 
@@ -58,16 +58,26 @@ export const editedLineup = async ({
 }
 
 // Blue becomes orange and the other way round; scores and swaps go along.
-export const mirrored = (match: Match) => ({
-	blue: idsOf(match.orange),
-	orange: idsOf(match.blue),
-	scoreBlue: match.scoreOrange,
-	scoreOrange: match.scoreBlue,
-	roleSwaps: normaliseRoleSwaps({ ...match, swaps: match.roleSwaps }).map(
-		(swap): RoleSwap => ({
-			side: swap.side === "blue" ? "orange" : "blue",
-			scoreBlue: swap.scoreOrange,
-			scoreOrange: swap.scoreBlue,
-		}),
-	),
-})
+export const mirrored = (match: Match) => {
+	const seats = [match.blue, match.orange].filter(({ length }) => length === 2)
+	// The API seats a sent pair as defense and attack, which would make up
+	// positions nobody recorded and count them in the ELO by position.
+	if (seats.flat().some(({ role }) => role === null)) {
+		throw new ToolRefusal(
+			"This older match has no positions recorded. Use edit_match with both sides in the order [defense, attack] and both scores.",
+		)
+	}
+	return {
+		blue: idsOf(match.orange),
+		orange: idsOf(match.blue),
+		scoreBlue: match.scoreOrange,
+		scoreOrange: match.scoreBlue,
+		roleSwaps: normaliseRoleSwaps({ ...match, swaps: match.roleSwaps }).map(
+			(swap): RoleSwap => ({
+				side: swap.side === "blue" ? "orange" : "blue",
+				scoreBlue: swap.scoreOrange,
+				scoreOrange: swap.scoreBlue,
+			}),
+		),
+	}
+}

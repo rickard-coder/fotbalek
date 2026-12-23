@@ -1,7 +1,7 @@
 import { and, eq, isNull, or } from "drizzle-orm"
 import { getAccount } from "../auth/find-account"
 import type { Db } from "../db/get-db"
-import { invite, passkey, session, user } from "../db/schema"
+import { agent, invite, passkey, session, user } from "../db/schema"
 import { type Actor, changeInsert } from "../history/record-change"
 import { Refusal } from "../refusal"
 
@@ -30,6 +30,7 @@ export const removeAccess = async ({
 			),
 		db.delete(passkey).where(eq(passkey.userId, userId)),
 		db.delete(session).where(eq(session.userId, userId)),
+		db.delete(agent).where(eq(agent.userId, userId)),
 		changeInsert({
 			db,
 			actor,

@@ -12,6 +12,7 @@ import {
 	signInAdmin,
 	signInMember,
 } from "../../__support__/test-app"
+import { AGENT_OWN_RECOVERY } from "../../routes/admin"
 
 type Account = {
 	id: string
@@ -67,6 +68,16 @@ describe("the admin's agent", () => {
 				args: { accountId: member.playerId },
 			}),
 		).toBe("Účet neexistuje.")
+	})
+
+	it("can't make itself a way in that would outlive it", async () => {
+		expect(
+			await refusedTool({
+				token: adminToken,
+				name: "create_recovery_invite",
+				args: { accountId: admin.userId },
+			}),
+		).toBe(AGENT_OWN_RECOVERY)
 	})
 
 	it("can't remove its own user's access", async () => {

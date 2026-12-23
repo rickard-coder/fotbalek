@@ -309,3 +309,20 @@ export const passkey = sqliteTable(
 		index("passkey_credentialID_idx").on(t.credentialID),
 	],
 )
+
+// An AI agent connected over MCP: the right to act for its user. Its tokens are
+// in KV and stop working once this row is gone or expired.
+export const agent = sqliteTable(
+	"agent",
+	{
+		id: id(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		clientId: text("client_id").notNull(),
+		clientName: text("client_name").notNull(),
+		createdAt: createdAt(),
+		expiresAt: integer("expires_at").notNull(),
+	},
+	(t) => [index("agent_user_id_idx").on(t.userId)],
+)

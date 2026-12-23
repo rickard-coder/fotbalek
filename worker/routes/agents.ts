@@ -4,21 +4,33 @@ import {
 } from "@cloudflare/workers-oauth-provider"
 import { Hono } from "hono"
 import { z } from "zod"
-import { disconnect, listConnections } from "../agents/connections"
-import { AGENT_SCOPE, CONNECT_PATH, oauthApi } from "../agents/oauth"
+import { connect, disconnect, listConnections } from "../agents/connections"
+import {
+	AGENT_SCOPE,
+	type AgentProps,
+	CONNECT_PATH,
+	oauthApi,
+} from "../agents/oauth"
 import { requireUser } from "../auth/require-user"
+import { getDb } from "../db/get-db"
 import type { Env } from "../env"
 import { Refusal } from "../refusal"
+import { idInput } from "../services/input-bounds"
 import { validated } from "../validated"
 
 export const CONNECT_INVALID =
 	"Žádost o propojení neplatí nebo vypršela. Spusť propojení v agentovi znovu."
+
+export const OTHER_ACCOUNT =
+	"Mezitím se tu přihlásil někdo jiný. Zkontroluj účet a potvrď znovu."
 
 // The page's own query string, as the agent opened it.
 const consentInput = z.object({ search: z.string().startsWith("?").max(8000) })
 const decisionInput = z.object({
 	handle: z.string().min(1).max(500),
 	approve: z.boolean(),
+	// The account the page named. Another tab may have signed in as someone else since.
+	userId: idInput,
 })
 
 const orRefuse = async <Result>(work: Promise<Result>) => {
@@ -39,11 +51,11 @@ const cookiesOf = (headers: Headers) => headers.getSetCookie()
 
 export const agents = new Hono<{ Bindings: Env }>()
 	.get("/", requireUser, async (c) =>
-		c.json(await listConnections({ env: c.env, userId: c.var.user.id })),
+		c.json(await listConnections({ db: getDb(c.env), userId: c.var.user.id })),
 	)
 	.delete("/:id", requireUser, async (c) => {
 		await disconnect({
-			env: c.env,
+			db: getDb(c.env),
 			userId: c.var.user.id,
 			id: c.req.param("id"),
 		})
@@ -86,7 +98,8 @@ export const agents = new Hono<{ Bindings: Env }>()
 		validated({ target: "json", schema: decisionInput }),
 		async (c) => {
 			const oauth = oauthApi(c.env)
-			const { handle, approve } = c.req.valid("json")
+			const { handle, approve, userId } = c.req.valid("json")
+			if (userId !== c.var.user.id) throw new Refusal(409, OTHER_ACCOUNT)
 			if (!approve) {
 				const denied = await orRefuse(oauth.denyConsent(c.req.raw, handle))
 				for (const cookie of cookiesOf(denied.headers)) {
@@ -98,17 +111,22 @@ export const agents = new Hono<{ Bindings: Env }>()
 			const approved = await orRefuse(
 				oauth.approveConsent(c.req.raw, handle, { scope }),
 			)
-			const { clientName } = await orRefuse(
+			const { clientId, clientName } = await orRefuse(
 				oauth.describeConsent(approved.request),
 			)
-			const userId = c.var.user.id
+			const agentId = await connect({
+				db: getDb(c.env),
+				userId,
+				clientId,
+				clientName,
+			})
 			const { redirectTo } = await orRefuse(
 				oauth.completeAuthorization({
 					request: approved.request,
 					userId,
-					metadata: { clientName },
+					metadata: {},
 					scope,
-					props: { userId },
+					props: { userId, agentId } satisfies AgentProps,
 				}),
 			)
 			for (const cookie of cookiesOf(approved.headers)) {

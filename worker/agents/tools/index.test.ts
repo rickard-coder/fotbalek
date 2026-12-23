@@ -15,7 +15,11 @@ type ListedTool = {
 	name: string
 	title: string
 	description: string
-	inputSchema: { type: string; additionalProperties?: boolean }
+	inputSchema: {
+		type: string
+		additionalProperties?: boolean
+		properties?: Record<string, unknown>
+	}
 	annotations: { readOnlyHint: boolean; destructiveHint: boolean }
 }
 type Side = { entrantId: string }
@@ -64,6 +68,7 @@ describe("the tools an agent is offered", () => {
 
 		expect(destructive.toSorted()).toEqual([
 			"cancel_live_match",
+			"create_invite",
 			"create_recovery_invite",
 			"delete_match",
 			"delete_passkey",
@@ -76,6 +81,25 @@ describe("the tools an agent is offered", () => {
 			"revoke_invite",
 			"sign_out_devices",
 		])
+	})
+
+	it("refuse an id that would lead to another API route", async () => {
+		const { tools } = await mcpResult<{ tools: ListedTool[] }>({
+			token,
+			method: "tools/list",
+		})
+		const takingIds = tools.flatMap(({ name, inputSchema }) =>
+			Object.keys(inputSchema.properties ?? {})
+				.filter((key) => key.endsWith("Id"))
+				.map((key) => ({ name, key })),
+		)
+
+		expect(takingIds.length).toBeGreaterThan(20)
+		for (const { name, key } of takingIds) {
+			await expect(
+				callTool({ token, name, args: { [key]: "../me/passkeys?" } }),
+			).rejects.toThrow(/Not an id/)
+		}
 	})
 
 	it("refuse an argument they don't have", async () => {
