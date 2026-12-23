@@ -2,6 +2,8 @@ import type { SessionUser } from "./auth/require-user"
 
 export type Env = {
 	DB: D1Database
+	// The built app, for the paths the Worker answers before the static files.
+	ASSETS: Fetcher
 	BETTER_AUTH_SECRET: string
 	APP_URL: string
 	// Only for creating the first admin; delete the secret once there is one.

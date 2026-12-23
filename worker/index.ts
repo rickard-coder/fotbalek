@@ -21,6 +21,7 @@ import { players } from "./routes/players"
 import { readModels } from "./routes/read-models"
 import { table } from "./routes/table"
 import { tournaments } from "./routes/tournaments"
+import { serveAsset } from "./serve-asset"
 
 type CronJobParams = { db: Db; now: number }
 
@@ -70,6 +71,10 @@ for (const path of [MCP_PATH, "/oauth/*", "/.well-known/*"]) {
 		),
 	)
 }
+
+app.get("/assets/*", (c) =>
+	serveAsset({ assets: c.env.ASSETS, request: c.req.raw }),
+)
 
 const routes = app
 	.on(["GET", "POST"], "/api/auth/*", (c) =>
