@@ -16,8 +16,9 @@
 			"migrations_dir": "migrations"
 		}
 	],
-	// Created by the first deploy that needs it.
-	"kv_namespaces": [{ "binding": "OAUTH_KV" }],
+	"kv_namespaces": [
+		{ "binding": "OAUTH_KV", "id": "6b132dbe83ed48a3b951832ab6ad37ff" }
+	],
 	// Per client address; the app answers 429 past the limit.
 	"ratelimits": [
 		{

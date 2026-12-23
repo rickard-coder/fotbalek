@@ -61,5 +61,6 @@ on the account page lists connected agents and disconnects them.
 - claude.ai: Settings → Connectors → add a custom connector with the URL
   `https://<host>/mcp`.
 
-Registered clients, grants and tokens live in the KV namespace bound as
-`OAUTH_KV`. The tools are in `worker/agents/tools`.
+Connected agents are rows in the `agent` table: once a row is gone, its tokens
+stop working. The tokens themselves and registered clients live in the KV
+namespace bound as `OAUTH_KV`. The tools are in `worker/agents/tools`.
