@@ -68,6 +68,14 @@ class TrackerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.m.adjust("red", 1)
 
+    def test_game_plays_on_until_a_team_leads_by_two(self):
+        for team in ["red", "black", "red", "black", "red"]:
+            self.m.adjust(team, 1)  # 1:0, 1:1, 2:1, 2:2, 3:2: nobody leads by 2 yet
+        self.assertIsNone(self.m.game.ended_at)
+        self.m.adjust("red", 1)
+        self.assertEqual(self.m.game.score, {"red": 4, "black": 2})
+        self.assertEqual(self.m.game.winner, "red")
+
     def test_minus_one_removes_goal(self):
         self.m.adjust("black", 1)
         self.m.adjust("black", -1)

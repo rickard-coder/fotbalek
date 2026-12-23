@@ -13,6 +13,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 TEAMS = ("red", "black")
+WIN_BY = 2  # a game is won by 2 clear goals once a team reaches its target
 
 
 def other(team: str) -> str:
@@ -385,7 +386,8 @@ class Match:
         self.store.save_score(g)
         if self.clipper:
             self.clipper.request(eid, info.get("ball_lost_at", now), goal)
-        if g.score[team] >= g.target:
+        # Won by 2 clear goals, as in the match app: 10:9 plays on to 11:9 or 12:10.
+        if g.score[team] >= g.target and g.score[team] - g.score[other(team)] >= WIN_BY:
             self.end()
 
     # --- view -----------------------------------------------------------
