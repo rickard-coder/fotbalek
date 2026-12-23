@@ -807,7 +807,7 @@ describe("stale bracket order", () => {
 		})
 
 		const harmless = await send(`/api/matches/${group["Adam-Bára"]}`, "PATCH", {
-			scoreOrange: 9,
+			scoreOrange: 8,
 			version: 1,
 		})
 		const kept = await detailOf(id)

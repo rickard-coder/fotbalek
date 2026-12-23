@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { match, matchSegment } from "../db/schema"
-import { GOAL } from "../domain/game-rules"
+import { isWon } from "../domain/game-rules"
 import { playingTimeMs } from "../domain/playing-time"
 import { bumpVersion } from "../history/bump-version"
 import { describeMatch } from "../history/describe-match"
@@ -11,14 +11,10 @@ import { type MatchSnapshot, snapshotOf } from "../history/snapshots"
 import { Refusal } from "../refusal"
 import { lineupOf } from "./seats-of"
 
-type ScoreRow = { scoreBlue: number; scoreOrange: number }
 type FinishWonMatchParams = { db: Db; actor: Actor; id: string }
 type FinishedSnapshotParams = { snapshot: MatchSnapshot; now: number }
 
 const FINISH_ATTEMPTS = 3
-
-export const hasWinner = ({ scoreBlue, scoreOrange }: ScoreRow) =>
-	scoreBlue >= GOAL || scoreOrange >= GOAL
 
 const finishedSnapshot = ({ snapshot, now }: FinishedSnapshotParams) => {
 	const segments = snapshot.rows.matchSegment.map((segment) => ({
@@ -52,7 +48,7 @@ const tryFinish = async ({ db, actor, id }: FinishWonMatchParams) => {
 		!row ||
 		row.deletedAt !== null ||
 		row.status === "finished" ||
-		!hasWinner(row)
+		!isWon(row)
 	) {
 		return { settled: true, row }
 	}

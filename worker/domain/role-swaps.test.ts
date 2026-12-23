@@ -122,6 +122,31 @@ describe("checkRoleSwaps", () => {
 		).toEqual({ ok: false, message: NOT_THERE })
 	})
 
+	it("takes a swap in the overtime of a 12:10, never at a score that ended it", () => {
+		const atScore = (swap: RoleSwap) =>
+			checkRoleSwaps({
+				seats: [...PAIRS],
+				scoreBlue: 12,
+				scoreOrange: 10,
+				swaps: [swap],
+			})
+
+		for (const swap of [
+			{ side: "blue", scoreBlue: 10, scoreOrange: 9 },
+			{ side: "blue", scoreBlue: 10, scoreOrange: 10 },
+			{ side: "orange", scoreBlue: 11, scoreOrange: 10 },
+		] as const) {
+			expect(atScore(swap)).toEqual({ ok: true })
+		}
+		for (const swap of [
+			{ side: "blue", scoreBlue: 10, scoreOrange: 8 },
+			{ side: "blue", scoreBlue: 11, scoreOrange: 9 },
+			{ side: "blue", scoreBlue: 12, scoreOrange: 10 },
+		] as const) {
+			expect(atScore(swap)).toEqual({ ok: false, message: NOT_THERE })
+		}
+	})
+
 	it("refuses the same side swapping twice at one score", () => {
 		expect(
 			checkRoleSwaps({
@@ -205,6 +230,16 @@ describe("normaliseRoleSwaps", () => {
 				scoreOrange: 5,
 			}),
 		).toEqual([swap("blue", 4, 4)])
+	})
+
+	it("keeps a swap at 10:10 of an overtime, and drops one at a won score", () => {
+		expect(
+			normaliseRoleSwaps({
+				swaps: [swap("blue", 10, 10), swap("orange", 10, 8)],
+				scoreBlue: 12,
+				scoreOrange: 10,
+			}),
+		).toEqual([swap("blue", 10, 10)])
 	})
 
 	it("pulls swaps down to a lower score first, so ones that meet there cancel", () => {

@@ -8,6 +8,7 @@ import {
 	pairSides,
 	pairSwaps,
 	sameSwaps,
+	swapTop,
 } from "./role-swaps"
 
 const seat = (id: string) => ({ id, name: id.toUpperCase() })
@@ -175,5 +176,42 @@ describe("nextSwapScore", () => {
 				scoreOrange: 3,
 			}),
 		).toEqual({ scoreBlue: 9, scoreOrange: 3 })
+	})
+
+	it("starts halfway through an overtime and moves on to a score still in play", () => {
+		expect(
+			nextSwapScore({
+				side: "blue",
+				swaps: [],
+				scoreBlue: 12,
+				scoreOrange: 10,
+			}),
+		).toEqual({ scoreBlue: 6, scoreOrange: 5 })
+		// 16:14 of a 30:28 had ended the match, so the later swap goes to 15:15.
+		expect(
+			nextSwapScore({
+				side: "blue",
+				swaps: [swap("blue", 15, 14)],
+				scoreBlue: 30,
+				scoreOrange: 28,
+			}),
+		).toEqual({ scoreBlue: 15, scoreOrange: 15 })
+	})
+})
+
+describe("swapTop", () => {
+	it("keeps each side below the winner's final score", () => {
+		expect(swapTop({ scoreBlue: 10, scoreOrange: 3 })).toEqual({
+			scoreBlue: 9,
+			scoreOrange: 3,
+		})
+		expect(swapTop({ scoreBlue: 12, scoreOrange: 10 })).toEqual({
+			scoreBlue: 11,
+			scoreOrange: 10,
+		})
+		expect(swapTop({ scoreBlue: 0, scoreOrange: 0 })).toEqual({
+			scoreBlue: 0,
+			scoreOrange: 0,
+		})
 	})
 })

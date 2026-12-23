@@ -660,7 +660,7 @@ describe("monthly table", () => {
 			blue: [ids[blue]],
 			orange: [ids[orange]],
 			scoreBlue: 10,
-			scoreOrange: 9,
+			scoreOrange: 8,
 			playedAt,
 		})
 
@@ -677,9 +677,11 @@ describe("monthly table", () => {
 			ids[name] = (await send("/api/players", "POST", { name })).id
 		}
 		since = Date.now() + MINUTE_MS
-		// Last month: Radim and Vilém play, then sit this one out.
+		// Last month: Radim and Vilém play, then sit this one out; Hugo beats
+		// Vilém, so he starts this month a little above Quido.
 		await oneOnOne("Radim", "Vilém", since - 1_000)
-		// Quido wins twice by a goal, Prokop once by three.
+		await oneOnOne("Hugo", "Vilém", since - 500)
+		// Quido wins twice by 2, Prokop once by 8.
 		await oneOnOne("Quido", "Chrudoš", since)
 		await oneOnOne("Quido", "Hugo", since + 1_000)
 		await send("/api/matches", "POST", {
@@ -687,7 +689,7 @@ describe("monthly table", () => {
 			blue: [ids.Prokop],
 			orange: [ids.Tobiáš],
 			scoreBlue: 10,
-			scoreOrange: 7,
+			scoreOrange: 2,
 			playedAt: since + 2_000,
 		})
 	})
@@ -702,17 +704,17 @@ describe("monthly table", () => {
 			]),
 		)
 		expect(matchCount).toBe(3)
-		// Quido's 11.09 + 10.74 and Prokop's 22.18 both show as 22; the tie
-		// goes to more wins. Hugo and Chrudoš tie on -11 and on wins, so the
-		// Czech alphabet decides: H comes before Ch.
+		// Quido's 17.58 + 17.53 and Prokop's 35.16 both show as 35; the tie
+		// goes to more wins. Hugo and Chrudoš tie on -18 and on wins this
+		// month, so the Czech alphabet decides: H comes before Ch.
 		expect(rows).toEqual(
 			(
 				[
-					["Quido", 22, 2, 0],
-					["Prokop", 22, 1, 0],
-					["Hugo", -11, 0, 1],
-					["Chrudoš", -11, 0, 1],
-					["Tobiáš", -22, 0, 1],
+					["Quido", 35, 2, 0],
+					["Prokop", 35, 1, 0],
+					["Hugo", -18, 0, 1],
+					["Chrudoš", -18, 0, 1],
+					["Tobiáš", -35, 0, 1],
 				] as const
 			).map(([name, gain, won, lost], index) => ({
 				rank: index + 1,

@@ -2,7 +2,7 @@ import { Minus, Plus } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { GOAL } from "../../../worker/domain/game-rules"
+import { MAX_SCORE } from "../../../worker/domain/game-rules"
 import { parseScore } from "./parse-score"
 
 const NUMBER_CLASS = "w-10 text-center font-mono text-3xl font-bold"
@@ -14,7 +14,7 @@ type ScoreInputProps = {
 	onChange: (value: number) => void
 }
 
-// The score as a field to type into; anything but 0–10 goes back to the last
+// The score as a field to type into; anything but 0–99 goes back to the last
 // valid score when the field is left.
 const ScoreInput = ({ value, label, className, onChange }: ScoreInputProps) => {
 	// What is being typed; null shows the score itself.
@@ -117,7 +117,7 @@ export const ScoreStepper = ({ side, score, onChange }: ScoreStepperProps) => {
 	return (
 		<GoalButtons
 			value={score}
-			max={GOAL}
+			max={MAX_SCORE}
 			label={`gól: ${team}`}
 			inputLabel={`Skóre: ${team}`}
 			className={side === "blue" ? "text-team-blue" : "text-team-orange"}

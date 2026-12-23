@@ -129,7 +129,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		},
 	})
 
-	const check = checkFinalScore({ scoreBlue, scoreOrange })
+	const check = checkFinalScore({ scoreBlue, scoreOrange, stored: match })
 	const swapsCheck = checkFormSwaps({
 		blue,
 		orange,

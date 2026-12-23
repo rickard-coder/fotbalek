@@ -41,7 +41,8 @@ export const computeRatings = ({ matches }: ComputeRatingsParams) => {
 				: [match.orange, match.blue]
 		const expected =
 			1 / (1 + 10 ** ((teamRating(losers) - teamRating(winners)) / 400))
-		// A bigger win moves more: 10:9 gives ×0.69, 10:5 ×1.79, 10:0 ×2.40.
+		// A bigger win moves more: by 2 (10:8, 12:10) gives ×1.10, 10:5 ×1.79,
+		// 10:0 ×2.40; a 10:9 from before the win-by-2 rule ×0.69.
 		const margin = Math.log(Math.abs(match.scoreBlue - match.scoreOrange) + 1)
 		const delta = K * margin * (1 - expected)
 		const matchDeltas = new Map([

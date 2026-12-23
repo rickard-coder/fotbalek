@@ -7,11 +7,11 @@ import {
 	player,
 	tournament,
 } from "../db/schema"
+import { isWon } from "../domain/game-rules"
 import { playingTimeMs } from "../domain/playing-time"
 import { currentRole, type Side } from "../domain/positions"
 import { Refusal } from "../refusal"
 import { finishStuckMatches } from "./finish-stuck-matches"
-import { hasWinner } from "./finish-won-match"
 import { MATCH_MISSING } from "./get-finished-match"
 import { loadRanking } from "./list-leaderboard"
 import { playerRatingChanges } from "./rating-changes"
@@ -125,7 +125,7 @@ const loadSettled = async (params: LoadLiveParams) => {
 	const { db } = params
 	const loaded = await loadLive(params)
 	const stuck = loaded
-		.filter((live) => live.status !== "finished" && hasWinner(live))
+		.filter((live) => live.status !== "finished" && isWon(live))
 		.map((live) => live.id)
 	if (stuck.length === 0) return loaded
 	await finishStuckMatches({ db, ids: stuck })

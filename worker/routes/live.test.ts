@@ -363,33 +363,46 @@ describe("goal", () => {
 		expect(await listed.json()).toMatchObject({ scoreBlue: 10, scoreOrange: 7 })
 	})
 
-	it("lets exactly one of two goals at 9:9 finish the match", async () => {
-		for (const sides of [
-			["blue", "blue"],
-			["blue", "blue"],
-			["blue", "blue"],
-			["blue", "orange"],
-			["orange", "blue"],
-		] as const) {
+	it("lets exactly one of two goals of the side leading 10:9 finish the match", async () => {
+		for (const side of ["blue", "blue", "blue", "orange", "orange"] as const) {
 			const id = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
-			await setScore(id, 9, 9)
+			const leading = side === "blue"
+			await setScore(id, leading ? 10 : 9, leading ? 9 : 10)
 
-			const responses = await Promise.all(sides.map((side) => goal(id, side)))
+			const responses = await Promise.all([goal(id, side), goal(id, side)])
 
 			const statuses = responses.map((response) => response.status)
 			expect(statuses.toSorted()).toEqual([200, 409])
 			const refused = responses.find((response) => response.status === 409)!
 			expect(await refused.json()).toEqual({ message: OVER })
-			const row = (await matchRow(id))!
-			const winner = sides[statuses.indexOf(200)]
-			expect(row).toMatchObject({
+			expect(await matchRow(id)).toMatchObject({
 				status: "finished",
-				scoreBlue: winner === "blue" ? 10 : 9,
-				scoreOrange: winner === "orange" ? 10 : 9,
+				scoreBlue: leading ? 11 : 9,
+				scoreOrange: leading ? 9 : 11,
+				goalLog: expect.toSatisfy((log: unknown[]) => log.length === 20),
 			})
-			expect(row.goalLog).toHaveLength(19)
 			expect(await changesOf(id)).toMatchObject([{ action: "create" }])
 		}
+	})
+
+	it("plays on at 10:9 and finishes once a side leads by 2", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 9, 9)
+
+		for (const side of ["blue", "orange", "blue", "orange", "blue"] as const) {
+			const response = await goal(id, side)
+			expect(await response.json()).toMatchObject({ status: "live" })
+		}
+		const response = await goal(id, "blue")
+
+		expect(await response.json()).toMatchObject({
+			status: "finished",
+			scoreBlue: 13,
+			scoreOrange: 11,
+		})
+		expect(await changesOf(id)).toMatchObject([
+			{ summary: "Zapsán zápas Tereza 13:11 Ondra" },
+		])
 	})
 
 	it("refuses a goal once the match is over", async () => {
@@ -772,6 +785,23 @@ describe("a match stuck at 10", () => {
 		}
 	})
 
+	it("is not one at 10:9, which plays on", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 10, 9)
+
+		await worker.scheduled(
+			createScheduledController({
+				cron: "*/5 * * * *",
+				scheduledTime: Date.now(),
+			}),
+			env,
+		)
+		const response = await apiRequest({ path: `/api/live/${id}` })
+
+		expect(await response.json()).toMatchObject({ status: "live" })
+		expect(await changesOf(id)).toEqual([])
+	})
+
 	it("is finished by the cron when nobody looks at it", async () => {
 		const id = await stuck("paused")
 
@@ -1148,6 +1178,18 @@ describe("swap roles", () => {
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({ message: OVER })
 		expect(await matchRow(id)).toMatchObject({ roleSwaps: [] })
+	})
+
+	it("swaps at 10:10, which an overtime plays on from", async () => {
+		const id = await startedTwoOnTwo()
+		await setScore(id, 10, 10)
+
+		const response = await swap(id, "blue")
+
+		expect(response.status).toBe(200)
+		expect(await matchRow(id)).toMatchObject({
+			roleSwaps: [{ side: "blue", scoreBlue: 10, scoreOrange: 10 }],
+		})
 	})
 
 	it("pulls swap points down when a goal is undone", async () => {

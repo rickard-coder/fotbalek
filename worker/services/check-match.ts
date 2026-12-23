@@ -16,10 +16,7 @@ type CheckSeatsParams = {
 	orange: string[]
 	keepHidden?: string[]
 }
-type CheckMatchParams = CheckSeatsParams & {
-	scoreBlue: number
-	scoreOrange: number
-}
+type CheckMatchParams = CheckSeatsParams & Parameters<typeof checkFinalScore>[0]
 type CheckSwapsParams = Parameters<typeof checkRoleSwaps>[0]
 
 export const checkSeats = async ({
@@ -51,9 +48,10 @@ export const checkSeats = async ({
 export const checkMatch = async ({
 	scoreBlue,
 	scoreOrange,
+	stored,
 	...seats
 }: CheckMatchParams) => {
-	const score = checkFinalScore({ scoreBlue, scoreOrange })
+	const score = checkFinalScore({ scoreBlue, scoreOrange, stored })
 	if (!score.ok) throw new Refusal(400, score.message)
 	await checkSeats(seats)
 }

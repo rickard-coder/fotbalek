@@ -147,15 +147,15 @@ describe("the last match on the home page", () => {
 		const { ratingChange } = (await lastMatch())!
 
 		await send(`/api/matches/${doubles}`, "PATCH", {
-			scoreBlue: 9,
+			scoreBlue: 8,
 			version: 1,
 		})
 
 		const edited = (await lastMatch())!
-		expect(edited.scoreBlue).toBe(9)
+		expect(edited.scoreBlue).toBe(8)
 		expect(edited.ratingChange).toEqual({
-			blue: -Math.round(16 * Math.log(2)),
-			orange: Math.round(16 * Math.log(2)),
+			blue: -Math.round(16 * Math.log(3)),
+			orange: Math.round(16 * Math.log(3)),
 		})
 		expect(edited.ratingChange).not.toEqual(ratingChange)
 	})

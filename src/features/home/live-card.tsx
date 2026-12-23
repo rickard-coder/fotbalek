@@ -42,7 +42,7 @@ export const LiveCard = ({ match }: LiveCardProps) => (
 		<div className="mb-1.5 flex items-center justify-between">
 			<span className="inline-flex items-center gap-1.5 text-xs font-medium text-live-foreground">
 				<span className="size-[7px] rounded-full bg-live" />
-				Probíhá · {modeLabel(match.mode)} · do 10
+				Probíhá · {modeLabel(match.mode)} · do 10, o 2 góly
 			</span>
 			<span className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground">
 				Otevřít

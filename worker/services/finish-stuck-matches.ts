@@ -1,9 +1,9 @@
-import { and, gte, inArray, isNull, or } from "drizzle-orm"
+import { and, inArray, isNull } from "drizzle-orm"
 import type { Db } from "../db/get-db"
 import { match } from "../db/schema"
-import { GOAL } from "../domain/game-rules"
 import { Refusal } from "../refusal"
 import { finishWonMatch } from "./finish-won-match"
+import { isWonSql } from "./is-won-sql"
 
 type FinishStuckMatchesParams = { db: Db; ids?: string[] }
 
@@ -20,7 +20,7 @@ export const finishStuckMatches = async ({
 			and(
 				inArray(match.status, ["live", "paused"]),
 				isNull(match.deletedAt),
-				or(gte(match.scoreBlue, GOAL), gte(match.scoreOrange, GOAL)),
+				isWonSql(),
 				ids === undefined ? undefined : inArray(match.id, ids),
 			),
 		)

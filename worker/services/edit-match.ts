@@ -87,6 +87,7 @@ export const editMatch = async (params: EditMatchParams) => {
 		blue,
 		orange,
 		keepHidden: [...seated.blue, ...seated.orange],
+		stored: row,
 	})
 	// A side left out keeps its stored seats, so a match from before positions
 	// does not get them guessed from its seat order.

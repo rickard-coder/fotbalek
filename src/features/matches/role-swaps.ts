@@ -1,4 +1,4 @@
-import { GOAL } from "../../../worker/domain/game-rules"
+import { isWon } from "../../../worker/domain/game-rules"
 import {
 	ROLES,
 	type RoleSwap,
@@ -83,9 +83,22 @@ type NextSwapScoreParams = {
 	scoreOrange: number
 }
 
+type Score = { scoreBlue: number; scoreOrange: number }
+
+// The most goals each side can have at a swap: its final score, and below the
+// winner's, as the winning goal ends the match. Past 10 a few of these scores
+// had already ended it (11:9 of a 12:10); checkRoleSwaps refuses those.
+export const swapTop = ({ scoreBlue, scoreOrange }: Score) => {
+	const belowWinner = Math.max(scoreBlue, scoreOrange, 1) - 1
+	return {
+		scoreBlue: Math.min(scoreBlue, belowWinner),
+		scoreOrange: Math.min(scoreOrange, belowWinner),
+	}
+}
+
 // A new swap starts halfway through the match, but never before the last one.
 // Where the same pair already swapped at that score, it starts one goal later,
-// given to the side with more goals still to come; a swap stays below 10.
+// given to the side with more goals still to come, at a score still in play.
 export const nextSwapScore = ({
 	side,
 	swaps,
@@ -93,16 +106,15 @@ export const nextSwapScore = ({
 	scoreOrange,
 }: NextSwapScoreParams) => {
 	const last = inPlayOrder(swaps).at(-1)
-	const topBlue = Math.min(scoreBlue, GOAL - 1)
-	const topOrange = Math.min(scoreOrange, GOAL - 1)
+	const top = swapTop({ scoreBlue, scoreOrange })
 	const start = {
 		scoreBlue: Math.min(
 			Math.max(last?.scoreBlue ?? 0, Math.floor(scoreBlue / 2)),
-			topBlue,
+			top.scoreBlue,
 		),
 		scoreOrange: Math.min(
 			Math.max(last?.scoreOrange ?? 0, Math.floor(scoreOrange / 2)),
-			topOrange,
+			top.scoreOrange,
 		),
 	}
 	const taken = swaps.some(
@@ -111,10 +123,18 @@ export const nextSwapScore = ({
 			swap.scoreBlue === start.scoreBlue &&
 			swap.scoreOrange === start.scoreOrange,
 	)
-	const roomBlue = topBlue - start.scoreBlue
-	const roomOrange = topOrange - start.scoreOrange
-	if (!taken || (roomBlue <= 0 && roomOrange <= 0)) return start
-	return roomBlue >= roomOrange
-		? { ...start, scoreBlue: start.scoreBlue + 1 }
-		: { ...start, scoreOrange: start.scoreOrange + 1 }
+	if (!taken) return start
+	const later = [
+		{
+			room: top.scoreBlue - start.scoreBlue,
+			score: { ...start, scoreBlue: start.scoreBlue + 1 },
+		},
+		{
+			room: top.scoreOrange - start.scoreOrange,
+			score: { ...start, scoreOrange: start.scoreOrange + 1 },
+		},
+	].toSorted((left, right) => right.room - left.room)
+	return (
+		later.find(({ room, score }) => room > 0 && !isWon(score))?.score ?? start
+	)
 }

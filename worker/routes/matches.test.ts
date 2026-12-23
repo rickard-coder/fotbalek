@@ -23,6 +23,7 @@ import {
 	DURATION_TOO_LONG,
 	EARLIEST_PLAYED_AT,
 } from "../domain/played-at"
+import { MAX_ROLE_SWAPS } from "../domain/role-swaps"
 
 type Side = "blue" | "orange"
 type Seat = { id: string; name: string; role: "defense" | "attack" | null }
@@ -176,17 +177,33 @@ describe("record", () => {
 		expect(response.status).toBe(401)
 	})
 
-	it("refuses 10:10 with the to-10 message", async () => {
-		const response = await recordMatch({
+	it("refuses 10:9 and 10:10, as a match is won by 2 goals", async () => {
+		for (const scoreOrange of [9, 10]) {
+			const response = await recordMatch({
+				blue: [ids.Tereza!],
+				orange: [ids.Ondra!],
+				scoreBlue: 10,
+				scoreOrange,
+			})
+
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({
+				message: "Vyhrát se musí o 2 góly.",
+			})
+		}
+	})
+
+	it("records an overtime past 10, won by 2", async () => {
+		const id = await recorded({
 			blue: [ids.Tereza!],
 			orange: [ids.Ondra!],
-			scoreBlue: 10,
-			scoreOrange: 10,
+			scoreBlue: 28,
+			scoreOrange: 30,
 		})
 
-		expect(response.status).toBe(400)
-		expect(await response.json()).toEqual({
-			message: "Oba týmy nemůžou mít 10.",
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			scoreBlue: 28,
+			scoreOrange: 30,
 		})
 	})
 
@@ -607,14 +624,28 @@ describe("edit", () => {
 		})
 	})
 
-	it("checks the edited score against the to-10 rule", async () => {
+	it("checks the edited score against the win-by-2 rule", async () => {
 		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
 
-		const response = await editMatch(id, { scoreOrange: 10, version: 1 })
+		const response = await editMatch(id, { scoreOrange: 9, version: 1 })
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "Oba týmy nemůžou mít 10.",
+			message: "Vyhrát se musí o 2 góly.",
+		})
+	})
+
+	it("keeps a 10:9 from before the win-by-2 rule when an edit leaves the score alone", async () => {
+		const id = await recorded({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await db.update(match).set({ scoreOrange: 9 }).where(eq(match.id, id))
+
+		const response = await editMatch(id, { durationMinutes: 6, version: 1 })
+
+		expect(response.status).toBe(200)
+		expect(await (await getMatch(id)).json()).toMatchObject({
+			scoreBlue: 10,
+			scoreOrange: 9,
+			durationMs: 360_000,
 		})
 	})
 
@@ -1179,11 +1210,14 @@ describe("positions", () => {
 	})
 
 	it("refuses more swaps than a match can hold", async () => {
-		const roleSwaps = Array.from({ length: 41 }, (_, index) => ({
-			side: index % 2 === 0 ? ("blue" as const) : ("orange" as const),
-			scoreBlue: Math.min(index, 9),
-			scoreOrange: 0,
-		}))
+		const roleSwaps = Array.from(
+			{ length: MAX_ROLE_SWAPS + 1 },
+			(_, index) => ({
+				side: index % 2 === 0 ? ("blue" as const) : ("orange" as const),
+				scoreBlue: Math.min(index, 9),
+				scoreOrange: 0,
+			}),
+		)
 
 		const response = await recordMatch({
 			blue: [ids.Tereza!, ids.Filip!],
@@ -1570,14 +1604,14 @@ describe("ELO change", () => {
 		const secondBefore = (await rated(second)).ratingChange
 
 		const response = await editMatch(first, {
-			scoreOrange: 9,
+			scoreOrange: 8,
 			version: (await rated(first)).version,
 		})
 
 		expect(response.status).toBe(200)
 		expect((await rated(first)).ratingChange).toEqual({
-			blue: Math.round(16 * Math.log(2)),
-			orange: -Math.round(16 * Math.log(2)),
+			blue: Math.round(16 * Math.log(3)),
+			orange: -Math.round(16 * Math.log(3)),
 		})
 		const secondAfter = (await rated(second)).ratingChange
 		expect(secondAfter).not.toEqual(secondBefore)

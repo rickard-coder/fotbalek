@@ -2,8 +2,8 @@ import { X } from "lucide-react"
 import { useId } from "react"
 import { Button } from "@/components/ui/button"
 import { formatScore } from "@/lib/format"
-import { GOAL } from "../../../worker/domain/game-rules"
 import type { RoleSwap } from "../../../worker/domain/positions"
+import { swapTop } from "./role-swaps"
 import { GoalButtons } from "./score-stepper"
 
 type RoleSwapRowProps = {
@@ -23,8 +23,8 @@ export const RoleSwapRow = ({
 }: RoleSwapRowProps) => {
 	const titleId = useId()
 	const score = formatScore(swap.scoreBlue, swap.scoreOrange)
-	// A swap happens during play, so neither side has its 10 yet.
-	const maxOf = (final: number) => Math.min(final, GOAL - 1)
+	// A swap happens during play, so before the winning goal.
+	const top = swapTop({ scoreBlue, scoreOrange })
 
 	return (
 		<fieldset
@@ -50,7 +50,7 @@ export const RoleSwapRow = ({
 			<div className="flex items-center justify-between gap-2">
 				<GoalButtons
 					value={swap.scoreBlue}
-					max={maxOf(scoreBlue)}
+					max={top.scoreBlue}
 					label="gól při prohození: Modří"
 					className="w-6 text-xl text-team-blue"
 					compact
@@ -61,7 +61,7 @@ export const RoleSwapRow = ({
 				</span>
 				<GoalButtons
 					value={swap.scoreOrange}
-					max={maxOf(scoreOrange)}
+					max={top.scoreOrange}
 					label="gól při prohození: Oranžoví"
 					className="w-6 text-xl text-team-orange"
 					compact

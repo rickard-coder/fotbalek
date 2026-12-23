@@ -1,44 +1,77 @@
 import { describe, expect, it } from "vitest"
-import { checkFinalScore, checkLineup, GOAL } from "./game-rules"
+import { checkFinalScore, checkLineup, GOAL, isWon, WIN_BY } from "./game-rules"
 
 describe("checkFinalScore", () => {
-	it("plays to 10", () => {
+	it("plays to 10, won by 2 clear goals", () => {
 		expect(GOAL).toBe(10)
+		expect(WIN_BY).toBe(2)
 	})
 
-	it("names blue the winner of 10:7", () => {
-		expect(checkFinalScore({ scoreBlue: 10, scoreOrange: 7 })).toEqual({
+	it.each([
+		[10, 7, "blue"],
+		[3, 10, "orange"],
+		[10, 8, "blue"],
+		[11, 9, "blue"],
+		[10, 12, "orange"],
+		[30, 28, "blue"],
+		[99, 97, "blue"],
+	] as const)("names the winner of %i:%i", (scoreBlue, scoreOrange, winner) => {
+		expect(checkFinalScore({ scoreBlue, scoreOrange })).toEqual({
 			ok: true,
-			winner: "blue",
+			winner,
 		})
 	})
 
-	it("names orange the winner of 3:10", () => {
-		expect(checkFinalScore({ scoreBlue: 3, scoreOrange: 10 })).toEqual({
-			ok: true,
-			winner: "orange",
-		})
-	})
-
-	it("refuses a draw at 10:10", () => {
-		expect(checkFinalScore({ scoreBlue: 10, scoreOrange: 10 })).toEqual({
+	it.each([
+		[10, 9],
+		[10, 10],
+		[11, 10],
+		[29, 30],
+	])("refuses %i:%i, which nobody won by 2", (scoreBlue, scoreOrange) => {
+		expect(checkFinalScore({ scoreBlue, scoreOrange })).toEqual({
 			ok: false,
-			message: "Oba týmy nemůžou mít 10.",
+			message: "Vyhrát se musí o 2 góly.",
 		})
 	})
+
+	it.each([
+		[11, 8],
+		[13, 10],
+		[4, 12],
+	])(
+		"refuses %i:%i, played on past the winning goal",
+		(scoreBlue, scoreOrange) => {
+			expect(checkFinalScore({ scoreBlue, scoreOrange })).toEqual({
+				ok: false,
+				message:
+					"Nad 10 se končí, jakmile jeden tým vede o 2 góly, třeba 12:10.",
+			})
+		},
+	)
 
 	it("refuses a score where nobody reached 10", () => {
 		expect(checkFinalScore({ scoreBlue: 8, scoreOrange: 6 })).toEqual({
 			ok: false,
-			message: "Hraje se do 10, jeden tým musí mít 10.",
+			message: "Hraje se do 10, vítěz musí mít aspoň 10.",
 		})
 	})
 
-	it("refuses a score over 10", () => {
-		expect(checkFinalScore({ scoreBlue: 11, scoreOrange: 9 })).toEqual({
+	it("refuses a score over 99", () => {
+		expect(checkFinalScore({ scoreBlue: 100, scoreOrange: 98 })).toEqual({
 			ok: false,
-			message: "Skóre může být nejvýš 10.",
+			message: "Skóre může být nejvýš 99.",
 		})
+	})
+
+	it("lets an edit keep a 10:9 stored before the win-by-2 rule, but not type one", () => {
+		const stored = { scoreBlue: 10, scoreOrange: 9 }
+		expect(checkFinalScore({ ...stored, stored })).toEqual({
+			ok: true,
+			winner: "blue",
+		})
+		expect(
+			checkFinalScore({ scoreBlue: 9, scoreOrange: 10, stored }),
+		).toMatchObject({ ok: false })
 	})
 
 	it("refuses a negative score", () => {
@@ -46,6 +79,22 @@ describe("checkFinalScore", () => {
 			ok: false,
 			message: "Skóre nemůže být záporné.",
 		})
+	})
+})
+
+describe("isWon", () => {
+	it.each([
+		[10, 8, true],
+		[8, 10, true],
+		[12, 10, true],
+		[10, 0, true],
+		[10, 9, false],
+		[10, 10, false],
+		[11, 10, false],
+		[9, 0, false],
+		[0, 0, false],
+	])("%i:%i is won: %s", (scoreBlue, scoreOrange, won) => {
+		expect(isWon({ scoreBlue, scoreOrange })).toBe(won)
 	})
 })
 

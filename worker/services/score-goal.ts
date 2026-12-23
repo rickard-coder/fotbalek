@@ -1,13 +1,14 @@
-import { and, eq, isNull, lt, sql } from "drizzle-orm"
+import { and, eq, isNull, not, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { match } from "../db/schema"
-import { GOAL } from "../domain/game-rules"
+import { isWon } from "../domain/game-rules"
 import type { Actor } from "../history/record-change"
 import { STALE_VERSION } from "../history/refuse-conflict"
 import { Refusal } from "../refusal"
 import { checkLiveStatus } from "./check-live-status"
-import { finishWonMatch, hasWinner } from "./finish-won-match"
+import { finishWonMatch } from "./finish-won-match"
+import { isWonSql } from "./is-won-sql"
 import { getLiveMatch } from "./list-live-matches"
 
 export const scoreGoalInput = z.object({ side: z.enum(["blue", "orange"]) })
@@ -47,12 +48,11 @@ export const scoreGoal = async (params: ScoreGoalParams) => {
 				eq(match.id, id),
 				eq(match.status, "live"),
 				isNull(match.deletedAt),
-				lt(match.scoreBlue, GOAL),
-				lt(match.scoreOrange, GOAL),
+				not(isWonSql()),
 			),
 		)
 		.returning({ scoreBlue: match.scoreBlue, scoreOrange: match.scoreOrange })
 	if (!scored) return refuseGoal({ db, actor, id })
-	if (hasWinner(scored)) await finishWonMatch({ db, actor, id })
+	if (isWon(scored)) await finishWonMatch({ db, actor, id })
 	return getLiveMatch({ db, id, viewerId: actor.id })
 }

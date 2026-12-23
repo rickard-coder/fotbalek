@@ -19,25 +19,54 @@ const LINEUPS = {
 
 export const refuse = (message: string) => ({ ok: false, message }) as const
 
-type CheckFinalScoreParams = { scoreBlue: number; scoreOrange: number }
+type Score = { scoreBlue: number; scoreOrange: number }
+
+// First to 10, but only by 2 clear goals: 10:9 plays on, to 11:9 or 12:10.
+export const WIN_BY = 2
+// Past 10 a match runs until one side leads by 2; this only stops a typo.
+export const MAX_SCORE = 99
+
+// Whether the match is over at this score: no goal is played after it.
+export const isWon = ({ scoreBlue, scoreOrange }: Score) =>
+	Math.max(scoreBlue, scoreOrange) >= GOAL &&
+	Math.abs(scoreBlue - scoreOrange) >= WIN_BY
+
+type CheckFinalScoreParams = Score & {
+	// The score already stored: an edit that keeps it is not checked again,
+	// so a 10:9 from before the win-by-2 rule stays as it was played.
+	stored?: Score
+}
 
 export const checkFinalScore = ({
 	scoreBlue,
 	scoreOrange,
+	stored,
 }: CheckFinalScoreParams) => {
+	const winner = scoreBlue > scoreOrange ? "blue" : "orange"
+	if (stored?.scoreBlue === scoreBlue && stored.scoreOrange === scoreOrange) {
+		return { ok: true, winner } as const
+	}
 	if (scoreBlue < 0 || scoreOrange < 0) {
 		return refuse("Skóre nemůže být záporné.")
 	}
-	if (scoreBlue > GOAL || scoreOrange > GOAL) {
-		return refuse("Skóre může být nejvýš 10.")
+	if (scoreBlue > MAX_SCORE || scoreOrange > MAX_SCORE) {
+		return refuse(`Skóre může být nejvýš ${MAX_SCORE}.`)
 	}
-	if (scoreBlue === GOAL && scoreOrange === GOAL) {
-		return refuse("Oba týmy nemůžou mít 10.")
+	const high = Math.max(scoreBlue, scoreOrange)
+	const lead = Math.abs(scoreBlue - scoreOrange)
+	if (high < GOAL) {
+		return refuse("Hraje se do 10, vítěz musí mít aspoň 10.")
 	}
-	if (scoreBlue !== GOAL && scoreOrange !== GOAL) {
-		return refuse("Hraje se do 10, jeden tým musí mít 10.")
+	if (lead < WIN_BY) {
+		return refuse("Vyhrát se musí o 2 góly.")
 	}
-	return { ok: true, winner: scoreBlue === GOAL ? "blue" : "orange" } as const
+	// The goal that made it won was the last one, so past 10 the lead is exactly 2.
+	if (high > GOAL && lead > WIN_BY) {
+		return refuse(
+			"Nad 10 se končí, jakmile jeden tým vede o 2 góly, třeba 12:10.",
+		)
+	}
+	return { ok: true, winner } as const
 }
 
 type CheckLineupParams = {

@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button"
 import type { LiveMatch } from "@/lib/api-types"
 import { positionLabel } from "@/lib/positions"
 import { cn } from "@/lib/utils"
+import { GOAL } from "../../../worker/domain/game-rules"
 
 type ScorePanelProps = {
 	side: "blue" | "orange"
@@ -13,8 +14,6 @@ type ScorePanelProps = {
 	onAdd: () => void
 	onRemove: () => void
 }
-
-const GOAL = 10
 
 export const ScorePanel = ({
 	side,
@@ -72,7 +71,7 @@ export const ScorePanel = ({
 			<div aria-hidden="true" className="grid grid-cols-10 gap-1">
 				{Array.from({ length: GOAL }, (_, index) => (
 					<span
-						// biome-ignore lint/suspicious/noArrayIndexKey: fixed ten pips
+						// biome-ignore lint/suspicious/noArrayIndexKey: fixed ten pips, all lit in an overtime
 						key={index}
 						className={cn(
 							"h-1.5 rounded-full bg-muted",

@@ -1,4 +1,4 @@
-import { GOAL, refuse } from "./game-rules"
+import { isWon, MAX_SCORE, refuse } from "./game-rules"
 import type { Role, RoleSwap, Side } from "./positions"
 
 type Seat = { side: Side; role: Role | null }
@@ -14,7 +14,7 @@ export const NO_ROLES = "Tenhle tým nemá pozice."
 const NOT_THERE = "Prohození pozic musí být při stavu, který v zápase nastal."
 
 // More than a match can hold: each side swaps at most once per score it passes.
-export const MAX_ROLE_SWAPS = 4 * GOAL
+export const MAX_ROLE_SWAPS = 4 * MAX_SCORE
 
 const swapKey = ({ side, scoreBlue, scoreOrange }: RoleSwap) =>
 	`${side}:${scoreBlue}:${scoreOrange}`
@@ -25,8 +25,8 @@ type NormaliseRoleSwapsParams = {
 	scoreOrange: number
 }
 
-// Swaps as the live match keeps them: pulled down to the score, none once a
-// side has its 10 (nothing is played after it), and two of one side at one
+// Swaps as the live match keeps them: pulled down to the score, none at a won
+// score (nothing is played after it), and two of one side at one
 // score cancel out, as swapping twice is no swap; of an odd number the last
 // one stays. The same rule as clampRoleSwaps, which does it in SQL.
 export const normaliseRoleSwaps = ({
@@ -40,7 +40,7 @@ export const normaliseRoleSwaps = ({
 			scoreBlue: Math.min(swap.scoreBlue, scoreBlue),
 			scoreOrange: Math.min(swap.scoreOrange, scoreOrange),
 		}))
-		.filter((swap) => swap.scoreBlue < GOAL && swap.scoreOrange < GOAL)
+		.filter((swap) => !isWon(swap))
 	const copies = new Map<string, number>()
 	const last = new Map<string, number>()
 	clamped.forEach((swap, index) => {
@@ -65,15 +65,14 @@ export const checkRoleSwaps = ({
 	let previous = { scoreBlue: 0, scoreOrange: 0 }
 	for (const swap of swaps) {
 		if (!hasRoles(swap.side)) return refuse(NO_ROLES)
-		// A swap happens during play: never past the final score, never once a
-		// side has its 10, and the same side swapping twice at one score is no swap.
+		// A swap happens during play: never past the final score, never at a won
+		// score, and the same side swapping twice at one score is no swap.
 		if (
 			swap.scoreBlue < 0 ||
 			swap.scoreOrange < 0 ||
 			swap.scoreBlue > scoreBlue ||
 			swap.scoreOrange > scoreOrange ||
-			swap.scoreBlue >= GOAL ||
-			swap.scoreOrange >= GOAL ||
+			isWon(swap) ||
 			seen.has(swapKey(swap))
 		) {
 			return refuse(NOT_THERE)

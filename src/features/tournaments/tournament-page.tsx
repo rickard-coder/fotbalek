@@ -80,7 +80,7 @@ const TournamentLoaded = ({ detail }: TournamentLoadedProps) => {
 							{unit ? "2 na 2" : "1 na 1"}
 						</Badge>
 						<Badge variant="outline" className="rounded-md">
-							do 10 gólů
+							do 10, o 2 góly
 						</Badge>
 						{tournament.finished && (
 							<Badge variant="secondary" className="rounded-md">
