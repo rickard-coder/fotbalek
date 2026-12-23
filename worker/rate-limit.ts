@@ -5,7 +5,7 @@ type RateLimitParams = {
 	binding: "AUTH_LIMITER" | "WRITE_LIMITER" | "REGISTER_LIMITER"
 }
 
-export const RATE_LIMITED = "Moc požadavků najednou, zkus to za chvíli."
+export const RATE_LIMITED = "Too many requests. Try again in a moment."
 
 const IPV6_GROUPS = 8
 

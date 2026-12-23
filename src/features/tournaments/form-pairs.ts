@@ -8,6 +8,19 @@ export const formPairs = <Item>({ items }: FormPairsParams<Item>) => {
 	return pairs
 }
 
+type PlaceParams<Item> = { places: (Item | null)[]; item: Item }
+
+// The partner stays, next to an empty place; a pair with nobody in it goes.
+export const leavePair = <Item>({ places, item }: PlaceParams<Item>) =>
+	formPairs({ items: places.map((held) => (held === item ? null : held)) })
+		.filter((pair) => pair.some((held) => held !== null))
+		.flat()
+
+export const takePlace = <Item>({ places, item }: PlaceParams<Item>) => {
+	const empty = places.indexOf(null)
+	return empty === -1 ? [...places, item] : places.with(empty, item)
+}
+
 type ShuffleParams<Item> = { items: Item[]; random?: () => number }
 
 export const shuffle = <Item>({

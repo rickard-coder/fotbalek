@@ -17,7 +17,7 @@ type PositionedNamesProps = {
 	seats: { id: string; name: string; role: Role | null }[]
 }
 
-// Like teamLabel, with a compact O / Ú after each player who has a position.
+// Like teamLabel, with a compact D / A after each player who has a position.
 export const PositionedNames = ({ seats }: PositionedNamesProps) =>
 	seats.map((seat, index) => (
 		<Fragment key={seat.id}>

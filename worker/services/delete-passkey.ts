@@ -14,5 +14,5 @@ export const deletePasskey = async ({
 		.delete(passkey)
 		.where(and(eq(passkey.id, id), eq(passkey.userId, userId)))
 		.returning({ id: passkey.id })
-	if (!deleted) throw new Refusal(404, "Passkey neexistuje.")
+	if (!deleted) throw new Refusal(404, "This passkey doesn't exist.")
 }

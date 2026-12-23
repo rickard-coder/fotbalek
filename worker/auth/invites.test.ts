@@ -90,7 +90,7 @@ describe("join invite", () => {
 		expect(await accountChanges(member.userId)).toContainEqual(
 			expect.objectContaining({
 				action: "invite",
-				summary: "Pozvánka vytvořena: Zvoucí",
+				summary: "Invite created: Zvoucí",
 				actorUserId: member.userId,
 			}),
 		)
@@ -101,7 +101,7 @@ describe("join invite", () => {
 
 		expect(response.status).toBe(401)
 		expect(await response.json()).toEqual({
-			message: "Pro tuhle akci se přihlas.",
+			message: "Sign in to do this.",
 		})
 	})
 
@@ -111,10 +111,11 @@ describe("join invite", () => {
 			method: "POST",
 			cookie: admin.cookie,
 		})
-		const { url } = await response.json<{ url: string }>()
+		const { url, id } = await response.json<{ url: string; id: string }>()
 		const token = inviteTokenOf(url)
 
 		expect(response.status).toBe(201)
+		expect(id).toBe(await hashInviteToken(token))
 		expect(url).toBe(`${env.APP_URL}/pozvanka/${token}`)
 		expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
 		const stored = await db.select({ id: invite.id }).from(invite)
@@ -152,12 +153,12 @@ describe("join invite", () => {
 		})
 		expect(second.status).toBe(410)
 		expect(await second.json()).toMatchObject({
-			message: "Pozvánka už byla použita.",
+			message: "This invite has already been used.",
 		})
 		expect(await accountChanges(kuba.id)).toEqual([
 			expect.objectContaining({
 				action: "join",
-				summary: "Nový účet: Kuba",
+				summary: "New account: Kuba",
 				actorUserId: kuba.id,
 				actorName: "Kuba",
 				before: null,
@@ -177,7 +178,7 @@ describe("join invite", () => {
 
 		expect(response.status).toBe(410)
 		expect(await response.json()).toMatchObject({
-			message: "Pozvánka vypršela.",
+			message: "This invite has expired.",
 		})
 	})
 
@@ -194,7 +195,7 @@ describe("join invite", () => {
 
 		expect(refused.status).toBe(409)
 		expect(await refused.json()).toMatchObject({
-			message: "Tento hráč už má účet.",
+			message: "This player already has an account.",
 		})
 		expect(retried.status).toBe(200)
 	})
@@ -207,7 +208,7 @@ describe("join invite", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toMatchObject({
-			message: "Hráč „Tereza“ už existuje.",
+			message: "The name Tereza is taken.",
 		})
 	})
 
@@ -252,7 +253,7 @@ describe("join invite", () => {
 		expect(responses.map((r) => r.status).toSorted()).toEqual([200, 409])
 		const lost = responses.findIndex((r) => r.status === 409)
 		expect(await responses[lost]!.json()).toMatchObject({
-			message: "Tento hráč už má účet.",
+			message: "This player already has an account.",
 		})
 		const retried = await redeem({
 			token: tokens[lost]!,
@@ -275,7 +276,7 @@ describe("join invite", () => {
 		expect(responses.map((r) => r.status).toSorted()).toEqual([200, 409])
 		const lost = responses.findIndex((r) => r.status === 409)
 		expect(await responses[lost]!.json()).toMatchObject({
-			message: expect.stringMatching(/^Hráč „[Ee]liška“ už existuje\.$/),
+			message: expect.stringMatching(/^The name [Ee]liška is taken\.$/),
 		})
 		const retried = await redeem({
 			token: tokens[lost]!,
@@ -405,7 +406,7 @@ describe("admin", () => {
 			expect.objectContaining({ action: "join" }),
 			expect.objectContaining({
 				action: "remove_access",
-				summary: "Odebrán přístup: Ondra",
+				summary: "Access removed: Ondra",
 				actorUserId: admin.userId,
 				actorName: "Admin",
 			}),
@@ -426,11 +427,11 @@ describe("admin", () => {
 
 		expect(recovery.status).toBe(410)
 		expect(await recovery.json()).toMatchObject({
-			message: "Pozvánka už byla použita.",
+			message: "This invite has already been used.",
 		})
 		expect(join.status).toBe(410)
 		expect(await join.json()).toMatchObject({
-			message: "Pozvánka už byla použita.",
+			message: "This invite has already been used.",
 		})
 	})
 
@@ -455,7 +456,10 @@ describe("admin", () => {
 		const response = await redeem({ token, newPlayerName: "Ignorováno" })
 		const again = await redeem({ token })
 
-		expect(await preview.json()).toEqual({ kind: "recovery" })
+		expect(await preview.json()).toEqual({
+			kind: "recovery",
+			accountName: "Lucie",
+		})
 		expect(response.status).toBe(200)
 		expect(await meOf(sessionCookieOf(response))).toEqual({
 			user: {
@@ -478,13 +482,13 @@ describe("admin", () => {
 			expect.objectContaining({ action: "remove_access" }),
 			expect.objectContaining({
 				action: "recovery_invite",
-				summary: "Obnova účtu odeslána: Lucie",
+				summary: "Recovery link created: Lucie",
 				actorUserId: admin.userId,
 				actorName: "Admin",
 			}),
 			expect.objectContaining({
 				action: "recovery",
-				summary: "Obnova účtu: Lucie",
+				summary: "Account restored: Lucie",
 				actorUserId: member.userId,
 				actorName: "Lucie",
 			}),
@@ -696,7 +700,7 @@ describe("open invites", () => {
 		expiresAt: number
 	}
 
-	const TOO_MANY = "Máš moc otevřených pozvánek. Nějakou nejdřív zruš."
+	const TOO_MANY = "You have too many open invites. Cancel one first."
 
 	const listOf = async (cookie: string) => {
 		const response = await apiRequest({ path: "/api/invites", cookie })
@@ -810,7 +814,8 @@ describe("open invites", () => {
 
 		expect(byOther.status).toBe(403)
 		expect(await byOther.json()).toEqual({
-			message: "Pozvánku může zrušit jen ten, kdo ji vytvořil, nebo správce.",
+			message:
+				"Only the person who made this invite or the admin can cancel it.",
 		})
 		expect(byOwner.status).toBe(200)
 		expect(byAdmin.status).toBe(200)

@@ -11,7 +11,7 @@ type SeatsOfParams = {
 
 const SIDES = ["blue", "orange"] as const
 
-// A pair in 2 na 2 / 2 na 1 comes as [Obrana, Útok]; a solo player covers every rod.
+// A pair in 2v2 / 2v1 comes as [Defense, Attack]; a solo player covers every rod.
 export const seatsOf = ({ matchId, mode, blue, orange }: SeatsOfParams) =>
 	SIDES.flatMap((side) => {
 		const team = side === "blue" ? blue : orange

@@ -53,7 +53,7 @@ export const slotsForMode = ({ mode, blue, orange }: SlotsForModeParams) => {
 
 export const emptySlots = (size: number) => resizeSlots({ slots: [], size })
 
-// Only a pair has positions: its first slot is Obrana, the second Útok.
+// Only a pair has positions: its first slot is Defense, the second Attack.
 export const hasPositions = (slots: Slots) => slots.length === 2
 
 export const swapPositions = (slots: Slots) => slots.toReversed()

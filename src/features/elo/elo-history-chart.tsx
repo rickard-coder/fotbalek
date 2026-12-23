@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { formatMoment } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 export type EloSeriesPoint = {
 	matchId: string
@@ -11,6 +12,8 @@ export type EloSeries = {
 	playerId: string
 	name: string
 	color: string
+	// Dashed once the colours start over, so no two lines look the same.
+	dashed: boolean
 	points: EloSeriesPoint[]
 }
 
@@ -27,7 +30,19 @@ export const SERIES_COLORS = [
 	"oklch(0.55 0.16 280)",
 ] as const
 
-type EloHistoryChartProps = { series: EloSeries[] }
+type SeriesLookParams = { index: number }
+
+export const seriesLook = ({ index }: SeriesLookParams) => ({
+	color: SERIES_COLORS[index % SERIES_COLORS.length]!,
+	dashed: index >= SERIES_COLORS.length,
+})
+
+type EloHistoryChartProps = {
+	series: EloSeries[]
+	// The player whose line stands out; null shows all of them alike.
+	picked: string | null
+	onPick: (playerId: string | null) => void
+}
 
 const LEFT = 38
 const RIGHT_PAD = 10
@@ -37,16 +52,10 @@ const BOTTOM = HEIGHT - 26
 const DEFAULT_WIDTH = 326
 const DAY_MS = 86_400_000
 
-const dayLabel = new Intl.DateTimeFormat("cs-CZ", {
+const fullDayLabel = new Intl.DateTimeFormat("en-GB", {
 	timeZone: "Europe/Prague",
 	day: "numeric",
-	month: "numeric",
-})
-
-const fullDayLabel = new Intl.DateTimeFormat("cs-CZ", {
-	timeZone: "Europe/Prague",
-	day: "numeric",
-	month: "numeric",
+	month: "short",
 	year: "numeric",
 })
 
@@ -63,7 +72,11 @@ const boundsOf = (series: EloSeries[]) => {
 	return { low, high }
 }
 
-export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
+export const EloHistoryChart = ({
+	series,
+	picked,
+	onPick,
+}: EloHistoryChartProps) => {
 	const box = useRef<HTMLDivElement>(null)
 	const [width, setWidth] = useState(DEFAULT_WIDTH)
 	useLayoutEffect(() => {
@@ -94,12 +107,17 @@ export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
 	const yOf = (rating: number) =>
 		BOTTOM - ((rating - low) / (high - low)) * (BOTTOM - TOP)
 	const grid = [high, (high + low) / 2, low]
+	// The picked line is drawn last, over the faded others.
+	const drawn = series.toSorted(
+		(left, right) =>
+			Number(left.playerId === picked) - Number(right.playerId === picked),
+	)
 
 	return (
 		<div ref={box} className="w-full">
 			<svg
 				role="img"
-				aria-label={`Vývoj ELO: ${series.map((line) => line.name).join(", ")}`}
+				aria-label={`ELO over time: ${series.map((line) => line.name).join(", ")}`}
 				width={width}
 				height={HEIGHT}
 				viewBox={`0 0 ${width} ${HEIGHT}`}
@@ -126,20 +144,24 @@ export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
 						</text>
 					</g>
 				))}
-				{series.map((line) => {
+				{drawn.map((line) => {
 					const points = line.points.map((point) => ({
 						...point,
 						x: xOf(point.playedAt),
 						y: yOf(point.rating),
 					}))
 					return (
-						<g key={line.playerId}>
+						<g
+							key={line.playerId}
+							opacity={picked === null || picked === line.playerId ? 1 : 0.15}
+						>
 							{points.length > 1 && (
 								<polyline
 									points={points.map(({ x, y }) => `${x},${y}`).join(" ")}
 									fill="none"
 									stroke={line.color}
-									strokeWidth="2"
+									strokeWidth={picked === line.playerId ? 3 : 2}
+									strokeDasharray={line.dashed ? "2 5" : undefined}
 									strokeLinejoin="round"
 									strokeLinecap="round"
 								/>
@@ -165,7 +187,7 @@ export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
 					fontSize="10"
 					fill="var(--muted-foreground)"
 				>
-					{formatMoment(dayLabel, firstAt)}
+					{formatMoment(fullDayLabel, firstAt)}
 				</text>
 				{!single && (
 					<text
@@ -175,23 +197,45 @@ export const EloHistoryChart = ({ series }: EloHistoryChartProps) => {
 						fontSize="10"
 						fill="var(--muted-foreground)"
 					>
-						{formatMoment(dayLabel, lastAt)}
+						{formatMoment(fullDayLabel, lastAt)}
 					</text>
 				)}
 			</svg>
-			<ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1.5">
+			<ul className="-mx-1.5 mt-1 flex flex-wrap">
 				{series.map((line) => (
-					<li
-						key={line.playerId}
-						className="flex items-center gap-1.5 text-xs text-muted-foreground"
-					>
-						<span
-							className="size-2 rounded-full"
-							style={{ backgroundColor: line.color }}
-							aria-hidden="true"
-						/>
-						<span className="text-foreground">{line.name}</span>
-						<span className="font-mono">{line.points.at(-1)?.rating}</span>
+					<li key={line.playerId} className="max-w-full">
+						<button
+							type="button"
+							aria-pressed={picked === line.playerId}
+							onClick={() =>
+								onPick(picked === line.playerId ? null : line.playerId)
+							}
+							className={cn(
+								"flex min-h-9 max-w-full items-center gap-1.5 rounded-md px-1.5 text-xs text-muted-foreground",
+								picked === line.playerId && "bg-muted",
+								picked !== null && picked !== line.playerId && "opacity-60",
+							)}
+						>
+							<svg
+								width="14"
+								height="8"
+								aria-hidden="true"
+								className="shrink-0"
+							>
+								<line
+									x1="1.5"
+									x2="12.5"
+									y1="4"
+									y2="4"
+									stroke={line.color}
+									strokeWidth="3"
+									strokeDasharray={line.dashed ? "0.5 5" : undefined}
+									strokeLinecap="round"
+								/>
+							</svg>
+							<span className="truncate text-foreground">{line.name}</span>
+							<span className="font-mono">{line.points.at(-1)?.rating}</span>
+						</button>
 					</li>
 				))}
 			</ul>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { type ResultMatch, standings } from "./standings"
+import { leaderOf, type ResultMatch, standings } from "./standings"
 
 type ResultParams = { id: string; blue: string; orange: string; score: string }
 
@@ -89,5 +89,44 @@ describe("standings", () => {
 		})
 
 		expect(row).toMatchObject({ entrantId: "a", played: 1, points: 3 })
+	})
+})
+
+describe("leaderOf", () => {
+	const table = (games: [string, string][]) =>
+		standings({
+			entrants: [
+				{ id: "a", name: "Adam" },
+				{ id: "b", name: "Bára" },
+			],
+			matches: games.map(([blue, score], index) =>
+				result({ id: `m${index}`, blue, orange: "rival", score }),
+			),
+		})
+
+	it("is the first row when something puts it ahead", () => {
+		expect(
+			leaderOf(
+				table([
+					["a", "10:6"],
+					["b", "10:5"],
+				]),
+			),
+		).toBe("b")
+	})
+
+	it("is nobody when only the name puts a row first", () => {
+		expect(
+			leaderOf(
+				table([
+					["a", "10:6"],
+					["b", "10:6"],
+				]),
+			),
+		).toBeNull()
+	})
+
+	it("is nobody in an empty table", () => {
+		expect(leaderOf([])).toBeNull()
 	})
 })

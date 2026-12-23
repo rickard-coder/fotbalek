@@ -72,7 +72,7 @@ const withPlayers = async (params: WithPlayersParams) => {
 		params.ranking ?? loadRanking({ db }),
 	])
 	const edited = new Set(updates.map((update) => update.matchId))
-	// Seats come in starting positions, Obrana first; roleSwaps tells the rest.
+	// Seats come in starting positions, Defense first; roleSwaps tells the rest.
 	const sideOf = (matchId: string, side: "blue" | "orange") =>
 		seats
 			.filter((seat) => seat.matchId === matchId && seat.side === side)
@@ -145,7 +145,7 @@ export const getMatch = async ({ db, id, viewerId }: GetMatchParams) => {
 }
 
 // The newest finished match outside tournaments, for a rematch from the home
-// page; its seats in starting positions, Obrana first.
+// page; its seats in starting positions, Defense first.
 export const getLastMatch = async ({ db, ranking }: LastMatchParams) => {
 	const rows = await db
 		.select()

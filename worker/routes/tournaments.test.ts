@@ -8,6 +8,7 @@ import {
 } from "../__support__/test-app"
 import { getDb } from "../db/get-db"
 import { change, entrant, match, player } from "../db/schema"
+import { STALE_VERSION } from "../history/refuse-conflict"
 import { IN_PLAY } from "../services/player-usage"
 
 type Format = "round_robin" | "knockout" | "group_knockout"
@@ -34,6 +35,7 @@ type Detail = {
 		version: number
 		bracketStarted: boolean
 		finished: boolean
+		winner: string | null
 	}
 	entrants: {
 		id: string
@@ -67,6 +69,8 @@ type Detail = {
 			blue: Side
 			orange: Side
 			inProgress: boolean
+			matchId: string | null
+			paused: boolean
 		}[]
 	}
 	bracket: Slot[]
@@ -89,9 +93,10 @@ type PlayParams = {
 	scoreOrange?: number
 }
 
-const BRACKET_STANDS = "Na tomhle výsledku stojí další zápas pavouka."
-const DOES_NOT_FIT = "Tenhle zápas do turnaje nepasuje."
-const BRACKET_STARTED = "Pavouk už začal."
+const BRACKET_STANDS = "A later bracket match depends on this result."
+const DOES_NOT_FIT = "These opponents have no match to play in this tournament."
+const IN_PROGRESS = "This match is already being played."
+const BRACKET_STARTED = "The bracket has already started."
 
 const db = getDb(env)
 let admin: { cookie: string; userId: string }
@@ -281,7 +286,7 @@ describe("create", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "V turnaji 2 na 2 je každý účastník dvojice.",
+			message: "In a 2v2 tournament everyone plays in a pair.",
 		})
 	})
 
@@ -305,7 +310,7 @@ describe("create", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "Turnaj potřebuje aspoň dva účastníky.",
+			message: "A tournament needs at least two players or pairs.",
 		})
 	})
 
@@ -334,7 +339,7 @@ describe("create", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "Hráč může být v turnaji jen jednou.",
+			message: "A player can be in a tournament only once.",
 		})
 	})
 
@@ -356,11 +361,11 @@ describe("create", () => {
 
 		expect(tooLong.status).toBe(400)
 		expect(await tooLong.json()).toEqual({
-			message: "Název může mít nejvýš 60 znaků.",
+			message: "A name can have at most 60 characters.",
 		})
 		expect(renamed.status).toBe(400)
 		expect(await renamed.json()).toEqual({
-			message: "Název může mít nejvýš 60 znaků.",
+			message: "A name can have at most 60 characters.",
 		})
 	})
 
@@ -383,7 +388,7 @@ describe("create", () => {
 
 		for (const response of [nameless, renamed]) {
 			expect(response.status).toBe(400)
-			expect(await response.json()).toEqual({ message: "Zadej název turnaje." })
+			expect(await response.json()).toEqual({ message: "Enter a name." })
 		}
 	})
 
@@ -408,6 +413,7 @@ describe("create", () => {
 			version: 1,
 			bracketStarted: false,
 			finished: false,
+			winner: null,
 		})
 		expect(
 			detail.entrants.map(({ label, seed, players }) => ({
@@ -419,7 +425,7 @@ describe("create", () => {
 			{ label: "Cyril & Dana", seed: 1, players: playerIds(["Cyril", "Dana"]) },
 			{ label: "Adam & Bára", seed: 2, players: playerIds(["Adam", "Bára"]) },
 		])
-		expect(await summariesOf(id)).toEqual(["Založen turnaj Jarní pohár"])
+		expect(await summariesOf(id)).toEqual(["Created tournament Jarní pohár"])
 	})
 
 	it("lists tournaments without a sign-in", async () => {
@@ -440,6 +446,7 @@ describe("create", () => {
 			createdAt: expect.any(Number),
 			entrants: 3,
 			finished: false,
+			winner: null,
 		})
 	})
 })
@@ -460,10 +467,10 @@ describe("update", () => {
 		expect(response.status).toBe(200)
 		expect(await response.json()).toEqual({ id, version: 2 })
 		expect(await summariesOf(id)).toContain(
-			"Turnaj Zimní liga přejmenován na Letní liga",
+			"Renamed tournament Zimní liga to Letní liga",
 		)
 		const undone = await undo(
-			await changeIdOf("Turnaj Zimní liga přejmenován na Letní liga"),
+			await changeIdOf("Renamed tournament Zimní liga to Letní liga"),
 		)
 		expect(undone.status).toBe(200)
 		expect((await detailOf(id)).tournament).toMatchObject({
@@ -486,7 +493,7 @@ describe("update", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Tuhle věc mezitím někdo znovu změnil.",
+			message: STALE_VERSION,
 		})
 	})
 
@@ -509,7 +516,9 @@ describe("update", () => {
 			"bracket",
 			"bracket",
 		])
-		expect(await summariesOf(id)).toContain("Turnaj Přestavba: formát pavouk")
+		expect(await summariesOf(id)).toContain(
+			"Tournament Přestavba: format changed to knockout",
+		)
 	})
 
 	it("refuses a format change after the first played match", async () => {
@@ -527,7 +536,7 @@ describe("update", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Formát jde změnit jen před prvním zápasem.",
+			message: "The format can change only before the first match.",
 		})
 	})
 })
@@ -546,8 +555,8 @@ describe("delete", () => {
 		expect((await apiRequest({ path: `/api/tournaments/${id}` })).status).toBe(
 			404,
 		)
-		expect(await summariesOf(id)).toContain("Smazán turnaj Omyl")
-		const undone = await undo(await changeIdOf("Smazán turnaj Omyl"))
+		expect(await summariesOf(id)).toContain("Deleted tournament Omyl")
+		const undone = await undo(await changeIdOf("Deleted tournament Omyl"))
 		expect(undone.status).toBe(200)
 		expect((await detailOf(id)).tournament.name).toBe("Omyl")
 	})
@@ -577,7 +586,9 @@ describe("group stage", () => {
 			]),
 		)
 		expect(pairsOf(detail)).toHaveLength(5)
-		expect(await summariesOf(id)).toContain("Turnaj Přistoupení: přidán Dana")
+		expect(await summariesOf(id)).toContain(
+			"Tournament Přistoupení: added Dana",
+		)
 	})
 
 	it("drops a removed entrant's pairings and keeps their played matches for the others", async () => {
@@ -614,7 +625,9 @@ describe("group stage", () => {
 		expect(
 			await db.select().from(entrant).where(eq(entrant.id, dana)).get(),
 		).toMatchObject({ removedAt: expect.any(Number), withdrawnAt: null })
-		expect(await summariesOf(id)).toContain("Turnaj Odstoupení: odebrán Dana")
+		expect(await summariesOf(id)).toContain(
+			"Tournament Odstoupení: removed Dana",
+		)
 	})
 
 	it("opens the bracket of the group's top four once the group is complete", async () => {
@@ -755,7 +768,7 @@ describe("bracket", () => {
 			walkover: true,
 		})
 		expect(pairsOf(detail)).toEqual([["Adam", "Cyril"]])
-		expect(await summariesOf(id)).toContain("Turnaj Skreč: odebrán Bára")
+		expect(await summariesOf(id)).toContain("Tournament Skreč: removed Bára")
 	})
 
 	it("refuses a new entrant once the bracket started", async () => {
@@ -797,7 +810,7 @@ describe("bracket", () => {
 		])
 		expect(detail.bracket[0]).toMatchObject({ a: order[0], b: order[3] })
 		expect(await summariesOf(id)).toContain(
-			"Turnaj Ruční pavouk: upraven pavouk",
+			"Tournament Ruční pavouk: changed bracket order",
 		)
 
 		await played({ tournamentId: id, blue: ["Dana"], orange: ["Adam"] })
@@ -861,7 +874,7 @@ describe("stale bracket order", () => {
 			)
 			.get()
 		expect(logged!.summary).toBe(
-			"Upraven zápas Dana 3:10 Eva; turnaj Zastaralý pavouk: zrušeno ruční pořadí pavouka",
+			"Edited match Dana 3:10 Eva (10:5 → 3:10); tournament Zastaralý pavouk: bracket order reset",
 		)
 	})
 })
@@ -989,10 +1002,14 @@ describe("matches in a tournament", () => {
 			blueEntrantId: pairing.blue.entrantId,
 			orangeEntrantId: pairing.orange.entrantId,
 		})
-		const during = await detailOf(id)
-		expect(
-			during.schedule.upcoming.filter(({ inProgress }) => inProgress),
-		).toHaveLength(1)
+		const inProgress = async () =>
+			(await detailOf(id)).schedule.upcoming
+				.filter((open) => open.inProgress)
+				.map(({ matchId, paused }) => ({ matchId, paused }))
+		expect(await inProgress()).toEqual([{ matchId: live.id, paused: false }])
+		await send(`/api/live/${live.id}/pause`, "POST")
+		expect(await inProgress()).toEqual([{ matchId: live.id, paused: true }])
+		await send(`/api/live/${live.id}/resume`, "POST")
 		const side = pairing.blue.entrantId === eva ? "blue" : "orange"
 		for (let goal = 0; goal < 10; goal++) {
 			await send(`/api/live/${live.id}/goal`, "POST", { side })
@@ -1005,7 +1022,7 @@ describe("matches in a tournament", () => {
 		expect(after.schedule.upcoming).toHaveLength(2)
 	})
 
-	it("derives the bracket slot of a live match and refuses it twice", async () => {
+	it("derives the bracket slot of a live match and refuses a second one", async () => {
 		const id = await created({
 			name: "Hrát pavouk",
 			format: "knockout",
@@ -1023,17 +1040,65 @@ describe("matches in a tournament", () => {
 			})
 
 		const response = await start()
-		const again = await start()
-
 		expect(response.status).toBe(201)
 		const live = await response.json<{ id: string }>()
+		await send(`/api/live/${live.id}/pause`, "POST")
+		const again = await start()
+
 		expect(await matchRow(live.id)).toMatchObject({
 			stage: "bracket",
 			bracketRound: 1,
 			bracketSlot: 1,
 		})
 		expect(again.status).toBe(409)
-		expect(await again.json()).toEqual({ message: DOES_NOT_FIT })
+		expect(await again.json()).toEqual({ message: IN_PROGRESS })
+	})
+
+	it("says who won once the last match is over, here and in the list", async () => {
+		const id = await created({
+			name: "Vítěz",
+			format: "round_robin",
+			entrants: singles("Eva", "Filip"),
+		})
+		const winners = async () => {
+			const listed = await (
+				await apiRequest({ path: "/api/tournaments" })
+			).json<{ id: string; winner: string | null }[]>()
+			return [
+				(await detailOf(id)).tournament.winner,
+				listed.find((row) => row.id === id)!.winner,
+			]
+		}
+
+		expect(await winners()).toEqual([null, null])
+		await played({ tournamentId: id, blue: ["Eva"], orange: ["Filip"] })
+		expect(await winners()).toEqual(["Eva", "Eva"])
+	})
+
+	it("refuses recording a pairing that waits paused, by its own words", async () => {
+		const id = await created({
+			name: "Přerušený",
+			format: "round_robin",
+			entrants: singles("Eva", "Filip"),
+		})
+		const started = await send("/api/live", "POST", {
+			mode: "1v1",
+			blue: [ids.Eva],
+			orange: [ids.Filip],
+			tournamentId: id,
+		})
+		const live = await started.json<{ id: string }>()
+		await send(`/api/live/${live.id}/pause`, "POST")
+
+		const response = await recordMatch({
+			tournamentId: id,
+			blue: ["Eva"],
+			orange: ["Filip"],
+		})
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: IN_PROGRESS })
+		await send(`/api/live/${live.id}/cancel`, "POST")
 	})
 
 	it("refuses entrants on the wrong sides", async () => {
@@ -1349,7 +1414,7 @@ describe("undoing tournament changes", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Formát jde změnit jen před prvním zápasem.",
+			message: "The format can change only before the first match.",
 		})
 		expect((await detailOf(id)).tournament.format).toBe("knockout")
 	})
@@ -1490,7 +1555,7 @@ describe("restore", () => {
 		expect(deleted.status).toBe(200)
 		expect(restored.status).toBe(409)
 		expect(await restored.json()).toEqual({
-			message: "Hráč z tohohle zápasu byl mezitím smazán.",
+			message: "A player from this match has been deleted.",
 		})
 		expect((await apiRequest({ path: `/api/tournaments/${id}` })).status).toBe(
 			404,

@@ -12,19 +12,19 @@ describe("formatMatchMeta", () => {
 				playedAt: PLAYED_AT,
 				durationMs: 360_000,
 			}),
-		).toBe("9:41 · 2 na 2 · 6 min")
+		).toBe("9:41 · 2v2 · 6 min")
 	})
 
 	it("leaves the length out when the match has none", () => {
 		expect(
 			formatMatchMeta({ mode: "1v1", playedAt: PLAYED_AT, durationMs: null }),
-		).toBe("9:41 · 1 na 1")
+		).toBe("9:41 · 1v1")
 	})
 
-	it("names a 2 na 1 match", () => {
+	it("names a 2v1 match", () => {
 		expect(
 			formatMatchMeta({ mode: "2v1", playedAt: PLAYED_AT, durationMs: null }),
-		).toBe("9:41 · 2 na 1")
+		).toBe("9:41 · 2v1")
 	})
 
 	it("shows a dash for a time no calendar has", () => {

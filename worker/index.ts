@@ -35,11 +35,11 @@ app.onError((error, c) => {
 		return c.json({ message: error.message }, error.status)
 	}
 	if (error instanceof HTTPException && error.status === 403) {
-		return c.json({ message: "Tenhle požadavek nepřišel z Fotbálku." }, 403)
+		return c.json({ message: "This request didn't come from Fotbálek." }, 403)
 	}
 	if (error instanceof HTTPException) return error.getResponse()
 	console.error(error)
-	return c.json({ message: "Něco se pokazilo." }, 500)
+	return c.json({ message: "Something went wrong." }, 500)
 })
 
 // The SPA's own headers live in public/_headers.

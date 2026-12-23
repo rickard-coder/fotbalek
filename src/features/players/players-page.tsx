@@ -1,5 +1,6 @@
 import { Pencil, Plus } from "lucide-react"
 import { useState } from "react"
+import { LoadError } from "@/components/load-error"
 import { PlayerAvatar } from "@/components/player-avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,28 +25,26 @@ export const PlayersPage = () => {
 	return (
 		<>
 			<div className="flex items-center justify-between gap-2">
-				<h1 className="text-lg font-semibold">Hráči</h1>
+				<h1 className="text-lg font-semibold">Players</h1>
 				{me.data && (
 					<Button variant="outline" onClick={() => setAdding(true)}>
 						<Plus />
-						Přidat
+						Add
 					</Button>
 				)}
 			</div>
 			<Input
-				aria-label="Hledat hráče"
-				placeholder="Hledat hráče…"
+				aria-label="Search players"
+				placeholder="Search players"
 				value={typed}
 				onChange={(event) => setTyped(event.target.value)}
 			/>
 			{players.isError && (
-				<p role="alert" className="text-sm text-destructive">
-					{players.error.message}
-				</p>
+				<LoadError error={players.error} onRetry={players.refetch} />
 			)}
 			{players.isSuccess && shown.length === 0 && (
 				<p className="py-6 text-center text-sm text-muted-foreground">
-					Nikdo takový tu není.
+					Nobody found.
 				</p>
 			)}
 			<ul>
@@ -58,7 +57,9 @@ export const PlayersPage = () => {
 						<div className="flex min-w-0 flex-1 flex-col">
 							<span className="truncate font-medium">{player.name}</span>
 							{player.hasAccount && (
-								<span className="text-xs text-muted-foreground">Má účet</span>
+								<span className="text-xs text-muted-foreground">
+									Has an account
+								</span>
 							)}
 						</div>
 						{mayEditPlayer({ viewer: me.data, player }) && (
@@ -66,7 +67,7 @@ export const PlayersPage = () => {
 								variant="ghost"
 								size="icon"
 								className="size-11"
-								aria-label={`Upravit hráče ${player.name}`}
+								aria-label={`Edit ${player.name}`}
 								onClick={() => setEditing(player)}
 							>
 								<Pencil />

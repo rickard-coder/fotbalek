@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/select"
 import { api, failure } from "@/lib/api"
 import type { MatchItem } from "@/lib/api-types"
+import { modeLabel } from "@/lib/modes"
 import { useTournaments } from "./use-tournaments"
 
 type AssignTournamentDialogProps = {
@@ -34,7 +34,7 @@ export const AssignTournamentDialog = ({
 }: AssignTournamentDialogProps) => {
 	const queryClient = useQueryClient()
 	const tournaments = useTournaments()
-	const [tournamentId, setTournamentId] = useState("")
+	const [tournamentId, setTournamentId] = useState(match.tournamentId ?? "")
 
 	const assign = useMutation({
 		mutationFn: async () => {
@@ -47,49 +47,54 @@ export const AssignTournamentDialog = ({
 		},
 		onSuccess: async () => {
 			await queryClient.invalidateQueries()
-			toast.success("Zápas přiřazen k turnaji.")
+			toast.success("Match added to the tournament.")
 			onOpenChange(false)
 		},
 		onError: (error) => toast.error(error.message),
 	})
 
-	const open_ = (tournaments.data ?? []).filter((listed) => !listed.finished)
+	const offered = (tournaments.data ?? []).filter(
+		(listed) =>
+			listed.id === match.tournamentId ||
+			(!listed.finished && listed.mode === match.mode),
+	)
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
+			<DialogContent aria-describedby={undefined}>
 				<DialogHeader>
-					<DialogTitle>Přiřadit k turnaji</DialogTitle>
-					<DialogDescription>
-						Zápas se započítá do tabulky nebo pavouka vybraného turnaje.
-					</DialogDescription>
+					<DialogTitle>Add to tournament</DialogTitle>
 				</DialogHeader>
 				<Select value={tournamentId} onValueChange={setTournamentId}>
-					<SelectTrigger className="w-full" aria-label="Turnaj">
-						<SelectValue placeholder="Vyber turnaj" />
+					<SelectTrigger className="w-full" aria-label="Tournament">
+						<SelectValue placeholder="Pick a tournament" />
 					</SelectTrigger>
 					<SelectContent>
-						{open_.map((listed) => (
+						{offered.map((listed) => (
 							<SelectItem key={listed.id} value={listed.id}>
 								{listed.name}
 							</SelectItem>
 						))}
 					</SelectContent>
 				</Select>
-				{tournaments.data && open_.length === 0 && (
+				{tournaments.data && offered.length === 0 && (
 					<p className="text-sm text-muted-foreground">
-						Teď neběží žádný turnaj.
+						No {modeLabel(match.mode)} tournament is running.
 					</p>
 				)}
 				<DialogFooter>
 					<Button variant="outline" onClick={() => onOpenChange(false)}>
-						Zrušit
+						Cancel
 					</Button>
 					<Button
-						disabled={tournamentId === "" || assign.isPending}
+						disabled={
+							tournamentId === "" ||
+							tournamentId === match.tournamentId ||
+							assign.isPending
+						}
 						onClick={() => assign.mutate()}
 					>
-						Přiřadit
+						Add
 					</Button>
 				</DialogFooter>
 			</DialogContent>

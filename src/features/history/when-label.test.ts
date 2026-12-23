@@ -6,8 +6,8 @@ const MINUTE = 60_000
 
 describe("whenLabel", () => {
 	it("counts minutes within the last hour", () => {
-		expect(whenLabel({ at: NOW - 2 * MINUTE, now: NOW })).toBe("před 2 min")
-		expect(whenLabel({ at: NOW - 10_000, now: NOW })).toBe("právě teď")
+		expect(whenLabel({ at: NOW - 2 * MINUTE, now: NOW })).toBe("2 min ago")
+		expect(whenLabel({ at: NOW - 10_000, now: NOW })).toBe("just now")
 	})
 
 	it("shows the Prague clock time for anything older", () => {

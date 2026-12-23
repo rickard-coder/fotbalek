@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { Dices, X } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { SignInPrompt } from "@/components/sign-in-prompt"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,20 +14,20 @@ import { api, failure } from "@/lib/api"
 import type { Seat } from "@/lib/api-types"
 import { TOURNAMENT_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
-import { formPairs, shuffle } from "./form-pairs"
+import { formPairs, leavePair, shuffle, takePlace } from "./form-pairs"
 import { FormatRadios } from "./format-radios"
 import type { TournamentFormat } from "./tournament-formats"
 
-type PlayerChipProps = { seat: Seat; onRemove: (id: string) => void }
+type PlayerChipProps = { seat: Seat; onRemove: (seat: Seat) => void }
 
 const PlayerChip = ({ seat, onRemove }: PlayerChipProps) => (
 	<span className="inline-flex h-7 items-center gap-1 rounded-md bg-muted pr-1 pl-2.5 text-[13px] font-medium">
 		{seat.name}
 		<button
 			type="button"
-			aria-label={`Odebrat ${seat.name}`}
+			aria-label={`Remove ${seat.name}`}
 			className="flex size-[22px] items-center justify-center text-muted-foreground"
-			onClick={() => onRemove(seat.id)}
+			onClick={() => onRemove(seat)}
 		>
 			<X className="size-3" aria-hidden="true" />
 		</button>
@@ -41,8 +42,12 @@ export const CreateTournamentForm = () => {
 	const [name, setName] = useState("")
 	const [mode, setMode] = useState<"1v1" | "2v2">("1v1")
 	const [format, setFormat] = useState<TournamentFormat>("group_knockout")
-	const [picked, setPicked] = useState<Seat[]>([])
-	const pairs = formPairs({ items: picked })
+	// Two places make a pair; null is a place its player left.
+	const [places, setPlaces] = useState<(Seat | null)[]>([])
+	const picked = places.filter((seat) => seat !== null)
+	const pairs = formPairs({ items: places }).map((pair) =>
+		pair.filter((seat) => seat !== null),
+	)
 	const doubles = mode === "2v2"
 	const entrants = doubles
 		? pairs.filter((pair) => pair.length === 2)
@@ -50,7 +55,7 @@ export const CreateTournamentForm = () => {
 	const ready =
 		name.trim() !== "" &&
 		entrants.length >= 2 &&
-		(!doubles || picked.length % 2 === 0)
+		(!doubles || entrants.length === pairs.length)
 
 	const create = useMutation({
 		mutationFn: async () => {
@@ -74,15 +79,19 @@ export const CreateTournamentForm = () => {
 		onError: (error) => toast.error(error.message),
 	})
 
-	const remove = (id: string) =>
-		setPicked(picked.filter((seat) => seat.id !== id))
+	const add = (seat: Seat) =>
+		setPlaces(doubles ? takePlace({ places, item: seat }) : [...picked, seat])
 
-	if (!me.data) {
-		return (
-			<p className="py-10 text-center text-sm text-muted-foreground">
-				{me.isPending ? "Načítám…" : "Turnaj může založit jen přihlášený."}
-			</p>
+	const remove = (seat: Seat) =>
+		setPlaces(
+			doubles
+				? leavePair({ places, item: seat })
+				: picked.filter((held) => held !== seat),
 		)
+
+	if (me.isPending) return null
+	if (!me.data) {
+		return <SignInPrompt text="Sign in to create a tournament." />
 	}
 
 	return (
@@ -93,36 +102,35 @@ export const CreateTournamentForm = () => {
 				create.mutate()
 			}}
 		>
-			<h1 className="text-lg font-semibold">Založit nový turnaj</h1>
+			<h1 className="text-lg font-semibold">New tournament</h1>
 			<div className="flex flex-col gap-1.5">
-				<Label htmlFor="tournament-name">Název</Label>
+				<Label htmlFor="tournament-name">Name</Label>
 				<Input
 					id="tournament-name"
 					maxLength={60}
-					placeholder="např. Lednový pohár"
 					value={name}
 					autoComplete="off"
 					onChange={(event) => setName(event.target.value)}
 				/>
 			</div>
 			<div className="flex flex-col gap-1.5">
-				<span className="text-[13px] font-medium">Hraje se</span>
+				<span className="text-[13px] font-medium">Mode</span>
 				<ModeToggle value={mode} modes={TOURNAMENT_MODES} onChange={setMode} />
 			</div>
 			<div className="flex flex-col gap-2">
 				<div className="flex items-center justify-between">
 					<span className="text-[13px] font-medium">
-						{doubles ? "Dvojice" : "Hráči"} · {entrants.length}
+						{doubles ? "Pairs" : "Players"} · {entrants.length}
 					</span>
 					{doubles && picked.length > 2 && (
 						<Button
 							type="button"
 							variant="outline"
 							size="sm"
-							onClick={() => setPicked(shuffle({ items: picked }))}
+							onClick={() => setPlaces(shuffle({ items: picked }))}
 						>
 							<Dices />
-							Rozlosovat dvojice
+							Draw pairs
 						</Button>
 					)}
 				</div>
@@ -140,7 +148,7 @@ export const CreateTournamentForm = () => {
 									))}
 									{pair.length === 1 && (
 										<span className="text-xs text-muted-foreground">
-											chybí partner
+											needs a partner
 										</span>
 									)}
 								</div>
@@ -154,18 +162,14 @@ export const CreateTournamentForm = () => {
 						</div>
 					))}
 				<PlayerPicker
-					label="Přidat hráče"
+					label="Add player"
 					value={null}
 					players={players.data ?? []}
 					takenIds={picked.map(({ id }) => id)}
 					canAddPlayer
-					onChange={(seat) => seat && setPicked([...picked, seat])}
+					several
+					onChange={(seat) => seat && add(seat)}
 				/>
-				{doubles && (
-					<p className="text-xs text-muted-foreground">
-						Dvojice se skládají v pořadí, v jakém hráče přidáš.
-					</p>
-				)}
 			</div>
 			<FormatRadios name="format" value={format} onChange={setFormat} />
 			<Button
@@ -174,7 +178,7 @@ export const CreateTournamentForm = () => {
 				className="h-11 font-semibold"
 				disabled={!ready || create.isPending}
 			>
-				Vytvořit turnaj
+				Create tournament
 			</Button>
 		</form>
 	)

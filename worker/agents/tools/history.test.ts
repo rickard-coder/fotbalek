@@ -114,7 +114,7 @@ describe("undo_change", () => {
 			id: expect.any(String),
 			at: expect.stringMatching(/Z$/),
 			actorName: "Petr",
-			summary: `Vráceno: ${created!.summary}`,
+			summary: `Undone: ${created!.summary}`,
 			action: "undo",
 		})
 		const redone = await callTool<Change>({
@@ -140,6 +140,6 @@ describe("undo_change", () => {
 	it("refuses a change that does not exist", async () => {
 		expect(
 			await refusedTool({ token: admin, name, args: { changeId: "nope" } }),
-		).toBe("Změna neexistuje.")
+		).toBe("This change doesn't exist.")
 	})
 })

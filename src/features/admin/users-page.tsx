@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
+import { LoadError } from "@/components/load-error"
+import { SignInPrompt } from "@/components/sign-in-prompt"
 import { OpenInvitesCard } from "@/features/auth/open-invites-card"
 import { api, failure } from "@/lib/api"
 import { useMe } from "@/lib/use-me"
@@ -20,25 +22,24 @@ export const UsersPage = () => {
 	if (me.isPending) {
 		return (
 			<p className="py-10 text-center text-sm text-muted-foreground">
-				Načítám…
+				Loading…
 			</p>
 		)
 	}
+	if (!me.data) return <SignInPrompt text="Sign in to see this page." />
 	if (!isAdmin) {
 		return (
 			<p className="py-10 text-center text-sm text-muted-foreground">
-				Tohle může jen správce.
+				Only the admin can do this.
 			</p>
 		)
 	}
 
 	return (
 		<>
-			<h1 className="text-lg font-semibold">Správa</h1>
+			<h1 className="text-lg font-semibold">Admin</h1>
 			{users.isError && (
-				<p role="alert" className="text-sm text-destructive">
-					{users.error.message}
-				</p>
+				<LoadError error={users.error} onRetry={users.refetch} />
 			)}
 			<div className="flex flex-col gap-2">
 				{(users.data ?? []).map((user) => (

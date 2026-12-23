@@ -152,7 +152,7 @@ describe("passkeys", () => {
 	it("refuse an unknown id", async () => {
 		expect(
 			await refusedTool({ token, name, args: { passkeyId: "nope" } }),
-		).toBe("Passkey neexistuje.")
+		).toBe("This passkey doesn't exist.")
 	})
 })
 
@@ -215,7 +215,7 @@ describe("connected agents", () => {
 		])
 		expect(
 			await refusedTool({ token: adminToken, name, args: { agentId: id } }),
-		).toBe("Agent už není propojený.")
+		).toBe("This agent is no longer connected.")
 		expect(
 			await callTool({ token, name, args: { agentId: id } }),
 		).toMatchObject({ agents: [{ name: "Mine" }] })

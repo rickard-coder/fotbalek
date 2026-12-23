@@ -7,22 +7,22 @@ const MINUTE = 60_000
 
 describe("playedLabel", () => {
 	it("counts minutes within the last hour", () => {
-		expect(playedLabel({ at: NOW - 12 * MINUTE, now: NOW })).toBe("před 12 min")
-		expect(playedLabel({ at: NOW - 20_000, now: NOW })).toBe("právě teď")
+		expect(playedLabel({ at: NOW - 12 * MINUTE, now: NOW })).toBe("12 min ago")
+		expect(playedLabel({ at: NOW - 20_000, now: NOW })).toBe("just now")
 	})
 
 	it("gives today's and yesterday's matches their Prague time", () => {
 		expect(playedLabel({ at: Date.UTC(2026, 11, 18, 10, 32), now: NOW })).toBe(
-			"dnes 11:32",
+			"today 11:32",
 		)
 		expect(playedLabel({ at: Date.UTC(2026, 11, 17, 15, 40), now: NOW })).toBe(
-			"včera 16:40",
+			"yesterday 16:40",
 		)
 	})
 
 	it("names the day of anything older", () => {
 		expect(playedLabel({ at: Date.UTC(2026, 11, 16, 9, 0), now: NOW })).toBe(
-			"středa 16. 12.",
+			"Wed 16 Dec",
 		)
 	})
 })

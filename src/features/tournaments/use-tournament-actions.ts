@@ -81,10 +81,11 @@ export const useTournamentActions = ({
 			return response.json()
 		},
 		onSuccess: async ({ changeId }) => {
-			await queryClient.invalidateQueries()
+			// Leaving first, or the page would ask for the deleted tournament.
 			await navigate({ to: "/turnaje" })
-			toast("Turnaj smazán.", {
-				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
+			await queryClient.invalidateQueries()
+			toast("Tournament deleted.", {
+				action: { label: "Undo", onClick: () => undo.mutate(changeId) },
 			})
 		},
 		onError: (error) => toast.error(error.message),

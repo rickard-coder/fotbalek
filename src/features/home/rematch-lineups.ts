@@ -11,7 +11,7 @@ type RematchLineupsParams = {
 }
 
 // Both rematches of a match: the same sides, and the sides swapped. Every pair
-// starts where it finished, like Odveta on the finished screen and in Zápasy,
+// starts where it finished, like Rematch on the finished screen and in Matches,
 // so nobody has to change places.
 export const rematchLineups = ({
 	mode,

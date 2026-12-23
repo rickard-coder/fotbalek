@@ -8,7 +8,7 @@ import { listAccounts } from "../services/list-accounts"
 import { removeAccess } from "../services/remove-access"
 
 export const AGENT_OWN_RECOVERY =
-	"Odkaz k obnově vlastního účtu agent vytvořit nemůže. Udělej to v aplikaci."
+	"An agent can't create a recovery link for its own account. Do it in the app."
 
 export const admin = new Hono<{ Bindings: Env }>()
 	.get("/users", requireAdmin, async (c) =>

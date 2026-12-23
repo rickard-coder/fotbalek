@@ -12,7 +12,7 @@ const ADMIN_NO_PASSKEY =
 export const accountTools = [
 	defineTool({
 		name: "get_me",
-		title: "Já",
+		title: "My account",
 		description:
 			"The person you act for: account id, name, player id and role (admin or member).",
 		kind: "read",
@@ -21,7 +21,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "create_invite",
-		title: "Pozvat kolegu",
+		title: "Invite a colleague",
 		description:
 			"Creates a link that lets one new person join Fotbálek with an account. Works once and for 7 days. Whoever holds it can join, so create it only when asked and give it only to the person who asked. The link is shown just this once. A member can have 5 open invites at a time, the admin any number. To cancel one, use list_invites and revoke_invite. For someone who already has an account and can't sign in, use create_recovery_invite.",
 		kind: "destructive",
@@ -30,7 +30,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "list_invites",
-		title: "Otevřené pozvánky",
+		title: "Open invites",
 		description:
 			'Unused, unexpired invites, newest first: a member sees their own, the admin everyone\'s. Kind "join" is for a new person; "recovery" lets "targetName" back into their account. The links themselves are not stored and can\'t be shown again.',
 		kind: "read",
@@ -39,7 +39,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "revoke_invite",
-		title: "Zrušit pozvánku",
+		title: "Cancel invite",
 		description:
 			"Makes an open invite's link stop working, for good. Only its creator or the admin may. Returns the invites still open.",
 		kind: "destructive",
@@ -51,7 +51,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "list_passkeys",
-		title: "Moje passkeys",
+		title: "My passkeys",
 		description:
 			"The passkeys this person signs in to the app with, oldest first: id, name and when each was added. A new one can only be added by the person in the app, on their own device.",
 		kind: "read",
@@ -60,7 +60,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "delete_passkey",
-		title: "Smazat passkey",
+		title: "Delete passkey",
 		description:
 			"Deletes one of this person's own passkeys, for good; they can no longer sign in with it. The admin's last passkey can't be deleted. Passkeys often share a name, so when it is unclear which one is meant, ask. Returns the passkeys left.",
 		kind: "destructive",
@@ -94,7 +94,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "sign_out_devices",
-		title: "Odhlásit všechna zařízení",
+		title: "Sign out all devices",
 		description:
 			"Signs this person out of the app in every browser and on every phone, including the one they may be using now. Connected agents, you included, stay connected; for those use disconnect_agent. They sign in again with a passkey: if list_passkeys is empty, warn them first that they would need a recovery link from the admin (for the admin it is refused then). Returns how many sessions ended.",
 		kind: "destructive",
@@ -112,7 +112,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "list_connected_agents",
-		title: "Propojení agenti",
+		title: "Connected agents",
 		description:
 			"The AI agents connected to this person's account, newest first: id, name and when each was connected. You are one of them.",
 		kind: "read",
@@ -121,7 +121,7 @@ export const accountTools = [
 	}),
 	defineTool({
 		name: "disconnect_agent",
-		title: "Odpojit agenta",
+		title: "Disconnect agent",
 		description:
 			"Ends an agent's access to this person's account at once; to come back it has to be connected and approved again. The list doesn't say which agent is you, so if the name could be yours, warn that you may disconnect yourself. Returns the agents left.",
 		kind: "destructive",

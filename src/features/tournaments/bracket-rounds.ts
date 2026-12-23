@@ -19,18 +19,29 @@ export const roundsOf = <Slot extends RoundSlot>({
 
 type RoundNameParams = { round: number; rounds: number }
 
-const ROUND_NAMES = ["Finále", "Semifinále", "Čtvrtfinále"]
-const SHORT_NAMES = ["F", "SF", "ČF"]
+const ROUND_NAMES = ["Final", "Semifinal", "Quarterfinal"]
+const SHORT_NAMES = ["F", "SF", "QF"]
+
+const playersIn = ({ round, rounds }: RoundNameParams) =>
+	2 ** (rounds - round + 1)
 
 export const roundName = ({ round, rounds }: RoundNameParams) =>
-	ROUND_NAMES[rounds - round] ?? `${round}. kolo`
+	ROUND_NAMES[rounds - round] ?? `Round of ${playersIn({ round, rounds })}`
 
 type SlotNameParams = RoundNameParams & { slot: number; slotCount: number }
 
-export const slotName = ({ round, rounds, slot, slotCount }: SlotNameParams) =>
-	slotCount > 1
-		? `${roundName({ round, rounds })} ${slot + 1}`
-		: roundName({ round, rounds })
+export const slotName = ({
+	round,
+	rounds,
+	slot,
+	slotCount,
+}: SlotNameParams) => {
+	const name = roundName({ round, rounds })
+	if (slotCount === 1) return name
+	return ROUND_NAMES.includes(name)
+		? `${name} ${slot + 1}`
+		: `${name} · ${slot + 1}`
+}
 
 export const shortSlotName = ({
 	round,
@@ -38,7 +49,25 @@ export const shortSlotName = ({
 	slot,
 	slotCount,
 }: SlotNameParams) => {
-	const short = SHORT_NAMES[rounds - round]
-	if (!short) return `${round}. kolo ${slot + 1}`
+	const short =
+		SHORT_NAMES[rounds - round] ?? `R${playersIn({ round, rounds })}`
 	return slotCount > 1 ? `${short} ${slot + 1}` : short
+}
+
+type PlaceInBracket = { round: number | null; slot: number | null }
+
+// Names a match by its place in the bracket, for lists outside of it.
+export const slotNames = <Slot extends RoundSlot>({
+	bracket,
+}: RoundsOfParams<Slot>) => {
+	const rounds = roundsOf({ bracket })
+	return ({ round, slot }: PlaceInBracket) =>
+		round === null || slot === null
+			? null
+			: slotName({
+					round,
+					rounds: rounds.length,
+					slot,
+					slotCount: rounds[round - 1]?.slots.length ?? 1,
+				})
 }

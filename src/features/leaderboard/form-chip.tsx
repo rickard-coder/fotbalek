@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils"
 
-type FormChipProps = { result: "V" | "P"; size?: "sm" | "md" }
+type FormChipProps = { result: "W" | "L"; size?: "sm" | "md" }
 
 export const FormChip = ({ result, size = "sm" }: FormChipProps) => (
 	<span
@@ -9,7 +9,7 @@ export const FormChip = ({ result, size = "sm" }: FormChipProps) => (
 			size === "sm"
 				? "size-4 rounded-[4px] text-[10px]"
 				: "size-[22px] rounded-[5px] text-[11px]",
-			result === "V"
+			result === "W"
 				? "border-primary bg-primary text-primary-foreground"
 				: "border-border bg-background text-muted-foreground",
 		)}

@@ -43,7 +43,7 @@ export const EloChart = ({ history, played }: EloChartProps) => {
 		<div ref={box} className="w-full">
 			<svg
 				role="img"
-				aria-label={`Vývoj ELO za ${lastMatchesLabel(count)}: z ${history[0]} na ${last.value}`}
+				aria-label={`ELO over the ${lastMatchesLabel(count)}: from ${history[0]} to ${last.value}`}
 				width={width}
 				height={HEIGHT}
 				viewBox={`0 0 ${width} ${HEIGHT}`}
@@ -94,12 +94,17 @@ export const EloChart = ({ history, played }: EloChartProps) => {
 					fontWeight="600"
 					fill="var(--foreground)"
 					fontFamily="var(--font-mono)"
+					// A rim of the background, so a line behind the number stays readable.
+					stroke="var(--background)"
+					strokeWidth="4"
+					strokeLinejoin="round"
+					paintOrder="stroke"
 				>
 					{last.value}
 				</text>
 				{points.map(({ x, y, value, match }) => (
 					<circle key={match} cx={x} cy={y} r="8" fill="transparent">
-						<title>{`${value} ELO · zápas č. ${match}`}</title>
+						<title>{`${value} ELO · match ${match}`}</title>
 					</circle>
 				))}
 			</svg>

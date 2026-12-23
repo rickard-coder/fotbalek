@@ -15,7 +15,7 @@ const TICK_MS = 30_000
 // Below the drafts' 390 px the icons give way, so both labels fit whole at 360.
 const NARROW_HIDDEN = "max-[389px]:hidden"
 
-// "před 12 min" keeps counting while the page stays open.
+// "12 min ago" keeps counting while the page stays open.
 const useNow = () => {
 	const [now, setNow] = useState(Date.now)
 	useEffect(() => {
@@ -39,7 +39,7 @@ export const LastMatchCard = ({ match }: LastMatchCardProps) => {
 		>
 			<div className="flex items-baseline justify-between gap-2">
 				<h2 id={headingId} className="text-[15px] font-semibold tracking-tight">
-					Poslední zápas
+					Last match
 				</h2>
 				<span className="text-xs text-muted-foreground">
 					{playedLabel({ at: match.playedAt, now })} · {modeLabel(match.mode)}
@@ -70,7 +70,7 @@ export const LastMatchCard = ({ match }: LastMatchCardProps) => {
 						onClick={() => rematch.mutate(lineups.same)}
 					>
 						<RotateCcw className={NARROW_HIDDEN} />
-						Odveta
+						Rematch
 					</Button>
 					<Button
 						variant="outline"
@@ -80,7 +80,7 @@ export const LastMatchCard = ({ match }: LastMatchCardProps) => {
 					>
 						<ArrowLeftRight className={NARROW_HIDDEN} />
 						{/* Narrower still, the label shortens rather than spills. */}
-						<span className="min-w-0 truncate">Odveta, prohodit strany</span>
+						<span className="min-w-0 truncate">Rematch, swap teams</span>
 					</Button>
 				</div>
 			)}

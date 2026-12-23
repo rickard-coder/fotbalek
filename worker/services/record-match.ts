@@ -117,7 +117,7 @@ export const recordMatch = async (params: RecordMatchParams) => {
 				entity: "match",
 				entityId: id,
 				action: "create",
-				summary: `Zapsán zápas ${description}${tournamentPlan.note}`,
+				summary: `Recorded match ${description}${tournamentPlan.note}`,
 				before: null,
 				after,
 			}),

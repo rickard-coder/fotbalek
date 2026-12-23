@@ -25,6 +25,24 @@ type StandingsParams = {
 	matches: ResultMatch[]
 }
 
+type Standing = {
+	entrantId: string
+	played: number
+	won: number
+	lost: number
+	goalsFor: number
+	goalsAgainst: number
+	diff: number
+	points: number
+}
+
+const byResults = (x: Standing, y: Standing) =>
+	y.points - x.points || y.diff - x.diff || y.goalsFor - x.goalsFor
+
+// Whoever is first by results; nobody when only the name decides.
+export const leaderOf = ([first, second]: Standing[]) =>
+	first && (!second || byResults(first, second) < 0) ? first.entrantId : null
+
 export const standings = ({ entrants, matches }: StandingsParams) =>
 	entrants
 		.map(({ id, name }) => {
@@ -52,10 +70,6 @@ export const standings = ({ entrants, matches }: StandingsParams) =>
 			}
 		})
 		.toSorted(
-			(x, y) =>
-				y.row.points - x.row.points ||
-				y.row.diff - x.row.diff ||
-				y.row.goalsFor - x.row.goalsFor ||
-				x.name.localeCompare(y.name, "cs"),
+			(x, y) => byResults(x.row, y.row) || x.name.localeCompare(y.name, "cs"),
 		)
 		.map(({ row }) => row)

@@ -1,4 +1,5 @@
 import { dayLabel } from "../../lib/format"
+import { plural } from "../../lib/plural"
 import { clockTime } from "./format-match-meta"
 
 type OptionsSummaryParams = {
@@ -10,7 +11,7 @@ type OptionsSummaryParams = {
 	tournament: string | null
 }
 
-// The second line of a closed "Další možnosti", e.g. "Dnes 13:20 · 14 min · 1 prohození".
+// The second line of a closed "More options", e.g. "Today 13:20 · 14 min · 1 swap".
 export const optionsSummary = ({
 	playedAt,
 	now,
@@ -20,20 +21,29 @@ export const optionsSummary = ({
 }: OptionsSummaryParams) =>
 	[
 		Number.isNaN(playedAt)
-			? "Neplatné datum"
+			? "Invalid date"
 			: `${dayLabel({ ts: playedAt, now })} ${clockTime(playedAt)}`,
-		minutes === null ? "bez délky" : `${minutes} min`,
+		minutes === null ? "no length" : `${minutes} min`,
 		...(swaps === null
 			? []
-			: [swaps === 0 ? "bez prohození" : `${swaps} prohození`]),
+			: [
+					swaps === 0
+						? "no swaps"
+						: `${swaps} ${plural({ count: swaps, one: "swap", other: "swaps" })}`,
+				]),
 		...(tournament ? [tournament] : []),
 	].join(" · ")
 
-type MustOpenOptionsParams = { validDate: boolean; swapsOk: boolean }
+type MustOpenOptionsParams = {
+	validDate: boolean
+	validMinutes: boolean
+	swapsOk: boolean
+}
 
 // A field that fails its check is never hidden, so a disabled submit always
 // shows its reason.
 export const mustOpenOptions = ({
 	validDate,
+	validMinutes,
 	swapsOk,
-}: MustOpenOptionsParams) => !validDate || !swapsOk
+}: MustOpenOptionsParams) => !validDate || !validMinutes || !swapsOk

@@ -16,7 +16,7 @@ export const RatingChangeList = ({ match }: RatingChangeListProps) => {
 
 	return (
 		<ul
-			aria-label={`Změna ELO v lize ${modeLabel(match.mode)}`}
+			aria-label={`ELO change, ${modeLabel(match.mode)}`}
 			className="flex flex-col gap-0.5 border-t pt-2"
 		>
 			{match.ratingChanges.map((row) => {
@@ -32,7 +32,7 @@ export const RatingChangeList = ({ match }: RatingChangeListProps) => {
 						<span className="inline-flex items-center gap-1 font-mono text-muted-foreground">
 							{row.before}
 							<ArrowRight aria-hidden="true" className="size-3" />
-							<span className="sr-only">na</span>
+							<span className="sr-only">to</span>
 							{row.after}
 						</span>
 						<EloDelta

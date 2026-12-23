@@ -26,7 +26,7 @@ export type RedeemInviteParams = z.infer<typeof redeemInviteInput> & {
 type RecoverAccountParams = { db: Db; inviteId: string; userId: string }
 type ConflictRefusalParams = { error: unknown; name: string }
 
-const NEW_ACCOUNT_SUMMARY = { setup: "Nový správce", join: "Nový účet" }
+const NEW_ACCOUNT_SUMMARY = { setup: "New admin", join: "New account" }
 
 const conflictRefusal = ({ error, name }: ConflictRefusalParams) => {
 	const message = sqliteMessageOf(error)
@@ -63,7 +63,7 @@ const recoverAccount = async ({
 					entity: "account",
 					entityId: userId,
 					action: "recovery",
-					summary: `Obnova účtu: ${account.name}`,
+					summary: `Account restored: ${account.name}`,
 					before: null,
 					after: null,
 				}),

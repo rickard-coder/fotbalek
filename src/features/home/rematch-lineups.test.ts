@@ -7,7 +7,7 @@ const seat = (id: string, role: "defense" | "attack" | null = null) => ({
 })
 
 describe("rematchLineups", () => {
-	it("keeps the sides for Odveta and swaps them for the other button", () => {
+	it("keeps the sides for Rematch and swaps them for the other button", () => {
 		expect(
 			rematchLineups({
 				mode: "1v1",
@@ -21,7 +21,7 @@ describe("rematchLineups", () => {
 		})
 	})
 
-	it("seats every pair Obrana first, on either side", () => {
+	it("seats every pair Defense first, on either side", () => {
 		const lineups = rematchLineups({
 			mode: "2v2",
 			blue: [seat("b", "attack"), seat("a", "defense")],
@@ -35,7 +35,7 @@ describe("rematchLineups", () => {
 		})
 	})
 
-	it("moves the pair of a 2 na 1 to the other side in its own positions", () => {
+	it("moves the pair of a 2v1 to the other side in its own positions", () => {
 		const lineups = rematchLineups({
 			mode: "2v1",
 			blue: [seat("solo")],
@@ -50,7 +50,7 @@ describe("rematchLineups", () => {
 		})
 	})
 
-	it("starts each pair where it finished, like the other Odveta buttons", () => {
+	it("starts each pair where it finished, like the other Rematch buttons", () => {
 		const lineups = rematchLineups({
 			mode: "2v2",
 			blue: [seat("a", "defense"), seat("b", "attack")],

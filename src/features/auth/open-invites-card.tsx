@@ -1,15 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { api, failure } from "@/lib/api"
 import { inviteLines } from "./invite-lines"
+import { useOpenInvites } from "./use-open-invites"
 
 type OpenInvitesCardProps = {
 	// The admin sees everyone's invites, so each says who made it.
@@ -23,14 +18,7 @@ export const OpenInvitesCard = ({
 }: OpenInvitesCardProps) => {
 	const queryClient = useQueryClient()
 
-	const invites = useQuery({
-		queryKey: ["invites"],
-		queryFn: async () => {
-			const response = await api.api.invites.$get()
-			if (!response.ok) throw await failure(response)
-			return response.json()
-		},
-	})
+	const invites = useOpenInvites()
 
 	const revoke = useMutation({
 		mutationFn: async (id: string) => {
@@ -39,7 +27,7 @@ export const OpenInvitesCard = ({
 		},
 		onSuccess: async () => {
 			await queryClient.invalidateQueries({ queryKey: ["invites"] })
-			toast.success("Pozvánka zrušena.")
+			toast.success("Invite canceled.")
 		},
 		onError: (error) => toast.error(error.message),
 	})
@@ -50,10 +38,7 @@ export const OpenInvitesCard = ({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Otevřené pozvánky</CardTitle>
-				<CardDescription>
-					Odkazy, které ještě nikdo nepoužil. Zrušený odkaz už nepůjde použít.
-				</CardDescription>
+				<CardTitle>Open invites</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-2">
 				{invites.isError && (
@@ -62,9 +47,7 @@ export const OpenInvitesCard = ({
 					</p>
 				)}
 				{invites.isSuccess && list.length === 0 && (
-					<p className="text-sm text-muted-foreground">
-						Žádná otevřená pozvánka.
-					</p>
+					<p className="text-sm text-muted-foreground">No open invites.</p>
 				)}
 				<ul>
 					{list.map((invite) => {
@@ -75,8 +58,8 @@ export const OpenInvitesCard = ({
 								className="flex min-h-11 items-center justify-between gap-2 border-b border-muted py-1.5"
 							>
 								<span className="flex min-w-0 flex-col">
-									<span className="truncate text-sm">{title}</span>
-									<span className="truncate text-xs text-muted-foreground">
+									<span className="text-sm wrap-anywhere">{title}</span>
+									<span className="text-xs text-muted-foreground wrap-anywhere">
 										{detail}
 									</span>
 								</span>
@@ -84,11 +67,11 @@ export const OpenInvitesCard = ({
 									variant="ghost"
 									size="sm"
 									className="text-destructive"
-									aria-label={`Zrušit: ${title}`}
+									aria-label={`Cancel: ${title}`}
 									disabled={revoke.isPending}
 									onClick={() => revoke.mutate(invite.id)}
 								>
-									Zrušit
+									Cancel
 								</Button>
 							</li>
 						)

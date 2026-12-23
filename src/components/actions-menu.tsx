@@ -18,7 +18,7 @@ export const ActionsMenu = ({ children }: ActionsMenuProps) => (
 				variant="outline"
 				size="icon"
 				className="h-10 w-11"
-				aria-label="Další akce"
+				aria-label="More actions"
 			>
 				<Ellipsis />
 			</Button>

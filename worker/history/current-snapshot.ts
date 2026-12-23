@@ -24,7 +24,7 @@ export type UndoHandler = (params: UndoHandlerParams) => Promise<UndoPlan>
 
 type CheckSeatedPlayersParams = { db: Db; snapshot: Snapshot }
 
-export const CANNOT_UNDO = "Tuhle změnu nejde vrátit."
+export const CANNOT_UNDO = "This change can't be undone."
 
 export const currentSnapshot = async ({ db, undone }: UndoHandlerParams) => {
 	const current = await snapshotOf({
@@ -32,7 +32,7 @@ export const currentSnapshot = async ({ db, undone }: UndoHandlerParams) => {
 		entity: undone.entity,
 		id: undone.entityId,
 	})
-	if (!current) throw new Refusal(410, "Tohle už nejde obnovit.")
+	if (!current) throw new Refusal(410, "This can't be restored anymore.")
 	if (current.version !== undone.after.version) {
 		throw new Refusal(409, STALE_VERSION)
 	}
@@ -68,6 +68,6 @@ export const checkSeatedPlayers = async ({
 		.where(and(inArray(player.id, seated), isNotNull(player.deletedAt)))
 		.limit(1)
 	if (deleted.length > 0) {
-		throw new Refusal(409, "Hráč z tohohle zápasu byl mezitím smazán.")
+		throw new Refusal(409, "A player from this match has been deleted.")
 	}
 }

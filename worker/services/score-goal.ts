@@ -10,12 +10,23 @@ import { checkLiveStatus } from "./check-live-status"
 import { finishWonMatch } from "./finish-won-match"
 import { isWonSql } from "./is-won-sql"
 import { getLiveMatch } from "./list-live-matches"
+import {
+	checkSeen,
+	isSeenSql,
+	type SeenScore,
+	seenScoreInput,
+} from "./seen-score"
 
 export const scoreGoalInput = z.object({ side: z.enum(["blue", "orange"]) })
+export const seenGoalInput = scoreGoalInput.extend({ seen: seenScoreInput })
 
 export type ScoreGoalInput = z.infer<typeof scoreGoalInput>
-type ScoreGoalParams = ScoreGoalInput & { db: Db; actor: Actor; id: string }
-type RefuseGoalParams = { db: Db; actor: Actor; id: string }
+type RefuseGoalParams = { db: Db; actor: Actor; id: string; seen: SeenScore }
+type ScoreGoalParams = z.infer<typeof seenGoalInput> & {
+	db: Db
+	actor: Actor
+	id: string
+}
 type ShiftScoreParams = { side: ScoreGoalInput["side"]; by: 1 | -1 }
 
 export const shiftScore = ({ side, by }: ShiftScoreParams) =>
@@ -23,16 +34,17 @@ export const shiftScore = ({ side, by }: ShiftScoreParams) =>
 		? { scoreBlue: sql`${match.scoreBlue} + ${by}` }
 		: { scoreOrange: sql`${match.scoreOrange} + ${by}` }
 
-const refuseGoal = async ({ db, actor, id }: RefuseGoalParams) => {
-	checkLiveStatus({
+const refuseGoal = async ({ db, actor, id, seen }: RefuseGoalParams) => {
+	const row = checkLiveStatus({
 		row: await finishWonMatch({ db, actor, id }),
 		allowed: ["live"],
 	})
+	checkSeen({ row, seen })
 	throw new Refusal(409, STALE_VERSION)
 }
 
 export const scoreGoal = async (params: ScoreGoalParams) => {
-	const { db, actor, id, side } = params
+	const { db, actor, id, side, seen } = params
 	const now = Date.now()
 	const [scored] = await db
 		.update(match)
@@ -49,10 +61,11 @@ export const scoreGoal = async (params: ScoreGoalParams) => {
 				eq(match.status, "live"),
 				isNull(match.deletedAt),
 				not(isWonSql()),
+				isSeenSql(seen),
 			),
 		)
 		.returning({ scoreBlue: match.scoreBlue, scoreOrange: match.scoreOrange })
-	if (!scored) return refuseGoal({ db, actor, id })
+	if (!scored) return refuseGoal({ db, actor, id, seen })
 	if (isWon(scored)) await finishWonMatch({ db, actor, id })
 	return getLiveMatch({ db, id, viewerId: actor.id })
 }

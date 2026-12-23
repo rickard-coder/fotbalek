@@ -30,7 +30,7 @@ export const removeEntrant = async ({
 	const leaving = staying.find(
 		(listed) => listed.id === entrantId && listed.withdrawnAt === null,
 	)
-	if (!leaving) throw new Refusal(404, "Účastník neexistuje.")
+	if (!leaving) throw new Refusal(404, "They aren't in this tournament.")
 	if (!progress.bracketStarted && staying.length <= 2) {
 		throw new Refusal(400, TOO_FEW_ENTRANTS)
 	}
@@ -40,7 +40,7 @@ export const removeEntrant = async ({
 		db,
 		actor,
 		action: "remove-entrant",
-		summary: `Turnaj ${row.name}: odebrán ${leaving.label}`,
+		summary: `Tournament ${row.name}: removed ${leaving.label}`,
 		snapshot,
 		changes: progress.bracketStarted
 			? {}

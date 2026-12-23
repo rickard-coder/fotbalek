@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "@tanstack/react-router"
 import { type ReactNode, useState } from "react"
+import { toast } from "sonner"
+import { LoadError } from "@/components/load-error"
 import { Button } from "@/components/ui/button"
 import {
 	Card,
@@ -10,7 +12,8 @@ import {
 	CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { api, failure } from "@/lib/api"
+import { api, failure, isRefusal } from "@/lib/api"
+import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
 import { addPasskey, useRedeemInvite } from "./use-redeem-invite"
 
@@ -19,6 +22,17 @@ type ShellProps = { children: ReactNode }
 const Shell = ({ children }: ShellProps) => (
 	<Card className="mx-auto w-full max-w-md">{children}</Card>
 )
+
+const AlreadySignedIn = () => {
+	const me = useMe()
+	return (
+		me.data && (
+			<CardDescription>
+				You're already signed in as {me.data.name}.
+			</CardDescription>
+		)
+	)
+}
 
 type Choice = { kind: "player"; id: string } | { kind: "new" }
 
@@ -30,12 +44,13 @@ export const InvitePage = () => {
 	const [choice, setChoice] = useState<Choice | null>(null)
 	const [newName, setNewName] = useState("")
 	const [signedInAs, setSignedInAs] = useState<string | null>(null)
-	const [passkeyFailed, setPasskeyFailed] = useState(false)
 	const [adding, setAdding] = useState(false)
 
+	// Asked once per visit: after it is redeemed, the invite counts as used.
 	const preview = useQuery({
 		queryKey: ["invite", token],
-		retry: false,
+		staleTime: "static",
+		gcTime: 0,
 		queryFn: async () => {
 			const response = await api.api.invites.preview.$post({
 				json: { token },
@@ -50,11 +65,11 @@ export const InvitePage = () => {
 	const registerPasskey = async (name: string) => {
 		setAdding(true)
 		try {
-			await addPasskey({ name })
+			if (!(await addPasskey({ name }))) return
 			await queryClient.invalidateQueries({ queryKey: ["passkeys"] })
 			await finish()
-		} catch {
-			setPasskeyFailed(true)
+		} catch (error) {
+			toast.error((error as Error).message)
 		} finally {
 			setAdding(false)
 		}
@@ -76,81 +91,76 @@ export const InvitePage = () => {
 		choice?.kind === "player" ||
 		(choice?.kind === "new" && newName.trim() !== "")
 
+	// First of all: from here on the account exists, whatever became of the invite.
+	if (signedInAs !== null) {
+		return (
+			<Shell>
+				<CardHeader>
+					<CardTitle>Hi {signedInAs}</CardTitle>
+					<CardDescription>
+						{adding
+							? "Adding a passkey…"
+							: "Without a passkey you can't sign in next time."}
+					</CardDescription>
+				</CardHeader>
+				{!adding && (
+					<CardContent className="flex flex-col gap-2">
+						<Button onClick={() => registerPasskey(signedInAs)}>
+							Add passkey
+						</Button>
+						<Button variant="ghost" onClick={finish}>
+							Continue without a passkey
+						</Button>
+					</CardContent>
+				)}
+			</Shell>
+		)
+	}
+
 	if (preview.isPending) {
 		return (
 			<p className="py-10 text-center text-sm text-muted-foreground">
-				Načítám pozvánku…
+				Loading…
 			</p>
 		)
 	}
 
 	if (preview.isError) {
+		if (!isRefusal(preview.error)) {
+			return <LoadError error={preview.error} onRetry={preview.refetch} />
+		}
 		return (
 			<Shell>
 				<CardHeader>
-					<CardTitle>Pozvánka nejde použít</CardTitle>
-					<CardDescription role="alert">
-						{preview.error.message}
-					</CardDescription>
+					<CardTitle role="alert">{preview.error.message}</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<Link to="/" className="text-sm underline">
-						Zpět na přehled
+						Back to Home
 					</Link>
 				</CardContent>
 			</Shell>
 		)
 	}
 
-	if (signedInAs !== null) {
-		return (
-			<Shell>
-				<CardHeader>
-					<CardTitle>Ahoj {signedInAs}</CardTitle>
-					<CardDescription>
-						{passkeyFailed
-							? "Bez passkey se příště nepřihlásíš."
-							: "Přidávám passkey, kterým se příště přihlásíš."}
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-2">
-					{passkeyFailed && (
-						<>
-							<Button
-								disabled={adding}
-								onClick={() => registerPasskey(signedInAs)}
-							>
-								Přidat passkey
-							</Button>
-							<Button variant="ghost" onClick={finish}>
-								Pokračovat bez passkey
-							</Button>
-						</>
-					)}
-				</CardContent>
-			</Shell>
-		)
-	}
+	const refusal = redeem.isError && (
+		<p role="alert" className="text-sm text-destructive">
+			{redeem.error.message}
+		</p>
+	)
 
 	if (preview.data.kind === "recovery") {
 		return (
 			<Shell>
 				<CardHeader>
-					<CardTitle>Obnovit přístup</CardTitle>
-					<CardDescription>
-						Správce ti poslal odkaz k obnově účtu. Po obnově si přidáš nový
-						passkey.
-					</CardDescription>
+					<CardTitle>Restore access: {preview.data.accountName}</CardTitle>
+					<AlreadySignedIn />
 				</CardHeader>
 				<CardContent className="flex flex-col gap-2">
 					<Button disabled={redeem.isPending} onClick={() => submit({})}>
-						Obnovit přístup
+						Restore access
 					</Button>
-					{redeem.isError && (
-						<p role="alert" className="text-sm text-destructive">
-							{redeem.error.message}
-						</p>
-					)}
+					{refusal}
 				</CardContent>
 			</Shell>
 		)
@@ -159,71 +169,71 @@ export const InvitePage = () => {
 	return (
 		<Shell>
 			<CardHeader>
-				<CardTitle>Kdo jsi?</CardTitle>
-				<CardDescription>
-					{preview.data.kind === "setup"
-						? "Založ první účet. Budeš správce."
-						: "Vyber sebe v seznamu, nebo se přidej jako nový hráč."}
-				</CardDescription>
+				<CardTitle>Who are you?</CardTitle>
+				{preview.data.kind === "setup" && (
+					<CardDescription>You'll be the admin.</CardDescription>
+				)}
+				<AlreadySignedIn />
 			</CardHeader>
-			<CardContent className="flex flex-col gap-3">
-				<div className="flex flex-col gap-1.5">
-					{(preview.data.players ?? []).map((player) => (
-						<button
-							key={player.id}
-							type="button"
-							aria-pressed={
-								choice?.kind === "player" && choice.id === player.id
-							}
-							onClick={() => setChoice({ kind: "player", id: player.id })}
-							className={cn(
-								"flex min-h-11 items-center rounded-lg border px-3 text-left text-sm font-medium",
-								choice?.kind === "player" &&
-									choice.id === player.id &&
-									"border-primary bg-muted",
-							)}
-						>
-							{player.name}
-						</button>
-					))}
-					<button
-						type="button"
-						aria-pressed={choice?.kind === "new"}
-						onClick={() => setChoice({ kind: "new" })}
-						className={cn(
-							"flex min-h-11 items-center rounded-lg border border-dashed px-3 text-left text-sm font-medium",
-							choice?.kind === "new" && "border-solid border-primary bg-muted",
-						)}
-					>
-						Jsem nový hráč
-					</button>
-				</div>
-				{choice?.kind === "new" && (
-					<Input
-						aria-label="Tvoje jméno"
-						placeholder="Tvoje jméno"
-						value={newName}
-						autoComplete="off"
-						onChange={(event) => setNewName(event.target.value)}
-					/>
-				)}
-				{redeem.isError && (
-					<p role="alert" className="text-sm text-destructive">
-						{redeem.error.message}
-					</p>
-				)}
-				<Button
-					disabled={!canSubmit || redeem.isPending}
-					onClick={() =>
+			<CardContent>
+				<form
+					className="flex flex-col gap-3"
+					onSubmit={(event) => {
+						event.preventDefault()
+						if (!canSubmit || redeem.isPending) return
 						submit(
 							choice?.kind === "player"
 								? { playerId: choice.id }
 								: { newPlayerName: newName.trim() },
 						)
-					}
+					}}
 				>
-					Pokračovat
-				</Button>
+					<div className="flex flex-col gap-1.5">
+						{preview.data.players.map((player) => (
+							<button
+								key={player.id}
+								type="button"
+								aria-pressed={
+									choice?.kind === "player" && choice.id === player.id
+								}
+								onClick={() => setChoice({ kind: "player", id: player.id })}
+								className={cn(
+									"flex min-h-11 items-center rounded-lg border px-3 text-left text-sm font-medium",
+									choice?.kind === "player" &&
+										choice.id === player.id &&
+										"border-primary bg-muted",
+								)}
+							>
+								{player.name}
+							</button>
+						))}
+						<button
+							type="button"
+							aria-pressed={choice?.kind === "new"}
+							onClick={() => setChoice({ kind: "new" })}
+							className={cn(
+								"flex min-h-11 items-center rounded-lg border border-dashed px-3 text-left text-sm font-medium",
+								choice?.kind === "new" &&
+									"border-solid border-primary bg-muted",
+							)}
+						>
+							I'm a new player
+						</button>
+					</div>
+					{choice?.kind === "new" && (
+						<Input
+							aria-label="Your name"
+							placeholder="Your name"
+							value={newName}
+							autoComplete="off"
+							onChange={(event) => setNewName(event.target.value)}
+						/>
+					)}
+					{refusal}
+					<Button type="submit" disabled={!canSubmit || redeem.isPending}>
+						Continue
+					</Button>
+				</form>
 			</CardContent>
 		</Shell>
 	)

@@ -1,19 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Copy } from "lucide-react"
 import { toast } from "sonner"
+import { CopyField } from "@/components/copy-field"
 import { Button } from "@/components/ui/button"
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { api, failure } from "@/lib/api"
-import { copyText } from "@/lib/copy-text"
 import { connectAddress } from "./connect-address"
-import { errorText } from "./error-text"
+
+const day = new Intl.DateTimeFormat("en-GB", {
+	timeZone: "Europe/Prague",
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+})
 
 export const AgentsCard = () => {
 	const queryClient = useQueryClient()
@@ -35,40 +33,21 @@ export const AgentsCard = () => {
 		},
 		onSuccess: async () => {
 			await queryClient.invalidateQueries({ queryKey: ["agents"] })
-			toast.success("Agent odpojen.")
+			toast.success("Agent disconnected.")
 		},
-		onError: (error) => toast.error(errorText(error)),
+		onError: (error) => toast.error(error.message),
 	})
 
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Agenti</CardTitle>
-				<CardDescription>
-					Řekni agentovi, ať zapíše zápas. Přidej mu tuhle adresu a povol mu
-					přístup, bude pracovat pod tvým jménem.
-				</CardDescription>
+				<CardTitle>Agents</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
-				<div className="flex gap-2">
-					<Input
-						readOnly
-						aria-label="Adresa pro agenta"
-						value={url}
-						onFocus={(event) => event.target.select()}
-					/>
-					<Button
-						variant="outline"
-						size="icon"
-						aria-label="Zkopírovat adresu pro agenta"
-						onClick={() => copyText(url)}
-					>
-						<Copy />
-					</Button>
-				</div>
+				<CopyField label="MCP address" value={url} />
 				<div className="flex flex-col gap-1">
 					<p className="text-xs text-muted-foreground">
-						V Claude Code spusť tohle a pak se přihlas přes /mcp:
+						In Claude Code, run this and then sign in through /mcp:
 					</p>
 					<code className="rounded-md bg-muted px-3 py-2 text-xs select-all wrap-anywhere">
 						{command}
@@ -76,13 +55,11 @@ export const AgentsCard = () => {
 				</div>
 				{agents.isError && (
 					<p role="alert" className="text-sm text-destructive">
-						{errorText(agents.error)}
+						{agents.error.message}
 					</p>
 				)}
 				{agents.isSuccess && agents.data.length === 0 && (
-					<p className="text-sm text-muted-foreground">
-						Zatím žádný propojený agent.
-					</p>
+					<p className="text-sm text-muted-foreground">No connected agents.</p>
 				)}
 				<ul>
 					{agents.data?.map(({ id, name, connectedAt }) => (
@@ -93,21 +70,18 @@ export const AgentsCard = () => {
 							<span className="flex min-w-0 flex-col">
 								<span className="truncate text-sm">{name}</span>
 								<span className="truncate text-xs text-muted-foreground">
-									Propojeno{" "}
-									{new Date(connectedAt).toLocaleDateString("cs-CZ", {
-										timeZone: "Europe/Prague",
-									})}
+									Connected {day.format(new Date(connectedAt))}
 								</span>
 							</span>
 							<Button
 								variant="ghost"
 								size="sm"
 								className="text-destructive"
-								aria-label={`Odpojit: ${name}`}
+								aria-label={`Disconnect: ${name}`}
 								disabled={disconnect.isPending}
 								onClick={() => disconnect.mutate(id)}
 							>
-								Odpojit
+								Disconnect
 							</Button>
 						</li>
 					))}

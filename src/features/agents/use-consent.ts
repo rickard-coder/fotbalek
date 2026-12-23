@@ -53,7 +53,7 @@ export const useConsent = ({ search, userId }: UseConsentParams) => {
 				throw new ApiError({
 					status: 400,
 					message:
-						"Agent chce zpátky na adresu, která není bezpečná. Neotevřeli jsme ji.",
+						"The agent asked to go back to an unsafe address, so it wasn't opened.",
 				})
 			}
 			return redirectTo

@@ -67,14 +67,17 @@ export const checkMergeSource = async ({ db, id }: CheckMergeSourceParams) => {
 	const usage = await playerUsage({ db, playerId: id })
 	if (usage.inPlay) throw new Refusal(409, IN_PLAY)
 	if (usage.hasAccount) {
-		throw new Refusal(409, "Hráče s účtem nejde sloučit do jiného.")
+		throw new Refusal(
+			409,
+			"A player with an account can't be merged into another one.",
+		)
 	}
 }
 
 export const mergePlayers = async (params: MergePlayersParams) => {
 	const { db, actor, id, intoId } = params
 	if (id === intoId) {
-		throw new Refusal(400, "Hráče nejde sloučit se sebou samým.")
+		throw new Refusal(400, "A player can't be merged into themselves.")
 	}
 	await permitPlayers({ db, actor, playerIds: [id, intoId] })
 	const before = await getPlayer({ db, id })
@@ -121,13 +124,13 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 	if (shared.length > 0) {
 		throw new Refusal(
 			409,
-			"Tihle hráči hráli ve stejném zápase, sloučit je nejde.",
+			"These players were in the same match, so they can't be merged.",
 		)
 	}
 	if (sharedTournament.length > 0) {
 		throw new Refusal(
 			409,
-			"Tihle hráči hráli ve stejném turnaji, sloučit je nejde.",
+			"These players were in the same tournament, so they can't be merged.",
 		)
 	}
 	const [row] = before.rows.player
@@ -148,7 +151,7 @@ export const mergePlayers = async (params: MergePlayersParams) => {
 				entity: "player",
 				entityId: id,
 				action: "merge",
-				summary: `Sloučeni hráči „${row.name}“ a ${into.rows.player[0].name}`,
+				summary: `Merged player ${row.name} into ${into.rows.player[0].name}`,
 				before: {
 					...before,
 					rows: { ...before.rows, matchPlayer: moved, entrant: entered },

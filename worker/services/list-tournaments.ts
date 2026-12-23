@@ -14,5 +14,7 @@ export const listTournaments = async ({ db }: ListTournamentsParams) =>
 			createdAt: row.createdAt,
 			entrants: entrants.filter((listed) => listed.removedAt === null).length,
 			finished: progress.finished,
+			winner:
+				entrants.find((listed) => listed.id === progress.winner)?.label ?? null,
 		}
 	})

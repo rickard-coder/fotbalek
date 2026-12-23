@@ -18,8 +18,8 @@ describe("inviteLines", () => {
 				showCreator: false,
 			}),
 		).toEqual({
-			title: "Pozvánka z 18. 12. 14:30",
-			detail: "Platí do 25. 12. 14:30",
+			title: "Invite from 18 Dec, 14:30",
+			detail: "Valid until 25 Dec, 14:30",
 		})
 	})
 
@@ -36,8 +36,8 @@ describe("inviteLines", () => {
 				showCreator: true,
 			}),
 		).toEqual({
-			title: "Obnova účtu: Lucie",
-			detail: "Od: Honza · platí do 19. 12. 14:30",
+			title: "Recovery link: Lucie",
+			detail: "By Honza · valid until 19 Dec, 14:30",
 		})
 	})
 })

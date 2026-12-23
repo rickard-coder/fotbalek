@@ -35,7 +35,7 @@ export const RankedRow = ({
 			<span className="flex min-w-0 flex-1 flex-col">
 				<span className="truncate font-medium">{name}</span>
 				<span className="text-xs text-muted-foreground">
-					{won} V · {lost} P
+					{won} W · {lost} L
 				</span>
 			</span>
 			<span className="flex flex-col items-end gap-1">{children}</span>

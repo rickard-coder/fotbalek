@@ -8,7 +8,7 @@ export const getPlayer = async ({ db, id }: GetPlayerParams) => {
 	const snapshot = await snapshotOf({ db, entity: "player", id })
 	const [row] = snapshot?.rows.player ?? []
 	if (!snapshot || !row || row.hiddenAt !== null || row.deletedAt !== null) {
-		throw new Refusal(404, "Hráč neexistuje.")
+		throw new Refusal(404, "This player doesn't exist.")
 	}
 	return snapshot
 }

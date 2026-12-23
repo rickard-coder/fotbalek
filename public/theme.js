@@ -6,4 +6,7 @@
 		stored === "dark" ||
 		(stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
 	document.documentElement.classList.toggle("dark", dark)
+	document
+		.querySelector('meta[name="theme-color"]')
+		.setAttribute("content", dark ? "#09090b" : "#ffffff")
 })()

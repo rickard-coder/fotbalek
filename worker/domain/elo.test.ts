@@ -253,7 +253,7 @@ describe("winChance", () => {
 		expect(winChance({ blue: [1136], orange: [1236] })).toBeCloseTo(0.36, 2)
 	})
 
-	it("rates a pair by its average, so a 2 na 1 weighs the pair against the one", () => {
+	it("rates a pair by its average, so a 2v1 weighs the pair against the one", () => {
 		expect(winChance({ blue: [1300, 1100], orange: [1200] })).toBe(0.5)
 		expect(winChance({ blue: [1094], orange: [1012, 968] })).toBeCloseTo(
 			winChance({ blue: [1094], orange: [990] }),

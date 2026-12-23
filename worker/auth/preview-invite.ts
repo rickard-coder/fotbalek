@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { Db } from "../db/get-db"
 import { player, user } from "../db/schema"
 import type { Env } from "../env"
+import { getAccount } from "./find-account"
 import { findInvite } from "./find-invite"
 
 export const previewInviteInput = z.object({
@@ -26,7 +27,13 @@ const playersWithoutAccount = async (db: Db) => {
 }
 
 export const previewInvite = async (params: PreviewInviteParams) => {
-	const { kind } = await findInvite(params)
-	if (kind === "recovery") return { kind }
-	return { kind, players: await playersWithoutAccount(params.db) }
+	const { db } = params
+	const found = await findInvite(params)
+	const { kind } = found
+	if (kind !== "recovery") {
+		return { kind, players: await playersWithoutAccount(db) }
+	}
+	// Whoever holds the link can sign in as this person, so it may name them.
+	const { name } = await getAccount({ db, userId: found.userId! })
+	return { kind, accountName: name }
 }

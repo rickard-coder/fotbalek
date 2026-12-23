@@ -228,6 +228,6 @@ describe("get_player_profile", () => {
 				name,
 				args: { player: crypto.randomUUID() },
 			}),
-		).toBe("Hráč neexistuje.")
+		).toBe("This player doesn't exist.")
 	})
 })

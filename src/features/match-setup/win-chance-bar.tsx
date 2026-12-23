@@ -1,5 +1,5 @@
 import { useLeaderboard } from "@/features/leaderboard/use-leaderboard"
-import { type Mode, modeLabel } from "@/lib/modes"
+import type { Mode } from "@/lib/modes"
 import { cn } from "@/lib/utils"
 import { idsOf, type Slots } from "./slots"
 import { teamChances } from "./win-chance"
@@ -31,29 +31,28 @@ export const WinChanceBar = ({ mode, blue, orange }: WinChanceBarProps) => {
 		blue: idsOf(blue),
 		orange: idsOf(orange),
 	})
-	const league = modeLabel(mode)
 
 	return (
 		<div
 			role="img"
-			aria-label={`Šance na výhru podle ELO v lize ${league}: Modří ${chances.blue} %, Oranžoví ${chances.orange} %`}
+			aria-label={`Chance to win by ELO: Blue ${chances.blue}%, Orange ${chances.orange}%`}
 			className="flex flex-col gap-1.5 tabular-nums"
 		>
 			<div className="flex items-baseline justify-between gap-2 text-[13px]">
 				<span className="inline-flex gap-1">
-					<span className="text-muted-foreground">Modří</span>
-					<span className="font-semibold text-team-blue">{chances.blue} %</span>
+					<span className="text-muted-foreground">Blue</span>
+					<span className="font-semibold text-team-blue">{chances.blue}%</span>
 				</span>
 				<span className="inline-flex gap-1">
 					<span className="font-semibold text-team-orange">
-						{chances.orange} %
+						{chances.orange}%
 					</span>
-					<span className="text-muted-foreground">Oranžoví</span>
+					<span className="text-muted-foreground">Orange</span>
 				</span>
 			</div>
 			<ChanceStrip blue={chances.blue} className="h-1.5" />
 			<span className="text-center text-xs text-muted-foreground">
-				podle ELO · {league}
+				chance to win by ELO
 			</span>
 		</div>
 	)

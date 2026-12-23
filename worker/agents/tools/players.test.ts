@@ -10,6 +10,8 @@ import {
 	signInAdmin,
 	signInMember,
 } from "../../__support__/test-app"
+import { PLAYER_ONLY } from "../../domain/permissions"
+import { STALE_VERSION } from "../../history/refuse-conflict"
 
 type Listed = { id: string; name: string; version: number; hasAccount: boolean }
 
@@ -82,10 +84,10 @@ describe("add_player", () => {
 		const refused = (name: string) =>
 			refusedTool({ token, name: "add_player", args: { name } })
 
-		expect(await refused("petr")).toBe("Hráč „Petr“ už existuje.")
-		expect(await refused("  ")).toBe("Zadej jméno hráče.")
+		expect(await refused("petr")).toBe("The name Petr is taken.")
+		expect(await refused("  ")).toBe("Enter a name.")
 		expect(await refused("a".repeat(41))).toBe(
-			"Jméno může mít nejvýš 40 znaků.",
+			"A name can have at most 40 characters.",
 		)
 		expect(await refused("a".repeat(201))).toContain("<=200 characters")
 	})
@@ -113,7 +115,7 @@ describe("rename_player", () => {
 				name: "rename_player",
 				args: { player: "Starší", newName: "Novější", version: 9 },
 			}),
-		).toContain("změnil")
+		).toContain(STALE_VERSION)
 	})
 
 	it("lets a member rename themself but nobody else with an account", async () => {
@@ -124,7 +126,7 @@ describe("rename_player", () => {
 				...rename,
 				args: { player: "Admin", newName: "Šéf", version: 1 },
 			}),
-		).toBe("Hráče s účtem může upravit jen on sám nebo správce.")
+		).toBe(PLAYER_ONLY)
 		expect(
 			await callTool({
 				...rename,
@@ -173,7 +175,7 @@ describe("merge_players", () => {
 				name: "merge_players",
 				args: { duplicate: petr.playerId, keep: "Petr Host" },
 			}),
-		).toBe("Hráče s účtem nejde sloučit do jiného.")
+		).toBe("A player with an account can't be merged into another one.")
 	})
 
 	it("refuses a member merging into somebody else's account", async () => {
@@ -185,7 +187,7 @@ describe("merge_players", () => {
 				name: "merge_players",
 				args: { duplicate: "Admin Host", keep: "Admin" },
 			}),
-		).toBe("Hráče s účtem může upravit jen on sám nebo správce.")
+		).toBe(PLAYER_ONLY)
 	})
 
 	it("refuses two names of one player", async () => {
@@ -197,7 +199,7 @@ describe("merge_players", () => {
 				name: "merge_players",
 				args: { duplicate: "Jediný", keep: id },
 			}),
-		).toBe("Hráče nejde sloučit se sebou samým.")
+		).toBe("A player can't be merged into themselves.")
 	})
 })
 
@@ -228,9 +230,9 @@ describe("delete_player", () => {
 				args: { player: "Admin" },
 			})
 
-		expect(await refused(token)).toBe(
-			"Hráče s účtem může upravit jen on sám nebo správce.",
+		expect(await refused(token)).toBe(PLAYER_ONLY)
+		expect(await refused(adminToken)).toBe(
+			"A player with an account can't be deleted.",
 		)
-		expect(await refused(adminToken)).toBe("Hráče s účtem nejde smazat.")
 	})
 })

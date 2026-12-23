@@ -33,6 +33,17 @@ export const pickerOptions = ({
 	]
 }
 
+type OnlyOptionParams = { options: PickerOption[] }
+
+// What Enter picks with nothing highlighted: the one player who fits, or the new
+// name when nobody does. With more to choose from it picks nothing.
+export const onlyOption = ({ options }: OnlyOptionParams) => {
+	const players = options.filter(({ kind }) => kind === "player")
+	if (players.length === 0) return options[0]
+	const free = players.filter(({ disabled }) => !disabled)
+	return free.length === 1 ? free[0] : undefined
+}
+
 type StepActiveParams = {
 	options: { disabled: boolean }[]
 	active: number

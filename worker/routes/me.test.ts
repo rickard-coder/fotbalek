@@ -66,7 +66,9 @@ describe("my passkeys", () => {
 		})
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Passkey neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This passkey doesn't exist.",
+		})
 		expect(await db.$count(passkey, eq(passkey.id, "phone"))).toBe(1)
 	})
 

@@ -6,9 +6,11 @@ import {
 import { Link } from "@tanstack/react-router"
 import { ChevronRight, PenLine, Plus } from "lucide-react"
 import { useEffect, useRef } from "react"
+import { LoadError } from "@/components/load-error"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LeaderboardList } from "@/features/leaderboard/leaderboard-list"
+import { useLiveMatches } from "@/features/live/use-live-matches"
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import { api, failure } from "@/lib/api"
 import { leagueCaption, useLeague } from "@/lib/league"
@@ -25,15 +27,7 @@ export const HomePage = () => {
 	const [league, setLeague] = useLeague()
 	const queryClient = useQueryClient()
 	const liveIds = useRef<string | null>(null)
-	const live = useQuery({
-		queryKey: ["live"],
-		queryFn: async () => {
-			const response = await api.api.live.$get()
-			if (!response.ok) throw await failure(response)
-			return response.json()
-		},
-		refetchInterval: LIVE_POLL_MS,
-	})
+	const live = useLiveMatches({ pollMs: LIVE_POLL_MS })
 	const home = useQuery({
 		queryKey: ["home", league],
 		// The previous league stays on screen until the picked one loads.
@@ -67,20 +61,23 @@ export const HomePage = () => {
 					<Button asChild className="h-11">
 						<Link to="/zapas/novy">
 							<Plus />
-							Nový zápas
+							New match
 						</Link>
 					</Button>
 					<Button asChild variant="outline" className="h-11">
 						<Link to="/zapas/vysledek">
 							<PenLine />
-							Zapsat výsledek
+							Add result
 						</Link>
 					</Button>
 				</div>
 			)}
-			{home.isError && (
-				<p className="text-sm text-destructive">{home.error.message}</p>
-			)}
+			{home.isError &&
+				(data ? (
+					<p className="text-sm text-destructive">{home.error.message}</p>
+				) : (
+					<LoadError error={home.error} onRetry={home.refetch} />
+				))}
 			{live.data?.running && <LiveCard match={live.data.running} />}
 			{live.data && <PausedList matches={live.data.paused} />}
 			{/* A rematch needs an account, and waits while another match is on. */}
@@ -89,22 +86,23 @@ export const HomePage = () => {
 			)}
 			<Card className="gap-0 overflow-hidden py-0 shadow-xs">
 				<div className="flex items-baseline justify-between px-4 pt-3.5 pb-2">
-					<h2 className="text-[15px] font-semibold tracking-tight">Žebříček</h2>
+					<h2 className="text-[15px] font-semibold tracking-tight">
+						Leaderboard
+					</h2>
 					{data && (
 						<span className="text-xs text-muted-foreground">
-							podle ELO · {data.playerCount}{" "}
+							{data.playerCount}{" "}
 							{plural({
 								count: data.playerCount,
-								one: "hráč",
-								few: "hráči",
-								many: "hráčů",
+								one: "player",
+								other: "players",
 							})}
 						</span>
 					)}
 				</div>
 				<div className="flex flex-col gap-2 px-4 pb-3">
 					<ModeToggle
-						label="Liga"
+						label="League"
 						modes={MATCH_MODES}
 						value={league}
 						onChange={setLeague}
@@ -117,7 +115,7 @@ export const HomePage = () => {
 				</div>
 				{data?.leaderboard.length === 0 && (
 					<p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
-						Zatím nikdo neodehrál zápas {modeLabel(league)}.
+						No {modeLabel(league)} matches yet.
 					</p>
 				)}
 				{data && <LeaderboardList rows={data.leaderboard} />}
@@ -125,7 +123,7 @@ export const HomePage = () => {
 					to="/zebricek"
 					className="flex h-11 items-center justify-center gap-1 border-t text-[13px] font-medium"
 				>
-					Celý žebříček
+					Full leaderboard
 					<ChevronRight className="size-3.5" aria-hidden="true" />
 				</Link>
 			</Card>

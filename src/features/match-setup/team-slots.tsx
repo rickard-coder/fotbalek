@@ -20,7 +20,7 @@ type TeamSlotsProps = {
 }
 
 const teamName = (side: "blue" | "orange") =>
-	side === "blue" ? "Modří" : "Oranžoví"
+	side === "blue" ? "Blue" : "Orange"
 
 export const TeamSlots = ({
 	side,
@@ -74,7 +74,7 @@ export const TeamSlots = ({
 						label={
 							paired
 								? `${positionLabel(ROLES[index])}: ${name}`
-								: `Hráč: ${name}`
+								: `Player: ${name}`
 						}
 						value={seat}
 						players={players}
@@ -94,7 +94,7 @@ type SwapPositionsItemProps = {
 	onChange: (slots: Slots) => void
 }
 
-// The ⋯ menu item that swaps a pair's Obrana and Útok; nothing for a lone player.
+// The ⋯ menu item that swaps a pair's Defense and Attack; nothing for a lone player.
 export const SwapPositionsItem = ({
 	side,
 	slots,
@@ -107,7 +107,7 @@ export const SwapPositionsItem = ({
 			onSelect={() => onChange(swapPositions(slots))}
 		>
 			<ArrowDownUp />
-			Prohodit pozice: {teamName(side)}
+			Swap positions: {teamName(side)}
 		</DropdownMenuItem>
 	)
 }

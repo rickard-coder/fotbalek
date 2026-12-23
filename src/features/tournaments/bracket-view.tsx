@@ -25,7 +25,7 @@ export const BracketView = ({
 	const seeds = seedsOfBracket({ firstRound: rounds[0]?.slots ?? [] })
 
 	if (rounds.length === 0) {
-		return <p className="text-sm text-muted-foreground">Pavouk zatím není.</p>
+		return <p className="text-sm text-muted-foreground">No bracket yet.</p>
 	}
 
 	const choose = (entrantId: string) => {
@@ -50,12 +50,12 @@ export const BracketView = ({
 				text: labels.get(id) ?? "?",
 				seed: slot.round === 1 ? seeds.indexOf(id) + 1 : 0,
 			}
-		if (slot.round === 1) return { id: null, text: "volný los", seed: 0 }
+		if (slot.round === 1) return { id: null, text: "bye", seed: 0 }
 		const previous = rounds[slot.round - 2]
 		const feeder = slot.slot * 2 + (side === "a" ? 0 : 1)
 		return {
 			id: null,
-			text: `Vítěz ${shortSlotName({ round: slot.round - 1, rounds: rounds.length, slot: feeder, slotCount: previous.slots.length })}`,
+			text: `Winner of ${shortSlotName({ round: slot.round - 1, rounds: rounds.length, slot: feeder, slotCount: previous.slots.length })}`,
 			seed: 0,
 		}
 	}
@@ -63,11 +63,11 @@ export const BracketView = ({
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="-mx-1 overflow-x-auto px-1 pb-1">
-				<div className="flex min-w-max gap-5">
+				<div className="flex gap-5">
 					{rounds.map(({ round, slots }) => (
 						<div
 							key={round}
-							className="flex w-48 flex-col justify-around gap-4"
+							className="flex max-w-72 min-w-48 flex-1 flex-col justify-around gap-4 lg:min-w-40"
 						>
 							{slots.map((slot) => {
 								const bye = byeOf(slot)
@@ -88,7 +88,7 @@ export const BracketView = ({
 												{labels.get(bye) ?? "?"}
 											</span>
 											<span className="shrink-0 text-xs text-muted-foreground">
-												· volný los
+												· bye
 											</span>
 										</>
 									)
@@ -186,7 +186,7 @@ export const BracketView = ({
 										</div>
 										{slot.walkover && (
 											<span className="text-[11px] text-muted-foreground">
-												skreč
+												walkover
 											</span>
 										)}
 									</div>
@@ -198,7 +198,7 @@ export const BracketView = ({
 			</div>
 			{editable && (
 				<p className="text-xs text-muted-foreground">
-					Klepni na dva hráče v prvním kole a prohodí se.
+					Tap two players in the first round to swap them.
 				</p>
 			)}
 		</div>

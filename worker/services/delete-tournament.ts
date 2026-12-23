@@ -22,7 +22,7 @@ export const deleteTournament = async ({
 		db,
 		actor,
 		action: "delete",
-		summary: `Smazán turnaj ${snapshot.rows.tournament[0].name}`,
+		summary: `Deleted tournament ${snapshot.rows.tournament[0].name}`,
 		snapshot,
 		changes: { deletedAt: Date.now() },
 	})

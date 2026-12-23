@@ -16,7 +16,7 @@ export const RECOVERY_INVITE_MS = DAY_MS
 export const JOIN_INVITE_MS = 7 * DAY_MS
 export const MAX_OPEN_JOIN_INVITES = 5
 
-const TOO_MANY_INVITES = "Máš moc otevřených pozvánek. Nějakou nejdřív zruš."
+const TOO_MANY_INVITES = "You have too many open invites. Cancel one first."
 
 type CreateInviteParams = {
 	db: Db
@@ -52,6 +52,7 @@ export const createInvite = async ({
 			? null
 			: await getAccount({ db, userId: recoveryFor })
 	const token = newInviteToken()
+	const id = await hashInviteToken(token)
 	const now = Date.now()
 	const expiresAt =
 		recovered !== null
@@ -62,7 +63,7 @@ export const createInvite = async ({
 	await db
 		.batch([
 			db.insert(invite).values({
-				id: await hashInviteToken(token),
+				id,
 				kind: recovered === null ? "join" : "recovery",
 				userId: recoveryFor,
 				createdBy: actor.id,
@@ -77,8 +78,8 @@ export const createInvite = async ({
 				action: recovered === null ? "invite" : "recovery_invite",
 				summary:
 					recovered === null
-						? `Pozvánka vytvořena: ${actor.name}`
-						: `Obnova účtu odeslána: ${recovered.name}`,
+						? `Invite created: ${actor.name}`
+						: `Recovery link created: ${recovered.name}`,
 				before: null,
 				after: null,
 			}),
@@ -93,5 +94,5 @@ export const createInvite = async ({
 			}
 			throw error
 		})
-	return { url: `${env.APP_URL}/pozvanka/${token}` }
+	return { id, url: `${env.APP_URL}/pozvanka/${token}` }
 }

@@ -10,7 +10,7 @@ const nameHint = "At most 40 characters, not used by another player"
 export const playersTools = [
 	defineTool({
 		name: "list_players",
-		title: "Hráči",
+		title: "Players",
 		description:
 			"All players with their id, name, version and whether they have an account. Those who played most in the last 30 days come first.",
 		kind: "read",
@@ -19,7 +19,7 @@ export const playersTools = [
 	}),
 	defineTool({
 		name: "add_player",
-		title: "Přidat hráče",
+		title: "Add player",
 		description:
 			"Adds a player without an account, so they can be put in matches and tournaments. Only when the user asks for a new player: check list_players first, because the person may already be there under a slightly different name. Any member may do it. Returns the new player's id, name and version.",
 		kind: "write",
@@ -28,7 +28,7 @@ export const playersTools = [
 	}),
 	defineTool({
 		name: "rename_player",
-		title: "Přejmenovat hráče",
+		title: "Rename player",
 		description:
 			"Changes a player's name everywhere, past matches included. Anyone may rename a player without an account; one with an account only that player or an admin. Returns the id, name and new version. If one person exists twice under two names, use merge_players instead.",
 		kind: "write",
@@ -52,7 +52,7 @@ export const playersTools = [
 	}),
 	defineTool({
 		name: "merge_players",
-		title: "Sloučit hráče",
+		title: "Merge players",
 		description:
 			'Joins two records of one person: "duplicate" DISAPPEARS and all its matches and tournament entries move to "keep", which STAYS with its own name. Confirm with the user which is which before calling. Refused when the duplicate has an account (then swap the two, if the other has none), when the duplicate is in an unfinished match or tournament, or when the two were ever in the same match or the same tournament. If "keep" has an account, only that player or an admin may do it. Returns who was removed, who was kept, and a changeId for undo_change.',
 		kind: "destructive",
@@ -80,7 +80,7 @@ export const playersTools = [
 	}),
 	defineTool({
 		name: "delete_player",
-		title: "Smazat hráče",
+		title: "Delete player",
 		description:
 			"Takes a player off the list, so they can't be picked any more. One who has played is only hidden: their matches stay and nobody's results change. Any member may do it, but a player with an account can't be deleted, nor one in an unfinished match or tournament. For a person listed twice use merge_players, which keeps their matches together. Returns who was deleted and a changeId for undo_change; a player who never played is gone for good after 30 days.",
 		kind: "destructive",

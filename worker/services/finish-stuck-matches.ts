@@ -7,7 +7,7 @@ import { isWonSql } from "./is-won-sql"
 
 type FinishStuckMatchesParams = { db: Db; ids?: string[] }
 
-const AUTOMATIC_ACTOR_NAME = "Fotbálek (automaticky)"
+const AUTOMATIC_ACTOR_NAME = "Fotbálek (automatic)"
 
 export const finishStuckMatches = async ({
 	db,

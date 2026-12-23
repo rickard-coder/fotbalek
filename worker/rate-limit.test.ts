@@ -32,7 +32,7 @@ describe("rateLimit", () => {
 
 		expect(response.status).toBe(429)
 		expect(await response.json()).toEqual({
-			message: "Moc požadavků najednou, zkus to za chvíli.",
+			message: "Too many requests. Try again in a moment.",
 		})
 		expect(limiter.keys).toEqual(["203.0.113.7"])
 	})

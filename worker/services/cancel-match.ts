@@ -66,7 +66,7 @@ export const cancelMatch = async ({ db, actor, id }: CancelMatchParams) => {
 				entity: "match",
 				entityId: id,
 				action: "cancel",
-				summary: `Zrušen rozehraný zápas ${description}`,
+				summary: `Canceled live match ${description}`,
 				before,
 				after,
 			}),

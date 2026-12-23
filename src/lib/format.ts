@@ -18,12 +18,21 @@ const dayKey = new Intl.DateTimeFormat("en-CA", {
 	day: "2-digit",
 })
 
-const dayName = new Intl.DateTimeFormat("cs-CZ", {
+const dayName = new Intl.DateTimeFormat("en-GB", {
 	timeZone: PRAGUE,
-	weekday: "long",
+	weekday: "short",
 	day: "numeric",
-	month: "numeric",
+	month: "short",
 })
+
+const dayNameWithYear = new Intl.DateTimeFormat("en-GB", {
+	timeZone: PRAGUE,
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+})
+
+const pragueYear = (ms: number) => dayKey.format(ms).slice(0, 4)
 
 const pragueDayNumber = (ms: number) => {
 	const [year, month, day] = dayKey.format(ms).split("-").map(Number)
@@ -35,9 +44,12 @@ type DayLabelParams = { ts: number; now: number }
 export const dayLabel = ({ ts, now }: DayLabelParams) => {
 	if (!isDate(ts)) return NO_DATE
 	const diff = pragueDayNumber(now) - pragueDayNumber(ts)
-	if (diff === 0) return "Dnes"
-	if (diff === 1) return "Včera"
-	return dayName.format(ts)
+	if (diff === 0) return "Today"
+	if (diff === 1) return "Yesterday"
+	// A weekday says nothing about another year, the year does.
+	return (
+		pragueYear(ts) === pragueYear(now) ? dayName : dayNameWithYear
+	).format(ts)
 }
 
 export const formatClock = (ms: number) => {
@@ -46,6 +58,6 @@ export const formatClock = (ms: number) => {
 	return `${Math.floor(totalSeconds / 60)}:${String(seconds).padStart(2, "0")}`
 }
 
-export const formatPercent = (ratio: number) => `${Math.round(ratio * 100)} %`
+export const formatPercent = (ratio: number) => `${Math.round(ratio * 100)}%`
 
 export const formatScore = (left: number, right: number) => `${left}:${right}`

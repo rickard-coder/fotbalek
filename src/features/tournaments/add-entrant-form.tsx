@@ -30,7 +30,7 @@ export const AddEntrantForm = ({
 				<PlayerPicker
 					// biome-ignore lint/suspicious/noArrayIndexKey: fixed-length slots
 					key={index}
-					label={size === 2 ? `Hráč ${index + 1}` : "Přidat účastníka"}
+					label={size === 2 ? `Player ${index + 1}` : "Add player"}
 					value={seat}
 					players={players.data ?? []}
 					takenIds={[...takenIds, ...chosen.map(({ id }) => id)]}
@@ -51,7 +51,7 @@ export const AddEntrantForm = ({
 					setPicked(Array.from({ length: size }, () => null))
 				}}
 			>
-				{size === 2 ? "Přidat dvojici" : "Přidat účastníka"}
+				{size === 2 ? "Add pair" : "Add player"}
 			</Button>
 		</div>
 	)

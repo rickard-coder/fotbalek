@@ -3,37 +3,41 @@ import { Link, useParams } from "@tanstack/react-router"
 import { ArrowDownUp, Pause, Play, Trophy, Undo2, X } from "lucide-react"
 import { useState } from "react"
 import { ActionsMenu } from "@/components/actions-menu"
+import { LoadError } from "@/components/load-error"
 import { PageTitle } from "@/components/page-title"
 import { Button } from "@/components/ui/button"
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { useStartLive } from "@/features/match-setup/use-start-live"
 import { ApiError, api, failure } from "@/lib/api"
 import type { LiveMatch } from "@/lib/api-types"
 import { modeLabel } from "@/lib/modes"
 import { mayCancelLive } from "@/lib/permissions"
 import { useMe } from "@/lib/use-me"
 import { cn } from "@/lib/utils"
-import { winLine } from "@/lib/win-line"
 import { CancelMatchDialog } from "./cancel-match-dialog"
+import { FinishedCard } from "./finished-card"
 import { LiveChance } from "./live-chance"
 import { liveClock } from "./live-clock"
 import { livePollMs, reopenableSince } from "./live-poll"
 import { newestLive } from "./newest-live"
-import { RatingChangeList } from "./rating-change-list"
+import { NowPlaying } from "./now-playing"
 import { ScorePanel } from "./score-panel"
 import { useLiveActions } from "./use-live-actions"
 import { useLiveClock } from "./use-live-clock"
+import { useLiveLayout } from "./use-live-layout"
 import { useReopenWindow } from "./use-reopen-window"
+
+const isGone = (error: unknown) =>
+	error instanceof ApiError && error.status === 404
 
 export const LivePage = () => {
 	const { id } = useParams({ from: "/zapas/zivy/$id" })
 	const me = useMe()
 	const queryClient = useQueryClient()
 	const actions = useLiveActions({ id })
-	const rematch = useStartLive()
+	const layout = useLiveLayout()
 	const [cancelling, setCancelling] = useState(false)
 	const query = useQuery({
 		queryKey: ["live", id],
@@ -45,11 +49,12 @@ export const LivePage = () => {
 				incoming: await response.json(),
 			})
 		},
-		refetchInterval: (query) =>
-			query.state.status === "error"
-				? false
-				: livePollMs({ match: query.state.data, now: Date.now() }),
-		retry: false,
+		refetchInterval: ({ state }) =>
+			livePollMs({
+				match: state.data,
+				gone: isGone(state.error),
+				now: Date.now(),
+			}),
 	})
 	const match = query.data
 	const clock = useLiveClock({
@@ -61,23 +66,24 @@ export const LivePage = () => {
 		finishedAt: match ? reopenableSince(match) : null,
 	})
 
-	if (query.isError) {
-		const missing =
-			query.error instanceof ApiError && query.error.status === 404
+	if (isGone(query.error)) {
 		return (
 			<div className="flex flex-col items-center gap-3 py-16 text-center">
 				<p className="text-sm text-muted-foreground">
-					{missing ? "Tenhle zápas už neběží." : query.error.message}
+					This match no longer exists.
 				</p>
 				<Link to="/" className="text-sm underline">
-					Zpět na přehled
+					Home
 				</Link>
 			</div>
 		)
 	}
-	if (!match) return null
+	if (!match) {
+		return query.isError ? (
+			<LoadError error={query.error} onRetry={query.refetch} />
+		) : null
+	}
 
-	const signedIn = Boolean(me.data)
 	// Only a player of the match, the one who started it, or the admin drives it;
 	// everyone else follows the score.
 	const mayDrive = mayCancelLive({ viewer: me.data, match })
@@ -95,55 +101,15 @@ export const LivePage = () => {
 	const pairedSides = (["blue", "orange"] as const).filter((side) =>
 		match[side].some((seat) => seat.role !== null),
 	)
-	const seatNames = (seats: typeof match.blue) => seats.map((seat) => seat.name)
-	// A tournament match goes back to its tournament; a rematch would be outside it.
 	const { tournament } = match
-	const offersRematch = signedIn && tournament === null
-
-	return (
+	const sideBySide = layout === "sideBySide"
+	const panel = {
+		compact: layout !== "tall",
+		showControls: mayDrive && playing,
+		canAdd: !busy,
+	}
+	const about = (
 		<>
-			<PageTitle title={`Zápas · ${modeLabel(match.mode)}`}>
-				<span
-					className={cn(
-						"font-mono text-[15px] font-semibold whitespace-nowrap",
-						paused && "text-muted-foreground",
-					)}
-				>
-					{paused ? `Přerušeno · ${liveClock(clock)}` : liveClock(clock)}
-				</span>
-				{mayDrive && !finished && (
-					<ActionsMenu>
-						{pairedSides.map((side) => (
-							<DropdownMenuItem
-								key={side}
-								disabled={busy}
-								onSelect={() => actions.swapRoles.mutate(side)}
-							>
-								<ArrowDownUp />
-								Prohodit pozice: {side === "blue" ? "Modří" : "Oranžoví"}
-							</DropdownMenuItem>
-						))}
-						{playing && (
-							<DropdownMenuItem
-								disabled={busy}
-								onSelect={() => actions.pause.mutate()}
-							>
-								<Pause />
-								Přerušit zápas
-							</DropdownMenuItem>
-						)}
-						{(pairedSides.length > 0 || playing) && <DropdownMenuSeparator />}
-						<DropdownMenuItem
-							variant="destructive"
-							disabled={actions.cancel.isPending}
-							onSelect={() => setCancelling(true)}
-						>
-							<X />
-							Zrušit zápas…
-						</DropdownMenuItem>
-					</ActionsMenu>
-				)}
-			</PageTitle>
 			{tournament && (
 				<Link
 					to="/turnaje/$id"
@@ -154,106 +120,133 @@ export const LivePage = () => {
 					<span className="truncate">{tournament.name}</span>
 				</Link>
 			)}
-			<LiveChance match={match} />
-			<ScorePanel
-				side="blue"
-				seats={match.blue}
-				score={match.scoreBlue}
-				showControls={mayDrive && playing}
-				canAdd={!busy}
-				canRemove={!busy && match.scoreBlue > 0}
-				onAdd={() => actions.goal.mutate("blue")}
-				onRemove={() => actions.removeGoal.mutate("blue")}
-			/>
-			{playing && mayDrive && (
-				<Button
-					variant="outline"
-					className="h-11"
-					disabled={busy || match.goalLog.length === 0}
-					onClick={() => actions.undoGoal.mutate()}
+			{/* The line about the lost connection takes its place. */}
+			{!query.isError && <LiveChance match={match} />}
+		</>
+	)
+
+	return (
+		<>
+			<PageTitle title={`Match · ${modeLabel(match.mode)}`}>
+				<span
+					className={cn(
+						"font-mono text-[15px] font-semibold whitespace-nowrap",
+						paused && "text-muted-foreground",
+					)}
 				>
-					<Undo2 />
-					Vrátit gól
-				</Button>
-			)}
-			{finished && (
-				<div className="flex flex-col gap-2.5 rounded-xl border px-4 py-3">
-					<span className="inline-flex items-center gap-2 text-[15px] font-semibold">
-						<Trophy className="size-[18px]" aria-hidden="true" />
-						{winLine({
-							blue: seatNames(match.blue),
-							orange: seatNames(match.orange),
-							scoreBlue: match.scoreBlue,
-							scoreOrange: match.scoreOrange,
-						})}
-					</span>
-					<RatingChangeList match={match} />
-					<div className="mt-0.5 grid grid-cols-2 gap-2">
-						{tournament && (
-							<Button asChild className="h-11">
-								<Link to="/turnaje/$id" params={{ id: tournament.id }}>
-									Zpět na turnaj
-								</Link>
-							</Button>
-						)}
-						{offersRematch && (
-							<Button
-								className="h-11"
-								disabled={rematch.isPending}
-								onClick={() =>
-									rematch.mutate({
-										mode: match.mode,
-										blue: match.blue.map((seat) => seat.id),
-										orange: match.orange.map((seat) => seat.id),
-									})
-								}
-							>
-								Odveta
-							</Button>
-						)}
-						<Button
-							asChild
-							variant="outline"
-							className={
-								tournament || offersRematch ? "h-11" : "col-span-2 h-11"
-							}
-						>
-							<Link to="/">Zpět na přehled</Link>
-						</Button>
-						{mayDrive && reopenable && (
-							<Button
-								variant="secondary"
-								className="col-span-2 h-11"
+					{paused ? `Paused · ${liveClock(clock)}` : liveClock(clock)}
+				</span>
+				{mayDrive && !finished && (
+					<ActionsMenu>
+						{pairedSides.map((side) => (
+							<DropdownMenuItem
+								key={side}
 								disabled={busy}
-								onClick={() => actions.reopen.mutate()}
+								onSelect={() => actions.swapRoles.mutate(side)}
+							>
+								<ArrowDownUp />
+								Swap positions: {side === "blue" ? "Blue" : "Orange"}
+							</DropdownMenuItem>
+						))}
+						{playing && (
+							<DropdownMenuItem
+								disabled={busy}
+								onSelect={() => actions.pause.mutate()}
+							>
+								<Pause />
+								Pause
+							</DropdownMenuItem>
+						)}
+						{(pairedSides.length > 0 || playing) && <DropdownMenuSeparator />}
+						<DropdownMenuItem
+							variant="destructive"
+							disabled={actions.cancel.isPending}
+							onSelect={() => setCancelling(true)}
+						>
+							<X />
+							Cancel match…
+						</DropdownMenuItem>
+					</ActionsMenu>
+				)}
+			</PageTitle>
+			{/* Always there, so that a screen reader hears it change. */}
+			<p
+				role="status"
+				className={
+					query.isError ? "-mt-2 text-xs text-muted-foreground" : "sr-only"
+				}
+			>
+				{query.isError && "No connection. The score may be out of date."}
+			</p>
+			{!sideBySide && about}
+			<div
+				className={cn(
+					"grid grid-cols-1",
+					layout === "tall" ? "gap-3.5" : "gap-2.5",
+					sideBySide && "grid-cols-2",
+				)}
+			>
+				<ScorePanel
+					{...panel}
+					side="blue"
+					seats={match.blue}
+					score={match.scoreBlue}
+					canRemove={!busy && match.scoreBlue > 0}
+					onAdd={() => actions.goal.mutate("blue")}
+					onRemove={() => actions.removeGoal.mutate("blue")}
+				/>
+				{(finished || paused || mayDrive) && (
+					<div
+						className={cn(
+							"flex min-w-0 flex-col gap-2.5 empty:hidden",
+							sideBySide && "col-span-2",
+							sideBySide && (playing ? "order-last" : "order-first"),
+						)}
+					>
+						{playing && (
+							<Button
+								variant="outline"
+								className="h-11"
+								disabled={busy || match.goalLog.length === 0}
+								onClick={() => actions.undoGoal.mutate()}
 							>
 								<Undo2 />
-								Vrátit gól
+								Undo goal
+							</Button>
+						)}
+						{finished && (
+							<FinishedCard
+								match={match}
+								signedIn={Boolean(me.data)}
+								mayReopen={mayDrive && reopenable}
+								busy={busy}
+								onReopen={() => actions.reopen.mutate()}
+							/>
+						)}
+						{paused && <NowPlaying mayResume={mayDrive} />}
+						{paused && mayDrive && (
+							<Button
+								className="h-11"
+								disabled={busy}
+								onClick={() => actions.resume.mutate()}
+							>
+								<Play />
+								Resume
 							</Button>
 						)}
 					</div>
-				</div>
-			)}
-			{paused && mayDrive && (
-				<Button
-					className="h-11"
-					disabled={busy}
-					onClick={() => actions.resume.mutate()}
-				>
-					<Play />
-					Pokračovat
-				</Button>
-			)}
-			<ScorePanel
-				side="orange"
-				seats={match.orange}
-				score={match.scoreOrange}
-				showControls={mayDrive && playing}
-				canAdd={!busy}
-				canRemove={!busy && match.scoreOrange > 0}
-				onAdd={() => actions.goal.mutate("orange")}
-				onRemove={() => actions.removeGoal.mutate("orange")}
-			/>
+				)}
+				<ScorePanel
+					{...panel}
+					side="orange"
+					seats={match.orange}
+					score={match.scoreOrange}
+					canRemove={!busy && match.scoreOrange > 0}
+					onAdd={() => actions.goal.mutate("orange")}
+					onRemove={() => actions.removeGoal.mutate("orange")}
+				/>
+			</div>
+			{sideBySide && about}
 			{mayDrive && (
 				<CancelMatchDialog
 					open={cancelling}

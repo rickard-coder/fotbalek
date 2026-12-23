@@ -1,15 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus, X } from "lucide-react"
-import { type KeyboardEvent, useId, useState } from "react"
+import { type KeyboardEvent, useId, useRef, useState } from "react"
 import { toast } from "sonner"
 import { PlayerAvatar } from "@/components/player-avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { afterTap } from "@/lib/after-tap"
 import { api, failure } from "@/lib/api"
 import type { PlayerListItem, Seat } from "@/lib/api-types"
 import { initialsOf } from "@/lib/initials"
 import { cn } from "@/lib/utils"
-import { type PickerOption, pickerOptions, stepActive } from "./picker-options"
+import {
+	onlyOption,
+	type PickerOption,
+	pickerOptions,
+	stepActive,
+} from "./picker-options"
 
 type PlayerPickerProps = {
 	label: string
@@ -17,6 +23,8 @@ type PlayerPickerProps = {
 	players: PlayerListItem[]
 	takenIds: string[]
 	canAddPlayer: boolean
+	// More players are picked one after another, so the list stays open.
+	several?: boolean
 	onChange: (seat: Seat | null) => void
 }
 
@@ -26,8 +34,10 @@ export const PlayerPicker = ({
 	players,
 	takenIds,
 	canAddPlayer,
+	several = false,
 	onChange,
 }: PlayerPickerProps) => {
+	const input = useRef<HTMLInputElement>(null)
 	const queryClient = useQueryClient()
 	const [typed, setTyped] = useState("")
 	const [open, setOpen] = useState(false)
@@ -43,7 +53,7 @@ export const PlayerPicker = ({
 		onSuccess: async (created) => {
 			await queryClient.invalidateQueries({ queryKey: ["players"] })
 			setTyped("")
-			setOpen(false)
+			setOpen(several)
 			onChange({ id: created.id, name: created.name })
 		},
 		onError: (error) => toast.error(error.message),
@@ -60,7 +70,7 @@ export const PlayerPicker = ({
 					type="button"
 					variant="ghost"
 					size="icon"
-					aria-label={`Odebrat hráče ${value.name}`}
+					aria-label={`Remove ${value.name}`}
 					onClick={() => onChange(null)}
 				>
 					<X />
@@ -72,31 +82,37 @@ export const PlayerPicker = ({
 	const options = pickerOptions({ players, typed, takenIds, canAddPlayer })
 
 	const choose = (option: PickerOption | undefined) => {
-		if (!option || option.disabled) return
+		if (!option || option.disabled || addPlayer.isPending) return
 		if (option.kind === "add") {
 			addPlayer.mutate(option.name)
 			return
 		}
 		setTyped("")
-		setOpen(false)
+		setOpen(several)
 		setActive(-1)
 		onChange({ id: option.player.id, name: option.player.name })
 	}
+
+	const optionId = (index: number) => `${listId}-${index}`
 
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 			event.preventDefault()
 			setOpen(true)
-			setActive(
-				stepActive({
-					options,
-					active,
-					direction: event.key === "ArrowDown" ? 1 : -1,
-				}),
-			)
-		} else if (event.key === "Enter" && open && active >= 0) {
+			const next = stepActive({
+				options,
+				active,
+				direction: event.key === "ArrowDown" ? 1 : -1,
+			})
+			setActive(next)
+			document
+				.getElementById(optionId(next))
+				?.scrollIntoView({ block: "nearest" })
+		} else if (event.key === "Enter") {
+			// Never sends the form around it: the player being typed isn't in it yet.
 			event.preventDefault()
-			choose(options[active])
+			if (open && active >= 0) choose(options[active])
+			else if (typed.trim() !== "") choose(onlyOption({ options }))
 		} else if (event.key === "Escape" && open) {
 			event.preventDefault()
 			event.stopPropagation()
@@ -105,11 +121,10 @@ export const PlayerPicker = ({
 		}
 	}
 
-	const optionId = (index: number) => `${listId}-${index}`
-
 	return (
 		<div className="flex flex-col gap-1.5" data-picker-open={open}>
 			<Input
+				ref={input}
 				role="combobox"
 				aria-label={label}
 				aria-expanded={open}
@@ -119,7 +134,7 @@ export const PlayerPicker = ({
 				aria-activedescendant={
 					open && active >= 0 ? optionId(active) : undefined
 				}
-				placeholder="Hledat nebo přidat hráče"
+				placeholder={canAddPlayer ? "Search or add a player" : "Search players"}
 				value={typed}
 				autoComplete="off"
 				onChange={(event) => {
@@ -130,7 +145,11 @@ export const PlayerPicker = ({
 				onKeyDown={onKeyDown}
 				onFocus={() => setOpen(true)}
 				onClick={() => setOpen(true)}
-				onBlur={() => setOpen(false)}
+				onBlur={() =>
+					afterTap(() => {
+						if (document.activeElement !== input.current) setOpen(false)
+					})
+				}
 			/>
 			<p
 				role="status"
@@ -140,7 +159,7 @@ export const PlayerPicker = ({
 						: "sr-only"
 				}
 			>
-				{open && options.length === 0 ? "Nikdo takový tu není." : ""}
+				{open && options.length === 0 ? "Nobody found." : ""}
 			</p>
 			<div
 				id={listId}
@@ -169,7 +188,7 @@ export const PlayerPicker = ({
 						{option.kind === "add" ? (
 							<>
 								<Plus className="size-4" aria-hidden="true" />
-								Přidat nového hráče „{option.name}“
+								Add “{option.name}”
 							</>
 						) : (
 							option.player.name

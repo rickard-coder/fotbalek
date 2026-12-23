@@ -28,7 +28,7 @@ export const getPlayerProfile = async ({
 	const found = players.find(
 		(candidate) => candidate.id === id && candidate.deletedAt === null,
 	)
-	if (!found) throw new Refusal(404, "Hráč neexistuje.")
+	if (!found) throw new Refusal(404, "This player doesn't exist.")
 	const names = new Map(players.map((known) => [known.id, known.name]))
 	const seated = (playerIds: string[], roles: Record<string, Role>) =>
 		playerIds.map((playerId) => ({

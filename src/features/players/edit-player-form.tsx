@@ -80,17 +80,23 @@ export const EditPlayerForm = ({
 					const error = await failure(response)
 					if (!renamed) throw error
 					throw new PartlySaved(
-						`Jméno uloženo, sloučení se nepovedlo: ${error.message}`,
+						`Name saved, but the merge failed: ${error.message}`,
 					)
 				}
+				return (await response.json()).changeId
 			}
+			return null
 		},
-		onSuccess: async () => {
+		onSuccess: async (mergeId) => {
 			await queryClient.invalidateQueries()
-			toast.success(
-				target ? `Sloučeno do hráče ${target.name}.` : "Hráč uložen.",
-			)
 			onDone()
+			if (mergeId === null) {
+				toast.success("Player saved.")
+				return
+			}
+			toast(`Merged into ${target?.name}.`, {
+				action: { label: "Undo", onClick: () => undo.mutate(mergeId) },
+			})
 		},
 		onError: async (error) => {
 			await queryClient.invalidateQueries(
@@ -111,8 +117,8 @@ export const EditPlayerForm = ({
 		onSuccess: async ({ changeId }) => {
 			await queryClient.invalidateQueries()
 			onDone()
-			toast("Hráč smazán.", {
-				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
+			toast("Player deleted.", {
+				action: { label: "Undo", onClick: () => undo.mutate(changeId) },
 			})
 		},
 		onError: (error) => toast.error(error.message),
@@ -127,7 +133,7 @@ export const EditPlayerForm = ({
 			}}
 		>
 			<div className="flex flex-col gap-1.5">
-				<Label htmlFor="player-name">Jméno</Label>
+				<Label htmlFor="player-name">Name</Label>
 				<Input
 					id="player-name"
 					maxLength={40}
@@ -136,74 +142,71 @@ export const EditPlayerForm = ({
 					autoComplete="off"
 					onChange={(event) => setName(event.target.value)}
 				/>
-				<p className="text-xs text-muted-foreground">
-					Nové jméno se ukáže ve všech jeho zápasech.
-				</p>
 			</div>
-			<div className="flex flex-col gap-1.5">
-				<Label htmlFor="player-merge">Sloučit s jiným hráčem</Label>
-				<Select value={intoId} onValueChange={setIntoId}>
-					<SelectTrigger id="player-merge" className="h-11 w-full">
-						<SelectValue placeholder="Vyber hráče…" />
-					</SelectTrigger>
-					<SelectContent>
-						{players
-							.filter(
-								(other) =>
-									other.id !== player.id &&
-									mayEditPlayer({ viewer: me.data, player: other }),
-							)
-							.map((other) => (
-								<SelectItem key={other.id} value={other.id}>
-									{other.name}
-								</SelectItem>
-							))}
-					</SelectContent>
-				</Select>
-				<p className="text-xs text-muted-foreground">
-					Když někdo vznikl dvakrát pod jiným jménem. Zápasy i ELO se spojí do
-					jednoho hráče.
-				</p>
-				{target && (
-					<p className="text-xs font-medium">
-						Hráč {trimmed || player.name} se sloučí do hráče {target.name}.
-					</p>
-				)}
-			</div>
+			{!player.hasAccount && (
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="player-merge">Merge into another player</Label>
+					<Select value={intoId} onValueChange={setIntoId}>
+						<SelectTrigger id="player-merge" className="h-11 w-full">
+							<SelectValue placeholder="Pick a player" />
+						</SelectTrigger>
+						<SelectContent>
+							{players
+								.filter(
+									(other) =>
+										other.id !== player.id &&
+										mayEditPlayer({ viewer: me.data, player: other }),
+								)
+								.map((other) => (
+									<SelectItem key={other.id} value={other.id}>
+										{other.name}
+									</SelectItem>
+								))}
+						</SelectContent>
+					</Select>
+					{target && (
+						<p className="text-xs font-medium wrap-anywhere">
+							{trimmed || player.name} disappears and their matches move to{" "}
+							{target.name}.
+						</p>
+					)}
+				</div>
+			)}
 			<Button
 				type="submit"
 				size="lg"
 				className="h-12 text-[15px] font-semibold"
 				disabled={save.isPending || (!renamed && !intoId)}
 			>
-				Uložit
+				Save
 			</Button>
-			<div className="flex flex-col gap-1.5">
+			{!player.hasAccount && (
 				<Button
 					type="button"
 					variant="outline"
 					className="h-11 border-destructive/30 text-destructive hover:text-destructive"
 					onClick={() => setConfirmingDelete(true)}
 				>
-					Smazat hráče
+					Delete player
 				</Button>
-				<p className="text-center text-xs text-muted-foreground">
-					Hráč, který už hrál, se jen skryje, aby ostatním zůstaly výsledky.
-				</p>
-			</div>
+			)}
 			<AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Smazat hráče {player.name}?</AlertDialogTitle>
+						<AlertDialogTitle className="wrap-anywhere">
+							Delete {player.name}?
+						</AlertDialogTitle>
 						<AlertDialogDescription>
-							Hráč, který už hrál, se jen skryje, aby ostatním zůstaly výsledky.
-							Do 30 dní ho jde obnovit.
+							Matches they played stay.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel>Zrušit</AlertDialogCancel>
-						<AlertDialogAction onClick={() => remove.mutate()}>
-							Smazat
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							variant="destructive"
+							onClick={() => remove.mutate()}
+						>
+							Delete
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

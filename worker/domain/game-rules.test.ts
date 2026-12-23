@@ -30,7 +30,7 @@ describe("checkFinalScore", () => {
 	])("refuses %i:%i, which nobody won by 2", (scoreBlue, scoreOrange) => {
 		expect(checkFinalScore({ scoreBlue, scoreOrange })).toEqual({
 			ok: false,
-			message: "Vyhrát se musí o 2 góly.",
+			message: "You have to win by 2 goals.",
 		})
 	})
 
@@ -44,7 +44,7 @@ describe("checkFinalScore", () => {
 			expect(checkFinalScore({ scoreBlue, scoreOrange })).toEqual({
 				ok: false,
 				message:
-					"Nad 10 se končí, jakmile jeden tým vede o 2 góly, třeba 12:10.",
+					"Past 10, the match ends as soon as a team leads by 2, like 12:10.",
 			})
 		},
 	)
@@ -52,14 +52,14 @@ describe("checkFinalScore", () => {
 	it("refuses a score where nobody reached 10", () => {
 		expect(checkFinalScore({ scoreBlue: 8, scoreOrange: 6 })).toEqual({
 			ok: false,
-			message: "Hraje se do 10, vítěz musí mít aspoň 10.",
+			message: "The winner needs at least 10 goals.",
 		})
 	})
 
 	it("refuses a score over 99", () => {
 		expect(checkFinalScore({ scoreBlue: 100, scoreOrange: 98 })).toEqual({
 			ok: false,
-			message: "Skóre může být nejvýš 99.",
+			message: "The score can be at most 99.",
 		})
 	})
 
@@ -77,7 +77,7 @@ describe("checkFinalScore", () => {
 	it("refuses a negative score", () => {
 		expect(checkFinalScore({ scoreBlue: -1, scoreOrange: 10 })).toEqual({
 			ok: false,
-			message: "Skóre nemůže být záporné.",
+			message: "The score can't be negative.",
 		})
 	})
 })
@@ -116,7 +116,7 @@ describe("checkLineup", () => {
 			checkLineup({ mode: "1v1", blue: ["a", "b"], orange: ["c"] }),
 		).toEqual({
 			ok: false,
-			message: "V zápase 1 na 1 hraje za každý tým jeden hráč.",
+			message: "A 1v1 match has one player per team.",
 		})
 	})
 
@@ -125,20 +125,20 @@ describe("checkLineup", () => {
 			checkLineup({ mode: "2v2", blue: ["a", "b"], orange: ["c"] }),
 		).toEqual({
 			ok: false,
-			message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+			message: "A 2v2 match has two players per team.",
 		})
 	})
 
 	it("refuses the same player twice on one side", () => {
 		expect(
 			checkLineup({ mode: "2v2", blue: ["a", "a"], orange: ["b", "c"] }),
-		).toEqual({ ok: false, message: "Hráč nemůže být v jednom týmu dvakrát." })
+		).toEqual({ ok: false, message: "A player can't be in a team twice." })
 	})
 
 	it("refuses the same player on both sides", () => {
 		expect(
 			checkLineup({ mode: "2v2", blue: ["a", "b"], orange: ["b", "c"] }),
-		).toEqual({ ok: false, message: "Hráč nemůže hrát za oba týmy." })
+		).toEqual({ ok: false, message: "A player can't play for both teams." })
 	})
 
 	it("accepts the pair on either side in 2v1", () => {
@@ -151,8 +151,7 @@ describe("checkLineup", () => {
 	})
 
 	it("refuses a 2v1 with even sides", () => {
-		const message =
-			"V zápase 2 na 1 hraje za jeden tým jeden hráč a za druhý dva."
+		const message = "A 2v1 match has one player against two."
 		expect(
 			checkLineup({ mode: "2v1", blue: ["a", "b"], orange: ["c", "d"] }),
 		).toEqual({ ok: false, message })
@@ -165,6 +164,6 @@ describe("checkLineup", () => {
 	it("refuses the solo player also in the pair in 2v1", () => {
 		expect(
 			checkLineup({ mode: "2v1", blue: ["a", "b"], orange: ["a"] }),
-		).toEqual({ ok: false, message: "Hráč nemůže hrát za oba týmy." })
+		).toEqual({ ok: false, message: "A player can't play for both teams." })
 	})
 })

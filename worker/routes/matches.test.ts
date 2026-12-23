@@ -132,7 +132,7 @@ const changesOf = (id: string) =>
 		.orderBy(change.at)
 
 describe("record", () => {
-	it("records a 2 na 1 with the pair on either side", async () => {
+	it("records a 2v1 with the pair on either side", async () => {
 		const pairBlue = await recorded({
 			mode: "2v1",
 			blue: [ids.Tereza!, ids.Ondra!],
@@ -154,7 +154,7 @@ describe("record", () => {
 		})
 	})
 
-	it("refuses a 2 na 1 of two players a side", async () => {
+	it("refuses a 2v1 of two players a side", async () => {
 		const response = await recordMatch({
 			mode: "2v1",
 			blue: [ids.Tereza!, ids.Ondra!],
@@ -163,7 +163,7 @@ describe("record", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "V zápase 2 na 1 hraje za jeden tým jeden hráč a za druhý dva.",
+			message: "A 2v1 match has one player against two.",
 		})
 	})
 
@@ -188,7 +188,7 @@ describe("record", () => {
 
 			expect(response.status).toBe(400)
 			expect(await response.json()).toEqual({
-				message: "Vyhrát se musí o 2 góly.",
+				message: "You have to win by 2 goals.",
 			})
 		}
 	})
@@ -223,7 +223,7 @@ describe("record", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+			message: "A 2v2 match has two players per team.",
 		})
 	})
 
@@ -259,9 +259,9 @@ describe("record", () => {
 		const seated = await editMatch(other, { blue: [hidden], version: 1 })
 
 		expect(fresh.status).toBe(409)
-		expect(await fresh.json()).toEqual({ message: "Tenhle hráč je skrytý." })
+		expect(await fresh.json()).toEqual({ message: "This player is hidden." })
 		expect(live.status).toBe(409)
-		expect(await live.json()).toEqual({ message: "Tenhle hráč je skrytý." })
+		expect(await live.json()).toEqual({ message: "This player is hidden." })
 		expect(edited.status).toBe(200)
 		expect(joined.status).toBe(200)
 		expect(seated.status).toBe(409)
@@ -274,7 +274,9 @@ describe("record", () => {
 		})
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This player doesn't exist.",
+		})
 	})
 
 	it("refuses a body that is not a match", async () => {
@@ -286,7 +288,7 @@ describe("record", () => {
 		})
 
 		expect(response.status).toBe(400)
-		expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+		expect(await response.json()).toEqual({ message: "Invalid request." })
 	})
 
 	it("stores a finished match without segments and logs it by first names", async () => {
@@ -315,7 +317,7 @@ describe("record", () => {
 		expect(await changesOf(id)).toMatchObject([
 			{
 				action: "create",
-				summary: "Zapsán zápas Tereza 10:7 Ondra",
+				summary: "Recorded match Tereza 10:7 Ondra",
 				before: null,
 				after: { entity: "match", version: 1 },
 			},
@@ -330,7 +332,7 @@ describe("record", () => {
 
 		const [logged] = await changesOf(id)
 		expect(logged!.summary).toBe(
-			"Zapsán zápas Tereza & Ondra 10:7 Filip & Adam",
+			"Recorded match Tereza & Ondra 10:7 Filip & Adam",
 		)
 		expect(
 			await db
@@ -402,7 +404,9 @@ describe("record", () => {
 			tournamentId: cup!.id,
 		})
 		expect(refused.status).toBe(404)
-		expect(await refused.json()).toEqual({ message: "Turnaj neexistuje." })
+		expect(await refused.json()).toEqual({
+			message: "This tournament doesn't exist.",
+		})
 	})
 
 	it("keeps a given playedAt", async () => {
@@ -506,7 +510,7 @@ describe("when it was played", () => {
 })
 
 describe("edit", () => {
-	it("turns a 2v2 into a 2 na 1 together with a lineup that fits", async () => {
+	it("turns a 2v2 into a 2v1 together with a lineup that fits", async () => {
 		const id = await recorded({
 			blue: [ids.Tereza!, ids.Filip!],
 			orange: [ids.Ondra!, ids.Adam!],
@@ -540,7 +544,7 @@ describe("edit", () => {
 		expect(edited.blue.map((seat) => seat.id)).toEqual([ids.Tereza, ids.Filip])
 		const [, logged] = await changesOf(id)
 		expect(logged!.summary).toBe(
-			"Upraven zápas Tereza & Filip 10:7 Ondra & Adam",
+			"Edited match Tereza & Filip 10:7 Ondra & Adam (new lineup)",
 		)
 	})
 
@@ -572,7 +576,7 @@ describe("edit", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+			message: "A 2v2 match has two players per team.",
 		})
 		expect(await (await getMatch(id)).json()).toMatchObject({ mode: "1v1" })
 	})
@@ -591,7 +595,7 @@ describe("edit", () => {
 		const [, edited] = await changesOf(id)
 		expect(edited).toMatchObject({
 			action: "update",
-			summary: "Upraven zápas Tereza 10:7 Ondra",
+			summary: "Edited match Tereza 10:7 Ondra (10:6 → 10:7)",
 			before: {
 				version: 1,
 				rows: { match: [{ scoreOrange: 6 }] },
@@ -616,7 +620,7 @@ describe("edit", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Tuhle věc mezitím někdo znovu změnil.",
+			message: "Someone changed this in the meantime.",
 		})
 		expect(await (await getMatch(id)).json()).toMatchObject({
 			scoreOrange: 8,
@@ -631,7 +635,7 @@ describe("edit", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "Vyhrát se musí o 2 góly.",
+			message: "You have to win by 2 goals.",
 		})
 	})
 
@@ -700,12 +704,14 @@ describe("edit", () => {
 		const response = await editMatch("missing", { scoreOrange: 1, version: 1 })
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Zápas neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This match doesn't exist.",
+		})
 	})
 })
 
-describe("2 na 1 and tournaments", () => {
-	const NOT_IN_TOURNAMENT = "Zápas 2 na 1 nemůže být v turnaji."
+describe("2v1 and tournaments", () => {
+	const NOT_IN_TOURNAMENT = "A 2v1 match can't be in a tournament."
 
 	const createCup = async () => {
 		const [cup] = await db
@@ -734,7 +740,7 @@ describe("2 na 1 and tournaments", () => {
 		return cup!.id
 	}
 
-	it("refuses a 2 na 1 in a tournament", async () => {
+	it("refuses a 2v1 in a tournament", async () => {
 		const tournamentId = await createCup()
 
 		const response = await recordMatch({
@@ -748,7 +754,7 @@ describe("2 na 1 and tournaments", () => {
 		expect(await response.json()).toEqual({ message: NOT_IN_TOURNAMENT })
 	})
 
-	it("refuses starting a live 2 na 1 in a tournament", async () => {
+	it("refuses starting a live 2v1 in a tournament", async () => {
 		const tournamentId = await createCup()
 
 		const response = await apiRequest({
@@ -767,7 +773,7 @@ describe("2 na 1 and tournaments", () => {
 		expect(await response.json()).toEqual({ message: NOT_IN_TOURNAMENT })
 	})
 
-	it("refuses turning a tournament match into 2 na 1 while it stays in the tournament", async () => {
+	it("refuses turning a tournament match into 2v1 while it stays in the tournament", async () => {
 		const tournamentId = await createCup()
 		const id = await recorded({
 			blue: [ids.Tereza!, ids.Ondra!],
@@ -828,7 +834,7 @@ describe("2 na 1 and tournaments", () => {
 		})
 	})
 
-	it("takes a match out of its tournament when it becomes 2 na 1", async () => {
+	it("takes a match out of its tournament when it becomes 2v1", async () => {
 		const tournamentId = await createCup()
 		const id = await recorded({
 			blue: [ids.Tereza!, ids.Ondra!],
@@ -850,7 +856,7 @@ describe("2 na 1 and tournaments", () => {
 		})
 	})
 
-	it("brings a deleted 2 na 1 back with undo", async () => {
+	it("brings a deleted 2v1 back with undo", async () => {
 		const id = await recorded({
 			mode: "2v1",
 			blue: [ids.Adam!],
@@ -899,7 +905,7 @@ describe("delete", () => {
 			entity: "match",
 			entityId: id,
 			action: "delete",
-			summary: "Smazán zápas Adam 4:10 Tereza",
+			summary: "Deleted match Adam 4:10 Tereza",
 			before: { version: 1 },
 			after: { version: 2 },
 		})
@@ -997,7 +1003,7 @@ describe("list", () => {
 		expect(rated).toEqual(entered)
 	})
 
-	it("lists only 2 na 1 matches for ?mode=2v1", async () => {
+	it("lists only 2v1 matches for ?mode=2v1", async () => {
 		const handicap = await recorded({
 			mode: "2v1",
 			blue: [ids.Adam!],
@@ -1054,9 +1060,9 @@ describe("list", () => {
 })
 
 describe("positions", () => {
-	const NO_ROLES = "Tenhle tým nemá pozice."
-	const NOT_THERE = "Prohození pozic musí být při stavu, který v zápase nastal."
-	const OUT_OF_ORDER = "Prohození pozic musí jít po sobě podle skóre."
+	const NO_ROLES = "This team has no positions."
+	const NOT_THERE = "The swap has to be at a score this match went through."
+	const OUT_OF_ORDER = "The swaps have to follow the score in order."
 
 	const SWAPS: RoleSwap[] = [
 		{ side: "blue", scoreBlue: 3, scoreOrange: 2 },
@@ -1226,7 +1232,7 @@ describe("positions", () => {
 		})
 
 		expect(response.status).toBe(400)
-		expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+		expect(await response.json()).toEqual({ message: "Invalid request." })
 	})
 
 	it("keeps the stored swaps when an edit leaves them out", async () => {
@@ -1483,7 +1489,7 @@ describe("who created it", () => {
 })
 
 describe("input bounds", () => {
-	const INVALID = { message: "Neplatný požadavek." }
+	const INVALID = { message: "Invalid request." }
 	const longId = "x".repeat(65)
 
 	const send = (path: string, method: string, body?: unknown) =>

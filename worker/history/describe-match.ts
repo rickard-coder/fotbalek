@@ -6,7 +6,7 @@ import { shortNames } from "../domain/short-names"
 
 type DescribeMatchParams = {
 	db: Db
-	// A pair comes as it started, [Obrana, Útok].
+	// A pair comes as it started, [Defense, Attack].
 	blue: string[]
 	orange: string[]
 	scoreBlue: number
@@ -27,7 +27,7 @@ export const describeMatch = async ({
 		.from(player)
 		.where(inArray(player.id, [...blue, ...orange]))
 	const names = new Map(players.map(({ id, name }) => [id, name]))
-	// A pair in the positions it finished in, Obrana first, like the live screen.
+	// A pair in the positions it finished in, Defense first, like the live screen.
 	const finished = (side: Side, ids: string[]) =>
 		swapCount({ swaps: roleSwaps, side }) % 2 === 1 ? ids.toReversed() : ids
 	const seated = [...finished("blue", blue), ...finished("orange", orange)]

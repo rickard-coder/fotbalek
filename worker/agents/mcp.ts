@@ -47,7 +47,7 @@ const runTool = async ({ tool, args, api }: RunToolParams) => {
 			return { ...textResult(error.message), isError: true }
 		}
 		console.error(error)
-		return { ...textResult("Něco se pokazilo."), isError: true }
+		return { ...textResult("Something went wrong."), isError: true }
 	}
 }
 

@@ -1,17 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Copy } from "lucide-react"
 import { toast } from "sonner"
+import { CopyField } from "@/components/copy-field"
 import { Button } from "@/components/ui/button"
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { api, failure } from "@/lib/api"
-import { copyText } from "@/lib/copy-text"
+import { useInviteLink } from "./use-open-invites"
 
 export const InviteColleagueCard = () => {
 	const queryClient = useQueryClient()
@@ -24,42 +17,29 @@ export const InviteColleagueCard = () => {
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["invites"] }),
 		onError: (error) => toast.error(error.message),
 	})
+	const link = useInviteLink(create.data)
 
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Pozvat kolegu</CardTitle>
-				<CardDescription>
-					Odkaz jde použít jednou a platí 7 dní.
-				</CardDescription>
+				<CardTitle>Invite a colleague</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-2">
-				{create.data ? (
-					<div className="flex gap-2">
-						<Input
-							readOnly
-							aria-label="Odkaz pozvánky"
-							value={create.data.url}
-							onFocus={(event) => event.target.select()}
-						/>
-						<Button
-							variant="outline"
-							size="icon"
-							aria-label="Zkopírovat odkaz"
-							onClick={() => copyText(create.data.url)}
-						>
-							<Copy />
-						</Button>
-					</div>
-				) : (
-					<Button
-						variant="outline"
-						disabled={create.isPending}
-						onClick={() => create.mutate()}
-					>
-						Vytvořit odkaz
-					</Button>
+				{link && (
+					<>
+						<CopyField label="Invite link" value={link} />
+						<p className="text-xs text-muted-foreground">
+							Works once, for 7 days.
+						</p>
+					</>
 				)}
+				<Button
+					variant="outline"
+					disabled={create.isPending}
+					onClick={() => create.mutate()}
+				>
+					{link ? "Create another link" : "Create invite link"}
+				</Button>
 			</CardContent>
 		</Card>
 	)

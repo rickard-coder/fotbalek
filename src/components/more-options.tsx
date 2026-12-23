@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react"
 import { cn } from "@/lib/utils"
 
 type MoreOptionsProps = {
-	// What is filled in, shown under the heading, e.g. "Dnes 13:20 · bez délky".
+	// What is filled in, shown under the heading, e.g. "Today 13:20 · no length".
 	summary: string
 	open: boolean
 	onOpenChange: (open: boolean) => void
@@ -29,7 +29,7 @@ export const MoreOptions = ({
 				onClick={() => onOpenChange(!open)}
 			>
 				<span className="flex min-w-0 flex-1 flex-col gap-px">
-					<span className="text-sm font-medium">Další možnosti</span>
+					<span className="text-sm font-medium">More options</span>
 					<span className="truncate text-xs text-muted-foreground">
 						{summary}
 					</span>

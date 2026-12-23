@@ -45,7 +45,7 @@ set with `wrangler secret put <NAME>`:
   `POST /api/table/remove-goal` (body `{"side": "blue" | "orange"}`, header
   `Authorization: Bearer <token>`) add or take back one goal in the match that is
   running now, and nothing else; a paused or finished match is left alone. The
-  history shows these changes as "Stůl", on behalf of whoever started the match.
+  history shows these changes as "Table", on behalf of whoever started the match.
   Without the secret the routes answer 404.
 
 ## Agents (MCP)

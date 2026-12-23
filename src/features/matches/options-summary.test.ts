@@ -15,7 +15,7 @@ describe("optionsSummary", () => {
 				swaps: 1,
 				tournament: null,
 			}),
-		).toBe("Dnes 13:20 · 14 min · 1 prohození")
+		).toBe("Today 13:20 · 14 min · 1 swap")
 	})
 
 	it("says when the length and the swaps are missing", () => {
@@ -27,7 +27,7 @@ describe("optionsSummary", () => {
 				swaps: 0,
 				tournament: null,
 			}),
-		).toBe("Dnes 13:20 · bez délky · bez prohození")
+		).toBe("Today 13:20 · no length · no swaps")
 	})
 
 	it("counts several swaps", () => {
@@ -39,7 +39,7 @@ describe("optionsSummary", () => {
 				swaps: 3,
 				tournament: null,
 			}),
-		).toBe("Dnes 13:20 · bez délky · 3 prohození")
+		).toBe("Today 13:20 · no length · 3 swaps")
 	})
 
 	it("leaves swaps out when no side is a pair", () => {
@@ -51,7 +51,7 @@ describe("optionsSummary", () => {
 				swaps: null,
 				tournament: null,
 			}),
-		).toBe("Dnes 13:20 · bez délky")
+		).toBe("Today 13:20 · no length")
 	})
 
 	it("ends with the tournament", () => {
@@ -63,7 +63,7 @@ describe("optionsSummary", () => {
 				swaps: 0,
 				tournament: "Vánoční turnaj",
 			}),
-		).toBe("Dnes 13:20 · 14 min · bez prohození · Vánoční turnaj")
+		).toBe("Today 13:20 · 14 min · no swaps · Vánoční turnaj")
 	})
 
 	it("names an earlier day", () => {
@@ -75,7 +75,7 @@ describe("optionsSummary", () => {
 				swaps: null,
 				tournament: null,
 			}),
-		).toBe("Včera 13:20 · bez délky")
+		).toBe("Yesterday 13:20 · no length")
 	})
 
 	it("flags a date that cannot be read", () => {
@@ -87,24 +87,32 @@ describe("optionsSummary", () => {
 				swaps: null,
 				tournament: null,
 			}),
-		).toMatch(/^Neplatné datum · /)
+		).toMatch(/^Invalid date · /)
 	})
 })
 
 describe("mustOpenOptions", () => {
 	it("stays closed while every hidden field is fine", () => {
-		expect(mustOpenOptions({ validDate: true, swapsOk: true })).toBe(false)
+		expect(
+			mustOpenOptions({ validDate: true, validMinutes: true, swapsOk: true }),
+		).toBe(false)
 	})
 
 	it("opens for a date that cannot be read", () => {
-		expect(mustOpenOptions({ validDate: false, swapsOk: true })).toBe(true)
+		expect(
+			mustOpenOptions({ validDate: false, validMinutes: true, swapsOk: true }),
+		).toBe(true)
 	})
 
 	it("opens for swaps that do not fit", () => {
-		expect(mustOpenOptions({ validDate: true, swapsOk: false })).toBe(true)
+		expect(
+			mustOpenOptions({ validDate: true, validMinutes: true, swapsOk: false }),
+		).toBe(true)
 	})
 
 	it("opens when both are wrong", () => {
-		expect(mustOpenOptions({ validDate: false, swapsOk: false })).toBe(true)
+		expect(
+			mustOpenOptions({ validDate: false, validMinutes: true, swapsOk: false }),
+		).toBe(true)
 	})
 })

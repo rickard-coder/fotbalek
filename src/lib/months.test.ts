@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { monthGenitive, monthLocative, monthName, monthStart } from "./months"
+import { monthName, monthStart } from "./months"
 
 const HOUR_MS = 3_600_000
 const JANUARY = new Date(Date.UTC(2027, 0, 14, 9, 30))
@@ -19,14 +19,14 @@ describe("monthStart", () => {
 		const newYear = new Date(Date.UTC(2026, 11, 31, 23, 5))
 
 		expect(monthStart(newYear)).toBe(Date.UTC(2027, 0, 1) - HOUR_MS)
-		expect(monthName(newYear)).toBe("Leden")
+		expect(monthName(newYear)).toBe("January")
 	})
 
 	it("keeps the old month until the last minute of the 31st in Prague", () => {
 		const lastMinute = new Date(Date.UTC(2026, 11, 31, 22, 59))
 
 		expect(monthStart(lastMinute)).toBe(Date.UTC(2026, 11, 1) - HOUR_MS)
-		expect(monthName(lastMinute)).toBe("Prosinec")
+		expect(monthName(lastMinute)).toBe("December")
 	})
 
 	it("crosses into summer time at the end of March", () => {
@@ -37,72 +37,5 @@ describe("monthStart", () => {
 		expect(monthStart(new Date(Date.UTC(2027, 2, 31, 21, 59)))).toBe(
 			Date.UTC(2027, 2, 1) - HOUR_MS,
 		)
-	})
-})
-
-describe("month names", () => {
-	it("names the month for the switch, capitalised", () => {
-		expect(monthName(JANUARY)).toBe("Leden")
-		expect(monthName(DECEMBER)).toBe("Prosinec")
-	})
-
-	it("says from the 1st of which month", () => {
-		expect(monthGenitive(JANUARY)).toBe("ledna")
-		expect(monthGenitive(DECEMBER)).toBe("prosince")
-	})
-
-	it("says in which month", () => {
-		expect(monthLocative(JANUARY)).toBe("lednu")
-		expect(monthLocative(DECEMBER)).toBe("prosinci")
-	})
-
-	it("has a name in every case for all twelve months", () => {
-		const months = Array.from(
-			{ length: 12 },
-			(_, index) => new Date(Date.UTC(2026, index, 15)),
-		)
-
-		expect(months.map(monthName)).toEqual([
-			"Leden",
-			"Únor",
-			"Březen",
-			"Duben",
-			"Květen",
-			"Červen",
-			"Červenec",
-			"Srpen",
-			"Září",
-			"Říjen",
-			"Listopad",
-			"Prosinec",
-		])
-		expect(months.map(monthGenitive)).toEqual([
-			"ledna",
-			"února",
-			"března",
-			"dubna",
-			"května",
-			"června",
-			"července",
-			"srpna",
-			"září",
-			"října",
-			"listopadu",
-			"prosince",
-		])
-		expect(months.map(monthLocative)).toEqual([
-			"lednu",
-			"únoru",
-			"březnu",
-			"dubnu",
-			"květnu",
-			"červnu",
-			"červenci",
-			"srpnu",
-			"září",
-			"říjnu",
-			"listopadu",
-			"prosinci",
-		])
 	})
 })

@@ -113,7 +113,7 @@ describe("restoreSnapshot", () => {
 				entity: "match",
 				entityId: "match-1",
 				action: "update",
-				summary: "Upraven zápas",
+				summary: "Edited match",
 				before,
 				after: edited,
 			}),
@@ -206,7 +206,7 @@ describe("restoreSnapshot", () => {
 					entity: "player",
 					entityId: "ondra",
 					action: "update",
-					summary: "Ondra přejmenován na Ondřej",
+					summary: "Ondra renamed to Ondřej",
 					before: current,
 					after: renamed,
 				}),
@@ -216,7 +216,7 @@ describe("restoreSnapshot", () => {
 
 		expect(failure).toMatchObject({
 			status: 409,
-			message: "Tuhle věc mezitím někdo znovu změnil.",
+			message: "Someone changed this in the meantime.",
 		})
 		expect(await db.$count(change)).toBe(changesBefore)
 		expect(

@@ -66,7 +66,7 @@ export const createTournament = async (params: CreateTournamentParams) => {
 			entity: "tournament",
 			entityId: id,
 			action: "create",
-			summary: `Založen turnaj ${name}`,
+			summary: `Created tournament ${name}`,
 			before: null,
 			after,
 		}),

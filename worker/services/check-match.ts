@@ -34,14 +34,14 @@ export const checkSeats = async ({
 		.from(player)
 		.where(and(inArray(player.id, playerIds), isNull(player.deletedAt)))
 	if (found.length !== playerIds.length) {
-		throw new Refusal(404, "Hráč neexistuje.")
+		throw new Refusal(404, "This player doesn't exist.")
 	}
 	if (
 		found.some(
 			({ id, hiddenAt }) => hiddenAt !== null && !keepHidden.includes(id),
 		)
 	) {
-		throw new Refusal(409, "Tenhle hráč je skrytý.")
+		throw new Refusal(409, "This player is hidden.")
 	}
 }
 

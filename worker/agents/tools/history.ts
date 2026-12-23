@@ -7,9 +7,9 @@ import { timeInput } from "../times"
 export const historyTools = [
 	defineTool({
 		name: "list_history",
-		title: "Historie změn",
+		title: "History",
 		description:
-			'The log of who changed what (matches, players, tournaments, accounts), newest first, 50 changes a page; a shorter page is the last one. "summary" says in Czech what happened. "canUndo" tells whether undo_change will let this user take the change back; "undoable" without "canUndo" means someone else may. Only the latest change of a record can be undone. This is not the list of matches played.',
+			'The log of who changed what (matches, players, tournaments, accounts), newest first, 50 changes a page; a shorter page is the last one. "summary" says what happened. "canUndo" tells whether undo_change will let this user take the change back; "undoable" without "canUndo" means someone else may. Only the latest change of a record can be undone. This is not the list of matches played.',
 		kind: "read",
 		input: z
 			.object({
@@ -34,7 +34,7 @@ export const historyTools = [
 	}),
 	defineTool({
 		name: "undo_change",
-		title: "Vrátit změnu",
+		title: "Undo change",
 		description:
 			"Takes one change back: restores what was deleted or cancelled, returns an edit to its previous values, splits merged players, and removes what the change created. Needs the same rights as making the change. Refused when the record has changed since; then undo the newer change first. Deleted records are purged after 30 days. The undo is itself a new change; its returned id can be undone too.",
 		kind: "write",

@@ -10,8 +10,8 @@ type CheckRoleSwapsParams = {
 	swaps: RoleSwap[]
 }
 
-export const NO_ROLES = "Tenhle tým nemá pozice."
-const NOT_THERE = "Prohození pozic musí být při stavu, který v zápase nastal."
+export const NO_ROLES = "This team has no positions."
+const NOT_THERE = "The swap has to be at a score this match went through."
 
 // More than a match can hold: each side swaps at most once per score it passes.
 export const MAX_ROLE_SWAPS = 4 * MAX_SCORE
@@ -81,7 +81,7 @@ export const checkRoleSwaps = ({
 			swap.scoreBlue < previous.scoreBlue ||
 			swap.scoreOrange < previous.scoreOrange
 		) {
-			return refuse("Prohození pozic musí jít po sobě podle skóre.")
+			return refuse("The swaps have to follow the score in order.")
 		}
 		seen.add(swapKey(swap))
 		previous = swap

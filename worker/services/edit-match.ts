@@ -6,6 +6,7 @@ import { canChangeMatch } from "../domain/permissions"
 import { checkDuration, checkPlayedAt } from "../domain/played-at"
 import { normaliseRoleSwaps } from "../domain/role-swaps"
 import { sameMembers } from "../domain/same-members"
+import { describeEdit } from "../history/describe-edit"
 import { describeMatch } from "../history/describe-match"
 import { changeInsert } from "../history/record-change"
 import { refuseConflict, STALE_VERSION } from "../history/refuse-conflict"
@@ -147,6 +148,10 @@ export const editMatch = async (params: EditMatchParams) => {
 		},
 	} satisfies MatchSnapshot
 	const description = await describeMatch({ db, ...edited, blue, orange })
+	const changed = describeEdit({
+		before: { ...row, tournamentId: storedTournamentId, ...seated },
+		after: { ...edited, blue, orange },
+	})
 	await db
 		.batch([
 			changeInsert({
@@ -155,7 +160,7 @@ export const editMatch = async (params: EditMatchParams) => {
 				entity: "match",
 				entityId: id,
 				action: "update",
-				summary: `Upraven zápas ${description}${tournamentPlan.note}`,
+				summary: `Edited match ${description}${changed}${tournamentPlan.note}`,
 				before,
 				after,
 			}),

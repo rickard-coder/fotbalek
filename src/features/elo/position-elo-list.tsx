@@ -6,7 +6,7 @@ type PositionEloListProps = { rows: PositionEloRow[] }
 
 export const NoPositionMatches = () => (
 	<p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
-		Zatím žádný zápas 2 na 2 s pozicemi.
+		No 2v2 matches with positions yet.
 	</p>
 )
 
@@ -31,9 +31,8 @@ export const PositionEloList = ({ rows }: PositionEloListProps) => {
 								{row.played}{" "}
 								{plural({
 									count: row.played,
-									one: "zápas",
-									few: "zápasy",
-									many: "zápasů",
+									one: "match",
+									other: "matches",
 								})}
 							</span>
 						</span>

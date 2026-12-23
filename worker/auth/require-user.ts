@@ -38,7 +38,7 @@ const signedInUser = async (c: Context<UserEnv>) => {
 		env: c.env,
 		headers: c.req.raw.headers,
 	})
-	if (!sessionUser) throw new Refusal(401, "Pro tuhle akci se přihlas.")
+	if (!sessionUser) throw new Refusal(401, "Sign in to do this.")
 	return sessionUser
 }
 
@@ -50,7 +50,7 @@ export const requireUser = createMiddleware<UserEnv>(async (c, next) => {
 export const requireAdmin = createMiddleware<UserEnv>(async (c, next) => {
 	const sessionUser = await signedInUser(c)
 	if (sessionUser.role !== "admin") {
-		throw new Refusal(403, "Tohle může jen správce.")
+		throw new Refusal(403, "Only the admin can do this.")
 	}
 	c.set("user", sessionUser)
 	await next()

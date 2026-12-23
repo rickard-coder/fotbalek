@@ -18,14 +18,14 @@ export const LengthStats = ({
 	}
 
 	const stats = [
-		{ label: "Průměr", value: avgDurationMs },
-		{ label: "Nejkratší", value: shortestMs },
-		{ label: "Nejdelší", value: longestMs },
+		{ label: "Average", value: avgDurationMs },
+		{ label: "Shortest", value: shortestMs },
+		{ label: "Longest", value: longestMs },
 	]
 
 	return (
 		<section className={cn("flex flex-col", className)}>
-			<h2 className="mb-1.5 text-[15px] font-semibold">Délka zápasů</h2>
+			<h2 className="mb-1.5 text-[15px] font-semibold">Match length</h2>
 			<div className="grid grid-cols-3 gap-2">
 				{stats.map(({ label, value }) => (
 					<div

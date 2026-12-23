@@ -1,29 +1,32 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { History } from "lucide-react"
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
+import { LoadMore } from "@/components/load-more"
 import { api, failure } from "@/lib/api"
 import { groupByDay } from "@/lib/group-by-day"
 import { MATCH_MODES, modeLabel } from "@/lib/modes"
 import { nextCursor, type PageCursor } from "@/lib/page-cursor"
 import { useMe } from "@/lib/use-me"
+import { oneOf, useTabState } from "@/lib/use-tab-state"
 import { cn } from "@/lib/utils"
 import { MatchRow } from "./match-row"
 import { useTournaments } from "./use-tournaments"
 
 const FILTERS = [
-	{ value: "all", label: "Vše" },
+	{ value: "all", label: "All" },
 	...MATCH_MODES.map((mode) => ({ value: mode, label: modeLabel(mode) })),
-	{ value: "tournament", label: "Turnaj" },
+	{ value: "tournament", label: "Tournament" },
 ] as const
 
-type Filter = (typeof FILTERS)[number]["value"]
+const parseFilter = oneOf(["all", ...MATCH_MODES, "tournament"])
 
 export const MatchesPage = () => {
 	const me = useMe()
 	const tournaments = useTournaments()
-	const [filter, setFilter] = useState<Filter>("all")
+	const [filter, setFilter] = useTabState({
+		key: "matches-filter",
+		parse: parseFilter,
+	})
 	const mode = MATCH_MODES.find((listed) => listed === filter)
 	const inTournament = filter === "tournament"
 
@@ -64,13 +67,13 @@ export const MatchesPage = () => {
 	return (
 		<>
 			<div className="flex items-center justify-between">
-				<h1 className="text-lg font-semibold">Zápasy</h1>
+				<h1 className="text-lg font-semibold">Matches</h1>
 				<Link
 					to="/historie"
 					className="inline-flex items-center gap-1.5 text-[13px] font-medium"
 				>
 					<History className="size-4" aria-hidden="true" />
-					Historie změn
+					History
 				</Link>
 			</div>
 			{/* One row that scrolls sideways to the screen edge, scrollbar hidden. */}
@@ -91,12 +94,12 @@ export const MatchesPage = () => {
 					</button>
 				))}
 			</div>
-			{list.isError && (
+			{list.isError && !list.isFetchNextPageError && (
 				<p className="text-sm text-destructive">{list.error.message}</p>
 			)}
 			{list.data && matches.length === 0 && (
 				<p className="py-6 text-center text-sm text-muted-foreground">
-					Zatím žádný zápas.
+					No matches yet.
 				</p>
 			)}
 			{groups.map((group) => (
@@ -110,7 +113,7 @@ export const MatchesPage = () => {
 							match={match}
 							tournamentName={
 								match.tournamentId
-									? (tournamentNames.get(match.tournamentId) ?? "Turnaj")
+									? (tournamentNames.get(match.tournamentId) ?? "Tournament")
 									: null
 							}
 							viewer={me.data}
@@ -118,16 +121,7 @@ export const MatchesPage = () => {
 					))}
 				</section>
 			))}
-			{list.hasNextPage && (
-				<Button
-					variant="outline"
-					className="h-11"
-					disabled={list.isFetchingNextPage}
-					onClick={() => list.fetchNextPage()}
-				>
-					Načíst starší
-				</Button>
-			)}
+			<LoadMore list={list} />
 		</>
 	)
 }

@@ -3,7 +3,7 @@ import { eloChangeLabel, eloChangeTone } from "./elo-change"
 
 type EloDeltaProps = { change: number; className?: string }
 
-// A small coloured "+16" / "−16" that reads as "Změna ELO +16".
+// A small coloured "+16" / "−16" that reads as "ELO change +16".
 export const EloDelta = ({ change, className }: EloDeltaProps) => (
 	<span
 		className={cn(
@@ -12,7 +12,7 @@ export const EloDelta = ({ change, className }: EloDeltaProps) => (
 			className,
 		)}
 	>
-		<span className="sr-only">Změna ELO </span>
+		<span className="sr-only">ELO change </span>
 		{eloChangeLabel(change)}
 	</span>
 )

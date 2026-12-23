@@ -48,7 +48,7 @@ const ScoreInput = ({ value, label, className, onChange }: ScoreInputProps) => {
 type GoalButtonsProps = {
 	value: number
 	max: number
-	// What the buttons change, e.g. "gól: Modří".
+	// What the buttons change, e.g. "goal: Blue".
 	label: string
 	// Makes the number a field to type into, named by this label.
 	inputLabel?: string
@@ -73,7 +73,7 @@ export const GoalButtons = ({
 			variant="outline"
 			size="icon"
 			className={compact ? "size-10" : "size-11"}
-			aria-label={`Ubrat ${label}`}
+			aria-label={`Remove a ${label}`}
 			disabled={value <= 0}
 			onClick={() => onChange(value - 1)}
 		>
@@ -96,7 +96,7 @@ export const GoalButtons = ({
 			variant="outline"
 			size="icon"
 			className={compact ? "size-10" : "size-11"}
-			aria-label={`Přidat ${label}`}
+			aria-label={`Add a ${label}`}
 			disabled={value >= max}
 			onClick={() => onChange(value + 1)}
 		>
@@ -113,13 +113,13 @@ type ScoreStepperProps = {
 
 // A team's final score, typed or set with − / +; sits next to the team name.
 export const ScoreStepper = ({ side, score, onChange }: ScoreStepperProps) => {
-	const team = side === "blue" ? "Modří" : "Oranžoví"
+	const team = side === "blue" ? "Blue" : "Orange"
 	return (
 		<GoalButtons
 			value={score}
 			max={MAX_SCORE}
-			label={`gól: ${team}`}
-			inputLabel={`Skóre: ${team}`}
+			label={`goal: ${team}`}
+			inputLabel={`Score: ${team}`}
 			className={side === "blue" ? "text-team-blue" : "text-team-orange"}
 			onChange={onChange}
 		/>

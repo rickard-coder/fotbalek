@@ -45,8 +45,8 @@ export const PausedList = ({ matches }: PausedListProps) => {
 		},
 		onSuccess: async ({ changeId }) => {
 			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
-			toast("Zápas zrušen.", {
-				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
+			toast("Match canceled.", {
+				action: { label: "Undo", onClick: () => undo.mutate(changeId) },
 			})
 		},
 		onError: (error) => toast.error(error.message),
@@ -58,36 +58,37 @@ export const PausedList = ({ matches }: PausedListProps) => {
 
 	return (
 		<section className="flex flex-col">
-			<h2 className="mb-1.5 text-[15px] font-semibold">Přerušené zápasy</h2>
+			<h2 className="mb-1.5 text-[15px] font-semibold">Paused matches</h2>
 			{matches.map((match) => (
 				<div
 					key={match.id}
 					className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1 border-t py-1.5"
 				>
-					<span className="min-w-0 flex-[1_1_14rem] text-[13px]">
-						<PositionedNames seats={match.blue} />
-						<span className="px-1.5 font-mono font-semibold">
+					{/* A name keeps to one line until it is longer than the row. */}
+					<span className="min-w-0 flex-[1_1_14rem] text-[13px] wrap-anywhere *:inline-block *:max-w-full *:whitespace-normal">
+						<PositionedNames seats={match.blue} />{" "}
+						<span className="px-0.5 font-mono font-semibold">
 							{formatScore(match.scoreBlue, match.scoreOrange)}
-						</span>
+						</span>{" "}
 						<PositionedNames seats={match.orange} />
 					</span>
 					{mayCancelLive({ viewer: me.data, match }) && (
 						<div className="ml-auto flex items-center gap-2.5">
 							<CancelMatchDialog
 								compact
-								label="Zrušit"
-								ariaLabel={`Zrušit: ${nameOf(match)}`}
+								label="Cancel"
+								ariaLabel={`Cancel: ${nameOf(match)}`}
 								disabled={cancel.isPending}
 								onConfirm={() => cancel.mutate(match.id)}
 							/>
 							<Button
 								variant="outline"
 								size="sm"
-								aria-label={`Pokračovat: ${nameOf(match)}`}
+								aria-label={`Resume: ${nameOf(match)}`}
 								disabled={resume.isPending}
 								onClick={() => resume.mutate(match.id)}
 							>
-								Pokračovat
+								Resume
 							</Button>
 						</div>
 					)}

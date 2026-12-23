@@ -1,30 +1,26 @@
 import { type Mode, modeLabel } from "../../lib/modes"
-import { monthGenitive, monthLocative } from "../../lib/months"
+import { monthName } from "../../lib/months"
 import { plural } from "../../lib/plural"
 
-const matches = (count: number) =>
-	`${count} ${plural({ count, one: "zápas", few: "zápasy", many: "zápasů" })}`
+type MatchCountParams = { mode: Mode; matchCount: number }
 
-type TotalCaptionParams = { mode: Mode; matchCount: number }
+const matches = ({ mode, matchCount }: MatchCountParams) =>
+	`${matchCount} ${modeLabel(mode)} ${plural({ count: matchCount, one: "match", other: "matches" })}`
 
-export const totalCaption = ({ mode, matchCount }: TotalCaptionParams) =>
-	`Podle ELO · jen ze zápasů ${modeLabel(mode)} · ${matches(matchCount)}`
+export const totalCaption = matches
 
-type MonthCaptionParams = { mode: Mode; matchCount: number; month: Date }
+type MonthCaptionParams = MatchCountParams & { month: Date }
 
-export const monthCaption = ({
-	mode,
-	matchCount,
-	month,
-}: MonthCaptionParams) =>
-	matchCount === 0
-		? `Zisk ELO od 1. ${monthGenitive(month)} · ${modeLabel(mode)}`
-		: `Zisk ELO od 1. ${monthGenitive(month)} · ${matches(matchCount)} ${modeLabel(mode)}`
+export const monthCaption = ({ month, ...counted }: MonthCaptionParams) =>
+	[
+		`ELO gained since 1 ${monthName(month)}`,
+		...(counted.matchCount === 0 ? [] : [matches(counted)]),
+	].join(" · ")
 
 type IdleLineParams = { month: Date; names: string[] }
 
 export const idleLine = ({ month, names }: IdleLineParams) =>
-	`Bez zápasu v ${monthLocative(month)}: ${names.join(", ")}`
+	`No match in ${monthName(month)}: ${names.join(", ")}`
 
 export const emptyMonthLine = (month: Date) =>
-	`V ${monthLocative(month)} se zatím nehrálo.`
+	`No matches in ${monthName(month)} yet.`

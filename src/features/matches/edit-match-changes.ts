@@ -3,6 +3,7 @@ import type { MatchItem } from "@/lib/api-types"
 import type { RoleSwap, Side } from "../../../worker/domain/positions"
 import { normaliseRoleSwaps } from "../../../worker/domain/role-swaps"
 import { fromLocalInput, toLocalInput } from "../../lib/local-datetime"
+import { parseMinutes } from "./parse-minutes"
 import { inPlayOrder, sameSwaps } from "./role-swaps"
 
 type EditForm = {
@@ -61,7 +62,6 @@ export const editMatchChanges = ({ match, form }: EditMatchChangesParams) => {
 		) ||
 		(roleSwaps.some((swap) => swap.side === side) &&
 			match[side].every((seat) => seat.role === null))
-	const duration = Number.parseInt(form.minutes, 10)
 	return {
 		...(form.mode !== match.mode ? { mode: form.mode } : {}),
 		...(sends("blue") ? { blue: form.blue } : {}),
@@ -76,7 +76,7 @@ export const editMatchChanges = ({ match, form }: EditMatchChangesParams) => {
 			? { playedAt: fromLocalInput(form.playedAt) }
 			: {}),
 		...(form.minutes !== originalMinutes(match.durationMs)
-			? { durationMinutes: duration > 0 ? duration : null }
+			? { durationMinutes: parseMinutes(form.minutes).minutes }
 			: {}),
 		...(form.tournamentId !== match.tournamentId
 			? { tournamentId: form.tournamentId }

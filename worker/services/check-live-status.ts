@@ -12,11 +12,11 @@ type CheckLiveStatusParams<Row extends StatusRow> = {
 }
 type GetLiveRowParams = { db: Db; id: string; allowed: MatchStatus[] }
 
-export const MATCH_OVER = "Zápas už skončil."
+export const MATCH_OVER = "This match is over."
 
 const REFUSALS: Record<MatchStatus, string> = {
-	live: "Zápas už běží.",
-	paused: "Zápas je přerušený.",
+	live: "This match is already running.",
+	paused: "This match is paused.",
 	finished: MATCH_OVER,
 }
 

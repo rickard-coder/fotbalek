@@ -66,7 +66,7 @@ const loadLive = async ({ db, which, viewerId }: LoadLiveParams) => {
 		? await loadRanking({ db })
 		: null
 	const now = Date.now()
-	// Each seat shows the position held now, Obrana first, so a rematch starts
+	// Each seat shows the position held now, Defense first, so a rematch starts
 	// from where the match ended.
 	const sideOf = (row: LiveRow, side: Side) =>
 		seats

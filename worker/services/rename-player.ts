@@ -43,7 +43,7 @@ export const renamePlayer = async (params: RenamePlayerParams) => {
 				entity: "player",
 				entityId: id,
 				action: "update",
-				summary: `${row.name} přejmenován na ${name}`,
+				summary: `Renamed player ${row.name} to ${name}`,
 				before,
 				after,
 			}),

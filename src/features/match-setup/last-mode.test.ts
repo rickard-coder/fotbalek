@@ -7,7 +7,7 @@ describe("parseLastMode", () => {
 		expect(parseLastMode("2v1")).toBe("2v1")
 	})
 
-	it("opens on 1 na 1 before the first match", () => {
+	it("opens on 1v1 before the first match", () => {
 		expect(parseLastMode(null)).toBe("1v1")
 		expect(parseLastMode("xyz")).toBe("1v1")
 	})

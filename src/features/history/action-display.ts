@@ -12,7 +12,7 @@ type ActionIconParams = { action: string; summary: string }
 
 export const actionIcon = ({ action, summary }: ActionIconParams) => {
 	if (action === "create")
-		return summary.startsWith("Založen turnaj") ? Trophy : Plus
+		return summary.startsWith("Created tournament") ? Trophy : Plus
 	if (action === "update") return Pencil
 	if (action === "delete" || action === "cancel" || action === "hide")
 		return Trash2
@@ -23,7 +23,7 @@ export const actionIcon = ({ action, summary }: ActionIconParams) => {
 
 export const undoLabel = (action: string) => {
 	if (action === "delete" || action === "cancel" || action === "hide")
-		return "Obnovit"
-	if (action === "merge") return "Rozdělit"
-	return "Vrátit"
+		return "Restore"
+	if (action === "merge") return "Split"
+	return "Undo"
 }

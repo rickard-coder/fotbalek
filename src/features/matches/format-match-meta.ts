@@ -2,7 +2,7 @@ import { durationLabel } from "../../lib/duration-label"
 import { formatMoment } from "../../lib/format"
 import { type Mode, modeLabel } from "../../lib/modes"
 
-const clock = new Intl.DateTimeFormat("cs-CZ", {
+const clock = new Intl.DateTimeFormat("en-GB", {
 	timeZone: "Europe/Prague",
 	hour: "numeric",
 	minute: "2-digit",

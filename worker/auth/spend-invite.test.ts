@@ -54,5 +54,8 @@ it("refuses an invite that is already used", async () => {
 
 	await expect(
 		spendInvite({ db, inviteId: "twice", write: async () => {} }),
-	).rejects.toMatchObject({ status: 410, message: "Pozvánka už byla použita." })
+	).rejects.toMatchObject({
+		status: 410,
+		message: "This invite has already been used.",
+	})
 })

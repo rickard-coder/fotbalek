@@ -22,7 +22,7 @@ type Row = {
 	played: number
 	won: number
 	lost: number
-	form: ("V" | "P")[]
+	form: ("W" | "L")[]
 }
 
 type Seat = { id: string; name: string }
@@ -205,7 +205,7 @@ describe("loadFinishedMatches", () => {
 })
 
 describe("leaderboard", () => {
-	it("ranks everyone who played 2 na 2 by rating", async () => {
+	it("ranks everyone who played 2v2 by rating", async () => {
 		const { rows, matchCount } = await get<LeaderboardBody>(
 			"/api/leaderboard?mode=2v2",
 		)
@@ -225,7 +225,7 @@ describe("leaderboard", () => {
 			played: 1,
 			won: 1,
 			lost: 0,
-			form: ["V"],
+			form: ["W"],
 		})
 		expect(rows.find((row) => row.playerId === ids.Kuba)).toMatchObject({
 			initials: "KU",
@@ -251,7 +251,7 @@ describe("profile", () => {
 			`/api/players/${ids.Ondra}/profile?mode=2v2`,
 		)
 
-		// Of Ondra's two 2 na 2 matches only the second has a length.
+		// Of Ondra's two 2v2 matches only the second has a length.
 		expect(profile).toMatchObject({
 			name: "Ondra",
 			mode: "2v2",
@@ -292,7 +292,7 @@ describe("profile", () => {
 			playerId: ids.Filip,
 			name: "Filip Malý",
 		})
-		// Recent matches span every league, the 1 na 1 one included.
+		// Recent matches span every league, the 1v1 one included.
 		expect(profile.recent.map((recent) => recent.id)).toEqual(
 			matchIds.toReversed(),
 		)
@@ -327,7 +327,9 @@ describe("profile", () => {
 		const response = await apiRequest({ path: "/api/players/nobody/profile" })
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This player doesn't exist.",
+		})
 	})
 })
 
@@ -362,16 +364,16 @@ describe("ELO change in the profile's recent matches", () => {
 })
 
 describe("leagues", () => {
-	it("default to 1 na 1", async () => {
+	it("default to 1v1", async () => {
 		const byDefault = await get<LeaderboardBody>("/api/leaderboard")
 
 		expect(byDefault).toEqual(await leaderboardIn("1v1"))
 	})
 
-	it("rate 2 na 2 from 2 na 2 matches alone", async () => {
+	it("rate 2v2 from 2v2 matches alone", async () => {
 		const twoOnTwo = await leaderboardIn("2v2")
 
-		// Tereza's 1 na 1 win does not move her 2 na 2 rating.
+		// Tereza's 1v1 win does not move her 2v2 rating.
 		expect(
 			twoOnTwo.rows.find((row) => row.playerId === ids.Tereza),
 		).toMatchObject({
@@ -380,7 +382,7 @@ describe("leagues", () => {
 		})
 	})
 
-	it("rank only who played 1 na 1 in the 1 na 1 league", async () => {
+	it("rank only who played 1v1 in the 1v1 league", async () => {
 		const { rows, matchCount } = await leaderboardIn("1v1")
 
 		const expected = replayed(playedIn("1v1"))
@@ -389,7 +391,7 @@ describe("leagues", () => {
 		for (const row of rows) {
 			expect(row.rating).toBe(Math.round(expected.get(row.playerId)!))
 		}
-		expect(rows[0]).toMatchObject({ played: 1, won: 1, lost: 0, form: ["V"] })
+		expect(rows[0]).toMatchObject({ played: 1, won: 1, lost: 0, form: ["W"] })
 	})
 
 	it("count the league's players and matches on the home page", async () => {
@@ -433,7 +435,7 @@ describe("leagues", () => {
 			const response = await apiRequest({ path: `${path}?mode=3v3` })
 
 			expect(response.status, path).toBe(400)
-			expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+			expect(await response.json()).toEqual({ message: "Invalid request." })
 		}
 	})
 })
@@ -477,7 +479,7 @@ describe("after changes", () => {
 	})
 })
 
-describe("2 na 1", () => {
+describe("2v1", () => {
 	const recordHandicap = (solo: string, pair: string[]) =>
 		send("/api/matches", "POST", {
 			mode: "2v1",
@@ -521,7 +523,7 @@ describe("2 na 1", () => {
 		expect(await leaderboardIn("2v2")).toEqual(twoOnTwo)
 	})
 
-	it("shows in the profile's recent matches but only in the 2 na 1 stats", async () => {
+	it("shows in the profile's recent matches but only in the 2v1 stats", async () => {
 		const before = await profileOf("Tereza", "2v2")
 
 		const { id } = await recordHandicap(ids.Tereza!, [ids.Ondra!, ids.Adam!])
@@ -549,7 +551,7 @@ describe("2 na 1", () => {
 		})
 	})
 
-	it("puts a player who played only 2 na 1 in that league alone", async () => {
+	it("puts a player who played only 2v1 in that league alone", async () => {
 		const { id: solo } = await send("/api/players", "POST", { name: "Sólista" })
 		ids.Sólista = solo
 
@@ -585,7 +587,7 @@ describe("positions on the profile", () => {
 		}
 	})
 
-	it("are null without a 2 na 2 match that has positions", async () => {
+	it("are null without a 2v2 match that has positions", async () => {
 		await send("/api/matches", "POST", {
 			mode: "1v1",
 			blue: [ids.Hana],
@@ -775,7 +777,7 @@ describe("monthly table", () => {
 		})
 	})
 
-	it("counts only the picked league, 1 na 1 by default", async () => {
+	it("counts only the picked league, 1v1 by default", async () => {
 		expect(await monthOf(`since=${since}`)).toEqual(
 			await monthOf(`mode=1v1&since=${since}`),
 		)
@@ -801,7 +803,7 @@ describe("monthly table", () => {
 			})
 
 			expect(response.status, query).toBe(400)
-			expect(await response.json()).toEqual({ message: "Neplatný požadavek." })
+			expect(await response.json()).toEqual({ message: "Invalid request." })
 		}
 	})
 

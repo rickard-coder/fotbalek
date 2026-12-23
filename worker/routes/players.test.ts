@@ -16,6 +16,7 @@ import {
 	player,
 	tournament,
 } from "../db/schema"
+import { STALE_VERSION } from "../history/refuse-conflict"
 
 type PlayerBody = {
 	id: string
@@ -32,7 +33,7 @@ type InsertMatchParams = {
 	playedAt?: number
 }
 
-const IN_PLAY = "Hráč je v rozehraném zápase nebo v turnaji."
+const IN_PLAY = "This player is in an unfinished match or tournament."
 
 const db = getDb(env)
 let admin: { cookie: string; userId: string }
@@ -176,7 +177,7 @@ describe("name length", () => {
 		expect(fits.status).toBe(201)
 		expect(tooLong.status).toBe(400)
 		expect(await tooLong.json()).toEqual({
-			message: "Jméno může mít nejvýš 40 znaků.",
+			message: "A name can have at most 40 characters.",
 		})
 	})
 
@@ -192,7 +193,7 @@ describe("name length", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "Jméno může mít nejvýš 40 znaků.",
+			message: "A name can have at most 40 characters.",
 		})
 	})
 })
@@ -207,7 +208,7 @@ describe("create", () => {
 
 		expect(response.status).toBe(401)
 		expect(await response.json()).toEqual({
-			message: "Pro tuhle akci se přihlas.",
+			message: "Sign in to do this.",
 		})
 	})
 
@@ -218,7 +219,7 @@ describe("create", () => {
 		const [logged] = await changesOf(created.id)
 		expect(logged).toMatchObject({
 			action: "create",
-			summary: "Přidán hráč Tereza Nová",
+			summary: "Added player Tereza Nová",
 			actorUserId: admin.userId,
 			actorName: "Admin",
 			before: null,
@@ -238,7 +239,7 @@ describe("create", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Hráč „Kuba“ už existuje.",
+			message: "The name Kuba is taken.",
 		})
 	})
 
@@ -251,7 +252,7 @@ describe("create", () => {
 		})
 
 		expect(response.status).toBe(400)
-		expect(await response.json()).toEqual({ message: "Zadej jméno hráče." })
+		expect(await response.json()).toEqual({ message: "Enter a name." })
 	})
 })
 
@@ -340,7 +341,7 @@ describe("rename", () => {
 		const [, renamed] = await changesOf(tereza.id)
 		expect(renamed).toMatchObject({
 			action: "update",
-			summary: "Terka přejmenován na Tereza",
+			summary: "Renamed player Terka to Tereza",
 			before: { entity: "player", version: 1 },
 			after: { entity: "player", version: 2 },
 		})
@@ -361,7 +362,7 @@ describe("rename", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Tuhle věc mezitím někdo znovu změnil.",
+			message: STALE_VERSION,
 		})
 		expect(await playerRow(ondra.id)).toMatchObject({
 			name: "Ondřej",
@@ -402,7 +403,7 @@ describe("rename", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Hráč „Matěj“ už existuje.",
+			message: "The name Matěj is taken.",
 		})
 	})
 
@@ -460,7 +461,7 @@ describe("merge", () => {
 			entity: "player",
 			entityId: source.id,
 			action: "merge",
-			summary: "Sloučeni hráči „Kubík“ a Jakub",
+			summary: "Merged player Kubík into Jakub",
 			before: { entity: "player", version: 1 },
 			after: { entity: "player", version: 2 },
 		})
@@ -531,7 +532,8 @@ describe("merge", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Tihle hráči hráli ve stejném turnaji, sloučit je nejde.",
+			message:
+				"These players were in the same tournament, so they can't be merged.",
 		})
 	})
 
@@ -542,7 +544,7 @@ describe("merge", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "Hráče nejde sloučit se sebou samým.",
+			message: "A player can't be merged into themselves.",
 		})
 	})
 
@@ -555,7 +557,7 @@ describe("merge", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Tihle hráči hráli ve stejném zápase, sloučit je nejde.",
+			message: "These players were in the same match, so they can't be merged.",
 		})
 	})
 
@@ -570,7 +572,7 @@ describe("merge", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Hráče s účtem nejde sloučit do jiného.",
+			message: "A player with an account can't be merged into another one.",
 		})
 	})
 
@@ -604,7 +606,7 @@ describe("delete", () => {
 			await db.select().from(change).where(eq(change.id, changeId)).get(),
 		).toMatchObject({
 			action: "delete",
-			summary: "Smazán hráč Nikdo",
+			summary: "Deleted player Nikdo",
 			before: { entity: "player", version: 1 },
 			after: { entity: "player", version: 2 },
 		})
@@ -655,7 +657,7 @@ describe("delete", () => {
 		const [, hidden] = await changesOf(veteran.id)
 		expect(hidden).toMatchObject({
 			action: "hide",
-			summary: "Smazán hráč Veterán",
+			summary: "Deleted player Veterán",
 		})
 		expect((await listPlayers()).map((listed) => listed.id)).not.toContain(
 			veteran.id,
@@ -733,7 +735,7 @@ describe("delete", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Hráče s účtem nejde smazat.",
+			message: "A player with an account can't be deleted.",
 		})
 	})
 
@@ -744,7 +746,9 @@ describe("delete", () => {
 		const response = await deletePlayer(gone.id)
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This player doesn't exist.",
+		})
 	})
 })
 
@@ -769,7 +773,7 @@ describe("look-alike names", () => {
 
 			expect(response.status).toBe(409)
 			expect(await response.json()).toEqual({
-				message: "Hráč „Eva“ už existuje.",
+				message: "The name Eva is taken.",
 			})
 		}
 	})
@@ -786,7 +790,7 @@ describe("look-alike names", () => {
 
 		expect(lookAlike.status).toBe(409)
 		expect(await lookAlike.json()).toEqual({
-			message: "Hráč „Ivo“ už existuje.",
+			message: "The name Ivo is taken.",
 		})
 		expect(same.status).toBe(201)
 	})
@@ -811,7 +815,7 @@ describe("look-alike names", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Hráč „Olga“ už existuje.",
+			message: "The name Olga is taken.",
 		})
 	})
 
@@ -898,7 +902,7 @@ describe("namesakes", () => {
 			"Honza K. & Jana",
 		])
 		expect(await latestSummary(pairs.id)).toBe(
-			"Turnaj Dvojice jmenovců: přidán Honza K. & Jana",
+			"Tournament Dvojice jmenovců: added Honza K. & Jana",
 		)
 	})
 
@@ -916,11 +920,11 @@ describe("namesakes", () => {
 		})
 
 		expect(await latestSummary(recorded.id)).toBe(
-			"Zapsán zápas Ota N. 10:5 Ota S.",
+			"Recorded match Ota N. 10:5 Ota S.",
 		)
 	})
 
-	it("lists a pair Obrana first in the positions it finished in", async () => {
+	it("lists a pair defense first in the positions it finished in", async () => {
 		const [ondra, evka, rudolf] = await Promise.all(
 			["Ondra Hrubý", "Evka Tichá", "Rudolf"].map(createPlayer),
 		)
@@ -935,7 +939,7 @@ describe("namesakes", () => {
 		})
 
 		expect(await latestSummary(recorded.id)).toBe(
-			"Zapsán zápas Evka & Ondra 10:4 Rudolf",
+			"Recorded match Evka & Ondra 10:4 Rudolf",
 		)
 	})
 })

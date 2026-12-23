@@ -170,7 +170,7 @@ type Seat = { playerId: string; role: Role }
 type PositionPairParams = { team: string[]; match: PositionedMatch }
 
 // The team's two players with their match positions, or null unless it is
-// exactly one Obrana and one Útok.
+// exactly one Defense and one Attack.
 const positionPair = ({ team, match }: PositionPairParams) => {
 	const seats = team.flatMap((playerId): Seat[] => {
 		const role = matchRoleOf({ playerId, match })

@@ -1,4 +1,4 @@
-const clock = new Intl.DateTimeFormat("cs-CZ", {
+const clock = new Intl.DateTimeFormat("en-GB", {
 	timeZone: "Europe/Prague",
 	hour: "numeric",
 	minute: "2-digit",
@@ -11,7 +11,7 @@ type WhenLabelParams = { at: number; now: number }
 export const whenLabel = ({ at, now }: WhenLabelParams) => {
 	const minutes = Math.floor((now - at) / MINUTE_MS)
 	if (minutes < 0) return clock.format(at)
-	if (minutes < 1) return "právě teď"
-	if (minutes < 60) return `před ${minutes} min`
+	if (minutes < 1) return "just now"
+	if (minutes < 60) return `${minutes} min ago`
 	return clock.format(at)
 }

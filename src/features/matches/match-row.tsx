@@ -48,7 +48,7 @@ export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 			<div className="min-w-0 flex-1">
 				<div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
 					{formatMatchMeta(match)}
-					{match.edited && <Badge variant="secondary">upraveno</Badge>}
+					{match.edited && <Badge variant="secondary">edited</Badge>}
 					{tournamentName && (
 						<Badge variant="outline" className="gap-1">
 							<Trophy className="size-3" aria-hidden="true" />
@@ -77,7 +77,7 @@ export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 				<>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="ghost" size="icon" aria-label="Akce zápasu">
+							<Button variant="ghost" size="icon" aria-label="Match actions">
 								<MoreHorizontal />
 							</Button>
 						</DropdownMenuTrigger>
@@ -86,14 +86,14 @@ export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 								<DropdownMenuItem asChild>
 									<Link to="/zapasy/$id/upravit" params={{ id: match.id }}>
 										<Pencil />
-										Upravit zápas
+										Edit match
 									</Link>
 								</DropdownMenuItem>
 							)}
 							{canChange && match.mode !== "2v1" && (
 								<DropdownMenuItem onSelect={() => setAssigning(true)}>
 									<Trophy />
-									Přiřadit k turnaji
+									Add to tournament
 								</DropdownMenuItem>
 							)}
 							<DropdownMenuItem
@@ -102,7 +102,7 @@ export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 								}
 							>
 								<RotateCcw />
-								Hrát odvetu
+								Rematch
 							</DropdownMenuItem>
 							{canChange && (
 								<>
@@ -112,7 +112,7 @@ export const MatchRow = ({ match, tournamentName, viewer }: MatchRowProps) => {
 										onSelect={() => setDeleting(true)}
 									>
 										<Trash2 />
-										Smazat
+										Delete
 									</DropdownMenuItem>
 								</>
 							)}

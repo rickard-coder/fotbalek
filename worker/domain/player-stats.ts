@@ -73,7 +73,7 @@ const toughestOpponent = (games: Game[]) => {
 		: null
 }
 
-const resultOf = (game: Game) => (game.won ? ("V" as const) : ("P" as const))
+const resultOf = (game: Game) => (game.won ? ("W" as const) : ("L" as const))
 
 const streakOf = (games: Game[]) => {
 	const last = games.at(-1)

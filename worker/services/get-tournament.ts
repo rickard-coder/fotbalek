@@ -29,6 +29,8 @@ export const getTournament = async ({
 		entrantId,
 		label: labels.get(entrantId) ?? "",
 	})
+	const labelOf = (entrantId: string | null) =>
+		entrantId === null ? null : (labels.get(entrantId) ?? null)
 	return {
 		tournament: {
 			id: row.id,
@@ -41,6 +43,7 @@ export const getTournament = async ({
 			version: snapshot.version,
 			bracketStarted: progress.bracketStarted,
 			finished: progress.finished,
+			winner: labelOf(progress.winner),
 		},
 		entrants: entrants.map(
 			({ id, label, players, seed, removedAt, withdrawnAt }) => ({
@@ -75,7 +78,9 @@ export const getTournament = async ({
 					slot: pairing.slot,
 					blue: sideOf(blueEntrantId),
 					orange: sideOf(orangeEntrantId),
-					inProgress: pairing.inProgress,
+					inProgress: pairing.unfinished !== null,
+					matchId: pairing.unfinished?.id ?? null,
+					paused: pairing.unfinished?.paused ?? false,
 				}),
 			),
 		},

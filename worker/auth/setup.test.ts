@@ -61,7 +61,7 @@ it("makes the first account the admin and signs it in", async () => {
 		expect.objectContaining({
 			entity: "account",
 			action: "setup",
-			summary: "Nový správce: Jana",
+			summary: "New admin: Jana",
 			actorUserId: redeemed.id,
 			actorName: "Jana",
 			before: null,
@@ -86,7 +86,7 @@ it("answers the setup token like an unknown token once there is an admin", async
 	expect(setup).toEqual(unknown)
 	expect(setup[0]).toEqual({
 		status: 404,
-		body: expect.objectContaining({ message: "Pozvánka neexistuje." }),
+		body: expect.objectContaining({ message: "This invite doesn't exist." }),
 	})
 	expect(await db.$count(user)).toBe(1)
 })

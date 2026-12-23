@@ -101,5 +101,5 @@ export const disconnect = async ({ db, userId, id }: ConnectionParams) => {
 		.delete(agent)
 		.where(isOwn({ userId, id }))
 		.returning({ id: agent.id })
-	if (!gone) throw new Refusal(404, "Agent už není propojený.")
+	if (!gone) throw new Refusal(404, "This agent is no longer connected.")
 }

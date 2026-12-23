@@ -12,7 +12,7 @@ describe("groupByDay", () => {
 			{ id: "c", at: NOW - 24 * HOUR },
 		]
 		const groups = groupByDay({ items, tsOf: (item) => item.at, now: NOW })
-		expect(groups.map((group) => group.label)).toEqual(["Dnes", "Včera"])
+		expect(groups.map((group) => group.label)).toEqual(["Today", "Yesterday"])
 		expect(groups[0].items.map((item) => item.id)).toEqual(["a", "b"])
 	})
 

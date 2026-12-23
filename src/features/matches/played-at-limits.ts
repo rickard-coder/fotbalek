@@ -6,7 +6,7 @@ const MINUTE_MS = 60_000
 
 type PlayedAtLimitsParams = { now: number; admin: boolean }
 
-// The range "Kdy se hrálo" offers: up to the current minute, and back to 2020
+// The range "Played at" offers: up to the current minute, and back to 2020
 // for the admin or 7 days for a member. A member's earliest minute is rounded
 // up, so picking it still passes the server's check.
 export const playedAtLimits = ({ now, admin }: PlayedAtLimitsParams) => ({

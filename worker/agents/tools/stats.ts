@@ -23,16 +23,16 @@ const isId = (ref: string) => z.uuid().safeParse(ref).success
 export const statsTools = [
 	defineTool({
 		name: "get_leaderboard",
-		title: "Žebříček",
+		title: "Leaderboard",
 		description:
-			'The all-time leaderboard of one league, best ELO first: rank, rating, matches played, won and lost, and form (the last 5 results, oldest first; "V" is a win, "P" a loss). Everyone starts at 1000. Players without a match in the league are left out. For who gained most lately use get_month_leaderboard.',
+			'The all-time leaderboard of one league, best ELO first: rank, rating, matches played, won and lost, and form (the last 5 results, oldest first; "W" is a win, "L" a loss). Everyone starts at 1000. Players without a match in the league are left out. For who gained most lately use get_month_leaderboard.',
 		kind: "read",
 		input: league,
 		run: ({ mode }, { api }) => read(api.leaderboard.$get({ query: { mode } })),
 	}),
 	defineTool({
 		name: "get_month_leaderboard",
-		title: "Žebříček měsíce",
+		title: "Leaderboard of the month",
 		description:
 			'The leaderboard of this calendar month in one league, ordered by ELO gained since the 1st (Prague time): gain, won, lost and the current rating. "idle" names the ranked players without a match in that time. Give "since" to count from another moment instead; the count always runs up to now, so a past month can\'t be cut off at its end.',
 		kind: "read",
@@ -53,7 +53,7 @@ export const statsTools = [
 	}),
 	defineTool({
 		name: "get_elo_history",
-		title: "ELO v čase",
+		title: "ELO history",
 		description:
 			'How ratings moved in one league: for each player the ELO right after each of their newest matches, oldest first. "matchCount" is how many matches they have in the league; when it is higher than the number of points, raise "last" to see further back. Name "players" when you don\'t need everyone, above all with a high "last". "notPlayed" lists the asked-for players without a match in the league.',
 		kind: "read",
@@ -84,7 +84,7 @@ export const statsTools = [
 	}),
 	defineTool({
 		name: "get_position_elo",
-		title: "ELO podle pozice",
+		title: "ELO by position",
 		description:
 			"Two rankings, defense and attack, best first: a separate ELO for each position, counted only from 2v2 matches where all four players have a position. A match counts for the position the player held for most of its goals.",
 		kind: "read",
@@ -93,9 +93,9 @@ export const statsTools = [
 	}),
 	defineTool({
 		name: "get_player_profile",
-		title: "Profil hráče",
+		title: "Player profile",
 		description:
-			'One player\'s statistics in one league: rank (null without a match), rating, wins (winRate is 0 to 1), goals, form and streak ("V" is a win, "P" a loss), rating after the last 12 matches, best teammate, toughest opponent (won and lost are this player\'s results against them), results by position (2v2 only), and match lengths in milliseconds. "recent" holds the last 3 matches of any mode.',
+			'One player\'s statistics in one league: rank (null without a match), rating, wins (winRate is 0 to 1), goals, form and streak ("W" is a win, "P" a loss), rating after the last 12 matches, best teammate, toughest opponent (won and lost are this player\'s results against them), results by position (2v2 only), and match lengths in milliseconds. "recent" holds the last 3 matches of any mode.',
 		kind: "read",
 		input: league.extend({ player: playerRef }),
 		run: async ({ mode, player }, { api }) => {

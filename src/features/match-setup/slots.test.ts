@@ -55,7 +55,7 @@ describe("resizeSlots", () => {
 })
 
 describe("slotsForMode", () => {
-	it("puts the pair on blue when switching to 2 na 1", () => {
+	it("puts the pair on blue when switching to 2v1", () => {
 		expect(
 			slotsForMode({
 				mode: "2v1",
@@ -65,7 +65,7 @@ describe("slotsForMode", () => {
 		).toEqual({ blue: [seat("a"), seat("b")], orange: [seat("c")] })
 	})
 
-	it("keeps a 2 na 1 whose pair is orange", () => {
+	it("keeps a 2v1 whose pair is orange", () => {
 		expect(
 			slotsForMode({
 				mode: "2v1",
@@ -75,13 +75,13 @@ describe("slotsForMode", () => {
 		).toEqual({ blue: [seat("a")], orange: [seat("b"), seat("c")] })
 	})
 
-	it("grows a 1 na 1 into 2 na 1 with an empty blue slot", () => {
+	it("grows a 1v1 into 2v1 with an empty blue slot", () => {
 		expect(
 			slotsForMode({ mode: "2v1", blue: [seat("a")], orange: [seat("b")] }),
 		).toEqual({ blue: [seat("a"), null], orange: [seat("b")] })
 	})
 
-	it("keeps every player when a 2 na 1 goes to 2 na 2 and back", () => {
+	it("keeps every player when a 2v1 goes to 2v2 and back", () => {
 		const doubles = slotsForMode({
 			mode: "2v2",
 			blue: [seat("a")],
@@ -111,7 +111,7 @@ describe("slotsForMode", () => {
 		).toEqual({ blue: [seat("a")], orange: [seat("b"), seat("c")] })
 	})
 
-	it("grows a 2 na 1 into 2 na 2", () => {
+	it("grows a 2v1 into 2v2", () => {
 		expect(
 			slotsForMode({
 				mode: "2v2",
@@ -123,7 +123,7 @@ describe("slotsForMode", () => {
 })
 
 describe("seatCount", () => {
-	it("counts three seats in 2 na 1", () => {
+	it("counts three seats in 2v1", () => {
 		expect(seatCount("1v1")).toBe(2)
 		expect(seatCount("2v2")).toBe(4)
 		expect(seatCount("2v1")).toBe(3)

@@ -36,7 +36,6 @@ import { dayLabel } from "@/lib/format"
 import { fromLocalInput, toLocalInput } from "@/lib/local-datetime"
 import { matchSummary } from "@/lib/match-summary"
 import { MATCH_MODES } from "@/lib/modes"
-import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
 import type { RoleSwap } from "../../../worker/domain/positions"
 import { DeleteMatchDialog } from "./delete-match-dialog"
@@ -48,6 +47,8 @@ import {
 } from "./edit-match-changes"
 import { formatMatchMeta } from "./format-match-meta"
 import { mustOpenOptions, optionsSummary } from "./options-summary"
+import { parseMinutes } from "./parse-minutes"
+import { ResultLine } from "./result-line"
 import { checkFormSwaps, mirrorSwaps, pairSides, pairSwaps } from "./role-swaps"
 import { RoleSwapsEditor } from "./role-swaps-editor"
 import { ScoreStepper } from "./score-stepper"
@@ -58,6 +59,8 @@ import { WhenFields } from "./when-fields"
 type EditMatchFormProps = { match: MatchItem }
 
 const NO_TOURNAMENT = "none"
+const CHANGED_MEANWHILE =
+	"Someone else changed this match. This is their version, so make your edit again."
 
 export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const navigate = useNavigate()
@@ -120,12 +123,18 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 		},
 		onSuccess: async () => {
 			await queryClient.invalidateQueries()
-			toast.success("Uloženo. Žebříček a ELO jsou přepočítané.")
+			toast.success("Saved.")
 			await navigate({ to: "/zapasy" })
 		},
 		onError: async (error) => {
-			toast.error(error.message)
-			await queryClient.invalidateQueries({ queryKey: ["match", match.id] })
+			const queryKey = ["match", match.id]
+			await queryClient.invalidateQueries({ queryKey })
+			const stored = queryClient.getQueryData<MatchItem>(queryKey)
+			toast.error(
+				stored && stored.version !== match.version
+					? CHANGED_MEANWHILE
+					: error.message,
+			)
 		},
 	})
 
@@ -141,8 +150,11 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	const lineupFull = taken.length === seatCount(mode)
 	const playedAtMs = fromLocalInput(playedAt)
 	const validDate = !Number.isNaN(playedAtMs)
-	const duration = Number.parseInt(minutes, 10)
+	const duration = parseMinutes(minutes)
 	const sides = pairSides({ blue, orange })
+	const offered = (tournaments.data ?? []).filter(
+		(listed) => listed.mode === mode || listed.id === shownTournament,
+	)
 	const tournamentName =
 		tournaments.data?.find((listed) => listed.id === chosenTournament)?.name ??
 		null
@@ -167,12 +179,16 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 	}
 
 	// An error inside opens the fold, and it stays open once the error is fixed.
-	const optionsForced = mustOpenOptions({ validDate, swapsOk: swapsCheck.ok })
+	const optionsForced = mustOpenOptions({
+		validDate,
+		validMinutes: duration.ok,
+		swapsOk: swapsCheck.ok,
+	})
 	if (optionsForced && !optionsOpen) setOptionsOpen(true)
 
 	return (
 		<>
-			<PageTitle title="Upravit zápas">
+			<PageTitle title="Edit match">
 				<ActionsMenu>
 					<SwapPositionsItem side="blue" slots={blue} onChange={setBlue} />
 					<SwapPositionsItem
@@ -182,7 +198,7 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 					/>
 					<DropdownMenuItem onSelect={swap}>
 						<ArrowLeftRight />
-						Prohodit týmy
+						Swap teams
 					</DropdownMenuItem>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem
@@ -190,17 +206,14 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 						onSelect={() => setDeleting(true)}
 					>
 						<Trash2 />
-						Smazat zápas…
+						Delete match…
 					</DropdownMenuItem>
 				</ActionsMenu>
 			</PageTitle>
 			<span className="text-[13px] text-muted-foreground">
-				Odehráno{" "}
-				{dayLabel({ ts: match.playedAt, now: Date.now() }).toLocaleLowerCase(
-					"cs",
-				)}{" "}
-				v {formatMatchMeta(match)}
-				{match.edited ? " · upraveno" : ""}
+				{dayLabel({ ts: match.playedAt, now: Date.now() })}{" "}
+				{formatMatchMeta(match)}
+				{match.edited ? " · edited" : ""}
 			</span>
 			<ModeToggle value={mode} modes={MATCH_MODES} onChange={changeMode} />
 			<TeamSlots
@@ -229,25 +242,19 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				}
 				onChange={setOrange}
 			/>
-			<p
-				className={
-					check.ok ? "text-sm text-foreground/80" : "text-sm text-destructive"
-				}
-			>
-				{check.ok
-					? winLine({
-							blue: names(blue),
-							orange: names(orange),
-							scoreBlue,
-							scoreOrange,
-						})
-					: check.message}
-			</p>
+			<ResultLine
+				check={check}
+				complete={lineupFull}
+				blue={names(blue)}
+				orange={names(orange)}
+				scoreBlue={scoreBlue}
+				scoreOrange={scoreOrange}
+			/>
 			<MoreOptions
 				summary={optionsSummary({
 					playedAt: playedAtMs,
 					now: Date.now(),
-					minutes: duration > 0 ? duration : null,
+					minutes: duration.minutes,
 					swaps: sides.length > 0 ? roleSwaps.length : null,
 					tournament: tournamentName,
 				})}
@@ -262,11 +269,11 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 				/>
 				{mode === "2v1" ? (
 					<p className="text-[13px] text-muted-foreground">
-						Zápas 2 na 1 nemůže být v turnaji.
+						A 2v1 match can't be in a tournament.
 					</p>
 				) : (
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="tournament">Turnaj</Label>
+						<Label htmlFor="tournament">Tournament</Label>
 						<Select
 							value={shownTournament ?? NO_TOURNAMENT}
 							onValueChange={setTournamentId}
@@ -275,8 +282,8 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value={NO_TOURNAMENT}>Bez turnaje</SelectItem>
-								{(tournaments.data ?? []).map((listed) => (
+								<SelectItem value={NO_TOURNAMENT}>No tournament</SelectItem>
+								{offered.map((listed) => (
 									<SelectItem key={listed.id} value={listed.id}>
 										{listed.name}
 									</SelectItem>
@@ -301,12 +308,13 @@ export const EditMatchForm = ({ match }: EditMatchFormProps) => {
 					!swapsCheck.ok ||
 					!lineupFull ||
 					!validDate ||
+					!duration.ok ||
 					unchanged ||
 					save.isPending
 				}
 				onClick={() => save.mutate()}
 			>
-				Uložit změny
+				Save changes
 			</Button>
 			<DeleteMatchDialog
 				open={deleting}

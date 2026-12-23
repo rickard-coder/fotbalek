@@ -22,7 +22,7 @@ type Account = {
 	passkeyCount: number
 }
 
-const ADMIN_ONLY = "Tohle může jen správce."
+const ADMIN_ONLY = "Only the admin can do this."
 
 let admin: Awaited<ReturnType<typeof signInAdmin>>
 let member: Awaited<ReturnType<typeof signInMember>>
@@ -67,7 +67,7 @@ describe("the admin's agent", () => {
 				name: "create_recovery_invite",
 				args: { accountId: member.playerId },
 			}),
-		).toBe("Účet neexistuje.")
+		).toBe("This account doesn't exist.")
 	})
 
 	it("can't make itself a way in that would outlive it", async () => {
@@ -87,7 +87,7 @@ describe("the admin's agent", () => {
 				name: "remove_access",
 				args: { accountId: admin.userId },
 			}),
-		).toBe("Sám sobě přístup odebrat nemůžeš.")
+		).toBe("You can't remove your own access.")
 	})
 
 	it("removes access and gives it back with a recovery link", async () => {

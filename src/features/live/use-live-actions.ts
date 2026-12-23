@@ -32,6 +32,14 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		}
 	}
 
+	// The score on this screen, so that a tap meant for another one is refused.
+	const seen = () => {
+		const match = queryClient.getQueryData<LiveMatch>(["live", id])
+		return (
+			match && { scoreBlue: match.scoreBlue, scoreOrange: match.scoreOrange }
+		)
+	}
+
 	const refuse = async (error: Error) => {
 		toast.error(error.message)
 		if (error instanceof ApiError && error.status === 409) {
@@ -43,7 +51,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		mutationFn: async (side: "blue" | "orange") => {
 			const response = await api.api.live[":id"].goal.$post({
 				param,
-				json: { side },
+				json: { side, seen: seen() },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
@@ -58,7 +66,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		mutationFn: async () => {
 			const response = await api.api.live[":id"]["undo-goal"].$post({
 				param,
-				json: {},
+				json: { seen: seen() },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
@@ -87,7 +95,7 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 		mutationFn: async (side: "blue" | "orange") => {
 			const response = await api.api.live[":id"]["remove-goal"].$post({
 				param,
-				json: { side },
+				json: { side, seen: seen() },
 			})
 			if (!response.ok) throw await failure(response)
 			return response.json()
@@ -143,10 +151,16 @@ export const useLiveActions = ({ id }: UseLiveActionsParams) => {
 			return response.json()
 		},
 		onSuccess: async ({ changeId }) => {
-			await navigate({ to: "/" })
-			await queryClient.invalidateQueries({ queryKey: ["live"], exact: true })
-			toast("Zápas zrušen.", {
-				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
+			const tournament = queryClient.getQueryData<LiveMatch>([
+				"live",
+				id,
+			])?.tournament
+			await (tournament
+				? navigate({ to: "/turnaje/$id", params: { id: tournament.id } })
+				: navigate({ to: "/" }))
+			await queryClient.invalidateQueries()
+			toast("Match canceled.", {
+				action: { label: "Undo", onClick: () => undo.mutate(changeId) },
 			})
 		},
 		onError: refuse,

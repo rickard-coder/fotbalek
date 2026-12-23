@@ -7,7 +7,12 @@ type Polled = {
 	lastScoreAt: number | null
 }
 
-type LivePollMsParams = { match: Polled | undefined; now: number }
+type LivePollMsParams = {
+	match: Polled | undefined
+	// Canceled or deleted, so there is nothing left to follow.
+	gone: boolean
+	now: number
+}
 
 // A match finished by live scoring keeps its last goal time as the finish.
 export const reopenableSince = (match: Polled) =>
@@ -16,9 +21,9 @@ export const reopenableSince = (match: Polled) =>
 		: null
 
 // A finished match is followed while its winning goal can be taken back, so
-// every phone sees it once another one reopens it.
-export const livePollMs = ({ match, now }: LivePollMsParams) => {
-	if (match === undefined) return false
+// every phone sees it once another one reopens it. A failed poll changes nothing.
+export const livePollMs = ({ match, gone, now }: LivePollMsParams) => {
+	if (match === undefined || gone) return false
 	if (match.status === "live") return LIVE_POLL_MS
 	if (match.status === "paused") return PAUSED_POLL_MS
 	const finishedAt = reopenableSince(match)

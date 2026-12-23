@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { CopyField } from "@/components/copy-field"
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -15,10 +15,9 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { useInviteLink } from "@/features/auth/use-open-invites"
 import { api, failure } from "@/lib/api"
 import type { AdminUser } from "@/lib/api-types"
-import { copyText } from "@/lib/copy-text"
 import { passkeyLabel } from "./passkey-label"
 
 type UserCardProps = { user: AdminUser; isMe: boolean }
@@ -40,6 +39,7 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["invites"] }),
 		onError: (error) => toast.error(error.message),
 	})
+	const link = useInviteLink(recovery.data)
 
 	const removeAccess = useMutation({
 		mutationFn: async () => {
@@ -51,7 +51,7 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 		onSuccess: async () => {
 			await queryClient.invalidateQueries({ queryKey: ["admin-users"] })
 			await queryClient.invalidateQueries({ queryKey: ["invites"] })
-			toast.success(`Přístup odebrán: ${user.name}.`)
+			toast.success(`Access removed: ${user.name}.`)
 		},
 		onError: (error) => toast.error(error.message),
 	})
@@ -62,33 +62,23 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 				<CardTitle>{user.name}</CardTitle>
 				<div className="flex flex-wrap gap-1.5">
 					<Badge variant="outline">
-						{user.role === "admin" ? "Správce" : "Člen"}
+						{user.role === "admin" ? "Admin" : "Member"}
 					</Badge>
 					{removed ? (
-						<Badge variant="destructive">Přístup odebrán</Badge>
+						<Badge variant="destructive">Access removed</Badge>
 					) : (
 						<Badge variant="secondary">{passkeyLabel(user.passkeyCount)}</Badge>
 					)}
 				</div>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-2">
-				{recovery.data && (
-					<div className="flex gap-2">
-						<Input
-							readOnly
-							aria-label="Odkaz k obnově účtu"
-							value={recovery.data.url}
-							onFocus={(event) => event.target.select()}
-						/>
-						<Button
-							variant="outline"
-							size="icon"
-							aria-label="Zkopírovat odkaz"
-							onClick={() => copyText(recovery.data.url)}
-						>
-							<Copy />
-						</Button>
-					</div>
+				{link && (
+					<>
+						<CopyField label="Recovery link" value={link} />
+						<p className="text-xs text-muted-foreground">
+							Works once, for 24 hours. Send it only to {user.name}.
+						</p>
+					</>
 				)}
 				<div className="flex flex-wrap gap-2">
 					<Button
@@ -96,7 +86,7 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 						disabled={recovery.isPending}
 						onClick={() => recovery.mutate()}
 					>
-						Poslat obnovu účtu
+						{link ? "Create another link" : "Create recovery link"}
 					</Button>
 					{!removed && !isMe && (
 						<Button
@@ -104,7 +94,7 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 							className="border-destructive/30 text-destructive hover:text-destructive"
 							onClick={() => setConfirming(true)}
 						>
-							Odebrat přístup
+							Remove access
 						</Button>
 					)}
 				</div>
@@ -112,16 +102,19 @@ export const UserCard = ({ user, isMe }: UserCardProps) => {
 			<AlertDialog open={confirming} onOpenChange={setConfirming}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Odebrat přístup: {user.name}?</AlertDialogTitle>
+						<AlertDialogTitle>Remove access: {user.name}?</AlertDialogTitle>
 						<AlertDialogDescription>
-							Odhlásí se a jeho passkeys se smažou. Hráč i jeho zápasy zůstanou.
-							Přístup jde vrátit odkazem k obnově účtu.
+							Signs them out and deletes their passkeys. They can only come back
+							with a recovery link.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel>Zrušit</AlertDialogCancel>
-						<AlertDialogAction onClick={() => removeAccess.mutate()}>
-							Odebrat
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							variant="destructive"
+							onClick={() => removeAccess.mutate()}
+						>
+							Remove
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

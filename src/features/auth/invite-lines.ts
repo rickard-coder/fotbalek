@@ -8,10 +8,10 @@ type OpenInvite = {
 
 type InviteLinesParams = { invite: OpenInvite; showCreator: boolean }
 
-const when = new Intl.DateTimeFormat("cs-CZ", {
+const when = new Intl.DateTimeFormat("en-GB", {
 	timeZone: "Europe/Prague",
 	day: "numeric",
-	month: "numeric",
+	month: "short",
 	hour: "2-digit",
 	minute: "2-digit",
 })
@@ -22,10 +22,10 @@ export const inviteLines = ({ invite, showCreator }: InviteLinesParams) => {
 	return {
 		title:
 			invite.kind === "recovery"
-				? `Obnova účtu: ${invite.targetName ?? "?"}`
-				: `Pozvánka z ${when.format(invite.createdAt)}`,
+				? `Recovery link: ${invite.targetName ?? "?"}`
+				: `Invite from ${when.format(invite.createdAt)}`,
 		detail: showCreator
-			? `Od: ${invite.creatorName} · platí do ${until}`
-			: `Platí do ${until}`,
+			? `By ${invite.creatorName} · valid until ${until}`
+			: `Valid until ${until}`,
 	}
 }

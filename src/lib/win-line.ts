@@ -17,5 +17,5 @@ export const winLine = ({
 	const names = sideNames({ blue, orange })
 	const high = Math.max(scoreBlue, scoreOrange)
 	const low = Math.min(scoreBlue, scoreOrange)
-	return `Vyhráli ${blueWon ? names.blue : names.orange} ${high}:${low}`
+	return `${blueWon ? names.blue : names.orange} won ${high}:${low}`
 }

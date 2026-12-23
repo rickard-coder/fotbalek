@@ -28,7 +28,7 @@ type SwapParams = SwapRolesParams & { version: number }
 const UNFINISHED: ("live" | "paused")[] = ["live", "paused"]
 
 // Before the first goal a swap fixes the starting positions instead. The seats
-// trade positions too, so position 0 stays Obrana; the primary key is checked
+// trade positions too, so position 0 stays Defense; the primary key is checked
 // row by row, hence the detour through positions 2 and 3.
 const correctStart = ({ db, id, side, version }: SwapParams) => {
 	const seatsOfSide = and(

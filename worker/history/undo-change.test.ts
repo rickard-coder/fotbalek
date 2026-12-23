@@ -30,7 +30,7 @@ type HistoryItem = {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const STALE = "Tuhle věc mezitím někdo znovu změnil."
+const STALE = "Someone changed this in the meantime."
 
 const db = getDb(env)
 let admin: { cookie: string; userId: string }
@@ -115,13 +115,13 @@ describe("undo", () => {
 		expect(response.status).toBe(200)
 		expect(await response.json()).toMatchObject({
 			action: "undo",
-			summary: "Vráceno: Upraven zápas Tereza 10:7 Ondra",
+			summary: "Undone: Edited match Tereza 10:7 Ondra (10:6 → 10:7)",
 			actorName: "Admin",
 		})
 		expect(await matchRow(id)).toMatchObject({ scoreOrange: 6, version: 3 })
 		expect(await lastChangeOf(id)).toMatchObject({
 			action: "undo",
-			summary: "Vráceno: Upraven zápas Tereza 10:7 Ondra",
+			summary: "Undone: Edited match Tereza 10:7 Ondra (10:6 → 10:7)",
 			before: { version: 2, rows: { match: [{ scoreOrange: 7 }] } },
 			after: { version: 3, rows: { match: [{ scoreOrange: 6 }] } },
 		})
@@ -240,7 +240,7 @@ describe("undo", () => {
 
 		expect(response.status).toBe(200)
 		expect(await response.json()).toMatchObject({
-			summary: "Vráceno: Smazán zápas Smazaná 10:6 Obnovená",
+			summary: "Restored match Smazaná 10:6 Obnovená",
 		})
 		expect(await matchRow(id)).toMatchObject({ deletedAt: null, version: 3 })
 		expect(
@@ -291,7 +291,7 @@ describe("undo", () => {
 		expect(response.status).toBe(200)
 		expect(await response.json()).toMatchObject({
 			action: "split",
-			summary: "Vráceno: Sloučeni hráči „Kubík“ a Jakub",
+			summary: "Undone: Merged player Kubík into Jakub",
 		})
 		const seats = await db
 			.select({ matchId: matchPlayer.matchId })
@@ -455,7 +455,7 @@ describe("undo", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Hráč z tohohle zápasu byl mezitím smazán.",
+			message: "A player from this match has been deleted.",
 		})
 		expect(await matchRow(id)).toMatchObject({
 			deletedAt: expect.any(Number),
@@ -471,7 +471,7 @@ describe("undo", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Hráč „Dvojník“ už existuje.",
+			message: "The name Dvojník is taken.",
 		})
 		expect(await playerRow(first)).toMatchObject({
 			deletedAt: expect.any(Number),
@@ -489,7 +489,7 @@ describe("undo", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "Tuhle změnu nejde vrátit.",
+			message: "This change can't be undone.",
 		})
 		expect(await historyItem(joined.id)).toMatchObject({ undoable: false })
 	})
@@ -506,7 +506,9 @@ describe("undo", () => {
 		const response = await undo("missing")
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Změna neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This change doesn't exist.",
+		})
 	})
 })
 
@@ -523,7 +525,9 @@ describe("history", () => {
 		const times = page.map((item) => item.at)
 		expect(times).toEqual(times.toSorted((a, b) => b - a))
 		expect(
-			page.find((item) => item.summary === "Historik přejmenován na Kronikář"),
+			page.find(
+				(item) => item.summary === "Renamed player Historik to Kronikář",
+			),
 		).toMatchObject({ action: "update", actorName: "Admin", undoable: true })
 		expect(older.length).toBeGreaterThan(0)
 		expect(older.every((item) => item.at < newest!.at)).toBe(true)
@@ -554,7 +558,7 @@ describe("purgeDeleted", () => {
 		const response = await undo(changeId!)
 		expect(response.status).toBe(410)
 		expect(await response.json()).toEqual({
-			message: "Tohle už nejde obnovit.",
+			message: "This can't be restored anymore.",
 		})
 	})
 

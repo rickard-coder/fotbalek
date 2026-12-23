@@ -33,7 +33,7 @@ export const AddPlayerDialog = ({
 		},
 		onSuccess: async (created) => {
 			await queryClient.invalidateQueries({ queryKey: ["players"] })
-			toast.success(`Hráč ${created.name} přidán.`)
+			toast.success(`${created.name} added.`)
 			setName("")
 			onOpenChange(false)
 		},
@@ -42,7 +42,7 @@ export const AddPlayerDialog = ({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
+			<DialogContent aria-describedby={undefined}>
 				<form
 					className="flex flex-col gap-4"
 					onSubmit={(event) => {
@@ -51,10 +51,10 @@ export const AddPlayerDialog = ({
 					}}
 				>
 					<DialogHeader>
-						<DialogTitle>Přidat hráče</DialogTitle>
+						<DialogTitle>Add player</DialogTitle>
 					</DialogHeader>
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor="new-player-name">Jméno</Label>
+						<Label htmlFor="new-player-name">Name</Label>
 						<Input
 							id="new-player-name"
 							maxLength={40}
@@ -65,7 +65,7 @@ export const AddPlayerDialog = ({
 					</div>
 					<DialogFooter>
 						<Button type="submit" disabled={create.isPending || !name.trim()}>
-							Přidat
+							Add
 						</Button>
 					</DialogFooter>
 				</form>

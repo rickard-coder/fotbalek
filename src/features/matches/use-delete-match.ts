@@ -18,8 +18,8 @@ export const useDeleteMatch = ({ onDeleted }: UseDeleteMatchParams = {}) => {
 		onSuccess: async ({ changeId }) => {
 			await queryClient.invalidateQueries()
 			onDeleted?.()
-			toast("Zápas smazán.", {
-				action: { label: "Vrátit", onClick: () => undo.mutate(changeId) },
+			toast("Match deleted.", {
+				action: { label: "Undo", onClick: () => undo.mutate(changeId) },
 			})
 		},
 		onError: (error) => toast.error(error.message),

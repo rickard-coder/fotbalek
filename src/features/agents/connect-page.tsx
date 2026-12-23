@@ -5,7 +5,6 @@ import { SignInPrompt } from "@/components/sign-in-prompt"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/lib/use-me"
 import { ConsentCard } from "./consent-card"
-import { errorText } from "./error-text"
 
 // Where an agent sends its person to allow it in (OAuth consent).
 export const ConnectPage = () => {
@@ -17,10 +16,10 @@ export const ConnectPage = () => {
 			return (
 				<div className="flex flex-col items-center gap-3 py-10 text-center">
 					<p className="text-sm text-muted-foreground">
-						Propojení se spouští v agentovi. Návod najdeš na svém účtu.
+						Start the connection in your agent. The address is in your account.
 					</p>
 					<Button variant="outline" asChild>
-						<Link to="/ucet">Můj účet</Link>
+						<Link to="/ucet">Account</Link>
 					</Button>
 				</div>
 			)
@@ -38,32 +37,18 @@ export const ConnectPage = () => {
 		if (me.isPending) {
 			return (
 				<p className="py-10 text-center text-sm text-muted-foreground">
-					Načítám…
+					Loading…
 				</p>
 			)
 		}
-		if (me.isError) {
-			return (
-				<div className="flex flex-col items-center gap-3 py-10 text-center">
-					<p role="alert" className="text-sm text-destructive">
-						{errorText(me.error)}
-					</p>
-					<Button
-						variant="outline"
-						disabled={me.isFetching}
-						onClick={() => me.refetch()}
-					>
-						Zkusit znovu
-					</Button>
-				</div>
-			)
-		}
-		return <SignInPrompt text="Agent chce přístup do Fotbálku. Přihlas se." />
+		return (
+			<SignInPrompt text="An agent wants access to Fotbálek. Sign in to continue." />
+		)
 	}
 
 	return (
 		<>
-			<PageTitle title="Propojit agenta" />
+			<PageTitle title="Connect an agent" />
 			{content()}
 		</>
 	)

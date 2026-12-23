@@ -13,7 +13,7 @@ export const removeAccess = async ({
 	userId,
 }: RemoveAccessParams) => {
 	if (userId === actor.id) {
-		throw new Refusal(400, "Sám sobě přístup odebrat nemůžeš.")
+		throw new Refusal(400, "You can't remove your own access.")
 	}
 	const account = await getAccount({ db, userId })
 	const now = new Date()
@@ -37,7 +37,7 @@ export const removeAccess = async ({
 			entity: "account",
 			entityId: userId,
 			action: "remove_access",
-			summary: `Odebrán přístup: ${account.name}`,
+			summary: `Access removed: ${account.name}`,
 			before: null,
 			after: null,
 		}),

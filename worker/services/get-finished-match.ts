@@ -4,7 +4,7 @@ import { Refusal } from "../refusal"
 
 type GetFinishedMatchParams = { db: Db; id: string }
 
-export const MATCH_MISSING = "Zápas neexistuje."
+export const MATCH_MISSING = "This match doesn't exist."
 
 export const getFinishedMatch = async ({ db, id }: GetFinishedMatchParams) => {
 	const snapshot = await snapshotOf({ db, entity: "match", id })
@@ -13,7 +13,7 @@ export const getFinishedMatch = async ({ db, id }: GetFinishedMatchParams) => {
 		throw new Refusal(404, MATCH_MISSING)
 	}
 	if (row.status !== "finished") {
-		throw new Refusal(409, "Rozehraný zápas se upravuje v živém zápase.")
+		throw new Refusal(409, "This match is still being played.")
 	}
 	return snapshot
 }

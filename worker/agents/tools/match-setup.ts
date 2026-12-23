@@ -55,9 +55,9 @@ const lastMatch = async (api: AgentApi) => {
 export const matchSetupTools = [
 	defineTool({
 		name: "start_live_match",
-		title: "Začít živý zápas",
+		title: "Start live match",
 		description:
-			"Starts a match that is about to be played, to be scored goal by goal with score_goal. For a match that is already over use record_match. The mode follows from the lineup: 1 against 1, 2 against 2, or 2 against 1. Only one match runs at a time: a running one is paused, whoever plays it, so check list_live_matches first. Returns the live match with its id.",
+			"Starts a match that is about to be played, to be scored goal by goal with score_goal. For a match that is already over use record_match. The mode follows from the lineup: 1 against 1, 2 against 2, or 2 against 1. Only one match runs at a time: a running one is paused, whoever plays it, so check list_live_matches first. The exception is a match these same two teams are already playing, on either side and in the same tournament or outside one: it goes on, and is returned as it stands. Returns the live match with its id.",
 		kind: "write",
 		input: z.strictObject({
 			blue: teamOf("blue"),
@@ -80,9 +80,9 @@ export const matchSetupTools = [
 	}),
 	defineTool({
 		name: "rematch",
-		title: "Odveta",
+		title: "Rematch",
 		description:
-			"Starts a live match with the players of a finished one, each pair in the positions it finished in. Always outside tournaments. Like start_live_match, it pauses a running match. Returns the new live match.",
+			"Starts a live match with the players of a finished one, each pair in the positions it finished in. Always outside tournaments. Like start_live_match, it pauses a running match, or returns the one these teams are already playing. Returns the live match.",
 		kind: "write",
 		input: z.strictObject({
 			matchId: matchIdInput
@@ -115,7 +115,7 @@ export const matchSetupTools = [
 	}),
 	defineTool({
 		name: "draw_teams",
-		title: "Rozlosovat týmy",
+		title: "Shuffle teams",
 		description:
 			"Draws random teams and positions for four players of a 2v2. Starts nothing: pass the drawn sides to start_live_match. Returns both sides in the order [defense, attack] and each side's chance to win in percent.",
 		kind: "read",
@@ -143,7 +143,7 @@ export const matchSetupTools = [
 	}),
 	defineTool({
 		name: "get_win_chance",
-		title: "Šance na výhru",
+		title: "Win chance",
 		description:
 			"Each side's chance to win in percent, from the players' current ELO in the league of that mode; a player new to the league counts as 1000. For a match in play, it is the chance from before it started.",
 		kind: "read",

@@ -18,7 +18,7 @@ type PlanTournamentEditParams = {
 	after: TournamentMatch | null
 }
 
-export const BRACKET_STANDS = "Na tomhle výsledku stojí další zápas pavouka."
+export const BRACKET_STANDS = "A later bracket match depends on this result."
 
 const winnerOf = (played: TournamentMatch) =>
 	played.scoreBlue > played.scoreOrange
@@ -111,7 +111,7 @@ export const planTournamentEdit = async ({
 				.where(eq(tournament.id, id)),
 		),
 		note: resets
-			.map(({ name }) => `; turnaj ${name}: zrušeno ruční pořadí pavouka`)
+			.map(({ name }) => `; tournament ${name}: bracket order reset`)
 			.join(""),
 	}
 }

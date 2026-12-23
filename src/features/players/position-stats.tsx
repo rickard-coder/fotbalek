@@ -24,27 +24,24 @@ export const PositionStats = ({ positions }: PositionStatsProps) => {
 	if (!positions) return null
 
 	const lines = [
-		{ label: "Obrana", line: positions.defense },
-		{ label: "Útok", line: positions.attack },
+		{ label: "Defense", line: positions.defense },
+		{ label: "Attack", line: positions.attack },
 	]
 
 	return (
 		<section className="flex flex-col">
-			<div className="mb-1.5 flex items-baseline justify-between">
-				<h2 className="text-[15px] font-semibold">Pozice</h2>
-				<span className="text-xs text-muted-foreground">zápasy 2 na 2</span>
-			</div>
+			<h2 className="mb-1.5 text-[15px] font-semibold">Positions</h2>
 			<div className="overflow-hidden rounded-xl border shadow-xs">
-				<Table aria-label="Statistiky podle pozice">
+				<Table aria-label="Results by position">
 					<TableHeader>
 						<TableRow className="hover:bg-transparent">
 							<TableHead className="h-8 w-full pr-1.5 pl-3.5">
-								<span className="sr-only">Pozice</span>
+								<span className="sr-only">Position</span>
 							</TableHead>
-							<TableHead className={HEAD}>Zápasy</TableHead>
-							<TableHead className={HEAD}>V–P</TableHead>
-							<TableHead className={HEAD}>Výhry</TableHead>
-							<TableHead className={cn(HEAD, "pr-3.5")}>Góly</TableHead>
+							<TableHead className={HEAD}>Matches</TableHead>
+							<TableHead className={HEAD}>W–L</TableHead>
+							<TableHead className={HEAD}>Win rate</TableHead>
+							<TableHead className={cn(HEAD, "pr-3.5")}>Goals</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody className="font-mono text-[13px]">

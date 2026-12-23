@@ -3,10 +3,10 @@ import { History, Home, TrendingUp, Trophy, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const ITEMS = [
-	{ to: "/", label: "Domů", icon: Home },
-	{ to: "/zapasy", label: "Zápasy", icon: History },
-	{ to: "/turnaje", label: "Turnaje", icon: Trophy },
-	{ to: "/hraci", label: "Hráči", icon: Users },
+	{ to: "/", label: "Home", icon: Home },
+	{ to: "/zapasy", label: "Matches", icon: History },
+	{ to: "/turnaje", label: "Tournaments", icon: Trophy },
+	{ to: "/hraci", label: "Players", icon: Users },
 	{ to: "/elo", label: "ELO", icon: TrendingUp },
 ] as const
 
@@ -17,7 +17,7 @@ export const AppNav = ({ placement }: AppNavProps) => {
 
 	return (
 		<nav
-			aria-label="Hlavní menu"
+			aria-label="Main menu"
 			className={cn(
 				bottom
 					? "grid grid-cols-5 border-t bg-background px-2 pt-1.5 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:hidden"

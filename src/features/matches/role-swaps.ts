@@ -31,7 +31,7 @@ export const sameSwaps = (left: RoleSwap[], right: RoleSwap[]) =>
 			swap.scoreOrange === right[index].scoreOrange,
 	)
 
-// "Prohodit týmy" trades the sides and their scores; each swap goes with its pair.
+// "Swap teams" trades the sides and their scores; each swap goes with its pair.
 export const mirrorSwaps = (swaps: RoleSwap[]) =>
 	swaps.map(
 		(swap): RoleSwap => ({

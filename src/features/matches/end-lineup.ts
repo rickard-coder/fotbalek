@@ -12,7 +12,7 @@ type EndLineupParams = {
 	roleSwaps: RoleSwap[]
 }
 
-// Each pair in the positions it finished in, Obrana first, so a rematch starts there.
+// Each pair in the positions it finished in, Defense first, so a rematch starts there.
 export const endLineup = ({ blue, orange, roleSwaps }: EndLineupParams) => {
 	const idsOf = (side: Side, seats: Seated[]) =>
 		seats

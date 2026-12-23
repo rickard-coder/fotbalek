@@ -27,11 +27,12 @@ import { api, failure } from "@/lib/api"
 import { fromLocalInput, toLocalInput } from "@/lib/local-datetime"
 import { MATCH_MODES } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
-import { winLine } from "@/lib/win-line"
 import { checkFinalScore } from "../../../worker/domain/game-rules"
 import type { RoleSwap } from "../../../worker/domain/positions"
 import { mustOpenOptions, optionsSummary } from "./options-summary"
+import { parseMinutes } from "./parse-minutes"
 import { pickedPlayedAt } from "./picked-played-at"
+import { ResultLine } from "./result-line"
 import {
 	checkFormSwaps,
 	inPlayOrder,
@@ -63,9 +64,10 @@ export const RecordResultPage = () => {
 	const playedAt = pickedAt ?? openedAt
 	const [optionsOpen, setOptionsOpen] = useState(false)
 
+	const duration = parseMinutes(minutes)
+
 	const record = useMutation({
 		mutationFn: async () => {
-			const duration = Number.parseInt(minutes, 10)
 			const response = await api.api.matches.$post({
 				json: {
 					mode,
@@ -74,7 +76,9 @@ export const RecordResultPage = () => {
 					scoreBlue,
 					scoreOrange,
 					...pickedPlayedAt(pickedAt),
-					...(duration > 0 ? { durationMinutes: duration } : {}),
+					...(duration.minutes === null
+						? {}
+						: { durationMinutes: duration.minutes }),
 					roleSwaps: inPlayOrder(roleSwaps),
 				},
 			})
@@ -84,7 +88,7 @@ export const RecordResultPage = () => {
 		onSuccess: async () => {
 			rememberMode(mode)
 			await queryClient.invalidateQueries()
-			toast.success("Zápas zapsán.")
+			toast.success("Result added.")
 			await navigate({ to: "/zapasy" })
 		},
 		onError: (error) => toast.error(error.message),
@@ -92,7 +96,7 @@ export const RecordResultPage = () => {
 
 	if (me.isPending) return null
 	if (!me.data) {
-		return <SignInPrompt text="Pro zapsání výsledku se přihlas." />
+		return <SignInPrompt text="Sign in to add a result." />
 	}
 
 	const changeMode = (next: Mode) => {
@@ -123,17 +127,20 @@ export const RecordResultPage = () => {
 	const complete = takenIds.length === seatCount(mode)
 	const playedAtMs = fromLocalInput(playedAt)
 	const validDate = !Number.isNaN(playedAtMs)
-	const duration = Number.parseInt(minutes, 10)
 	const sides = pairSides({ blue, orange })
 	const hasActions = sides.length > 0 || mode === "2v1"
 
 	// An error inside opens the fold, and it stays open once the error is fixed.
-	const optionsForced = mustOpenOptions({ validDate, swapsOk: swapsCheck.ok })
+	const optionsForced = mustOpenOptions({
+		validDate,
+		validMinutes: duration.ok,
+		swapsOk: swapsCheck.ok,
+	})
 	if (optionsForced && !optionsOpen) setOptionsOpen(true)
 
 	return (
 		<>
-			<PageTitle title="Zapsat výsledek">
+			<PageTitle title="Add result">
 				{hasActions && (
 					<ActionsMenu>
 						<SwapPositionsItem side="blue" slots={blue} onChange={setBlue} />
@@ -145,7 +152,7 @@ export const RecordResultPage = () => {
 						{mode === "2v1" && (
 							<DropdownMenuItem onSelect={swap}>
 								<ArrowLeftRight />
-								Prohodit týmy
+								Swap teams
 							</DropdownMenuItem>
 						)}
 					</ActionsMenu>
@@ -178,25 +185,19 @@ export const RecordResultPage = () => {
 				}
 				onChange={setOrange}
 			/>
-			<p
-				className={
-					check.ok ? "text-sm text-foreground/80" : "text-sm text-destructive"
-				}
-			>
-				{check.ok
-					? winLine({
-							blue: blue.flatMap((seat) => (seat ? [seat.name] : [])),
-							orange: orange.flatMap((seat) => (seat ? [seat.name] : [])),
-							scoreBlue,
-							scoreOrange,
-						})
-					: check.message}
-			</p>
+			<ResultLine
+				check={check}
+				complete={complete}
+				blue={blue.flatMap((seat) => (seat ? [seat.name] : []))}
+				orange={orange.flatMap((seat) => (seat ? [seat.name] : []))}
+				scoreBlue={scoreBlue}
+				scoreOrange={scoreOrange}
+			/>
 			<MoreOptions
 				summary={optionsSummary({
 					playedAt: playedAtMs,
 					now: Date.now(),
-					minutes: duration > 0 ? duration : null,
+					minutes: duration.minutes,
 					swaps: sides.length > 0 ? roleSwaps.length : null,
 					tournament: null,
 				})}
@@ -225,11 +226,12 @@ export const RecordResultPage = () => {
 					!swapsCheck.ok ||
 					!complete ||
 					!validDate ||
+					!duration.ok ||
 					record.isPending
 				}
 				onClick={() => record.mutate()}
 			>
-				Zapsat výsledek
+				Add result
 			</Button>
 		</>
 	)

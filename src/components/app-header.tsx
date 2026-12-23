@@ -45,9 +45,7 @@ export const AppHeader = () => {
 					size="icon"
 					className="size-11"
 					aria-label={
-						theme === "dark"
-							? "Přepnout na světlý režim"
-							: "Přepnout na tmavý režim"
+						theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
 					}
 					onClick={toggle}
 				>
@@ -56,13 +54,21 @@ export const AppHeader = () => {
 				{me.data ? (
 					<Link
 						to="/ucet"
-						aria-label="Můj účet"
+						aria-label="Account"
 						className="flex size-11 items-center justify-center"
 					>
 						<span className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
 							{initialsOf(me.data.name)}
 						</span>
 					</Link>
+				) : me.isError ? (
+					<Button
+						variant="outline"
+						disabled={me.isFetching}
+						onClick={() => me.refetch()}
+					>
+						Try again
+					</Button>
 				) : (
 					me.isSuccess && <SignInMenu />
 				)}

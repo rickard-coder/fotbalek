@@ -21,7 +21,7 @@ describe("teamChances", () => {
 		})
 	})
 
-	it("averages a pair, so a 2 na 1 sets the pair against the one", () => {
+	it("averages a pair, so a 2v1 sets the pair against the one", () => {
 		expect(
 			teamChances({ ratings, blue: ["even"], orange: ["domca", "pitr"] }),
 		).toEqual(teamChances({ ratings, blue: ["even"], orange: ["even"] }))

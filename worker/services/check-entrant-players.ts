@@ -11,13 +11,14 @@ type CheckEntrantPlayersParams = {
 	taken?: string[]
 }
 
-export const TOO_FEW_ENTRANTS = "Turnaj potřebuje aspoň dva účastníky."
+export const TOO_FEW_ENTRANTS =
+	"A tournament needs at least two players or pairs."
 
 const ENTRANT_SIZES = { "1v1": 1, "2v2": 2 }
 
 const WRONG_SIZE = {
-	"1v1": "V turnaji 1 na 1 je každý účastník jeden hráč.",
-	"2v2": "V turnaji 2 na 2 je každý účastník dvojice.",
+	"1v1": "In a 1v1 tournament everyone plays alone.",
+	"2v2": "In a 2v2 tournament everyone plays in a pair.",
 }
 
 export const checkEntrantPlayers = async ({
@@ -34,7 +35,7 @@ export const checkEntrantPlayers = async ({
 		new Set([...playerIds, ...taken]).size !==
 		playerIds.length + taken.length
 	) {
-		throw new Refusal(400, "Hráč může být v turnaji jen jednou.")
+		throw new Refusal(400, "A player can be in a tournament only once.")
 	}
 	const [found, entered] = await db.batch([
 		db
@@ -56,7 +57,7 @@ export const checkEntrantPlayers = async ({
 			),
 	])
 	if (found.length !== playerIds.length) {
-		throw new Refusal(404, "Hráč neexistuje.")
+		throw new Refusal(404, "This player doesn't exist.")
 	}
 	const names = new Map(found.map(({ id, name }) => [id, name]))
 	const among = [...found, ...entered].map(({ name }) => name)

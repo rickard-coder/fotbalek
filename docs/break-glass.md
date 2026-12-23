@@ -2,7 +2,7 @@
 
 Fotbálek has one admin and signs in with passkeys only. If the admin has lost
 every passkey and every signed-in device, nobody can send them a recovery link
-from Správa. This is the way back: write a recovery invite for the admin's
+from Admin. This is the way back: write a recovery invite for the admin's
 account straight into D1, then open it like any recovery link.
 
 Only the owner of the Cloudflare account can do this; it runs against the
@@ -35,9 +35,9 @@ bunx wrangler d1 execute fotbalek --remote --command "INSERT INTO invite (id, ki
 
 ## 4. Open the link
 
-Open `https://<app host>/pozvanka/<token>` and press **Obnovit přístup**. That
+Open `https://<app host>/pozvanka/<token>` and press **Restore access**. That
 signs the admin in (and lifts a removed access, if there was one); then add a
-new passkey when the app asks. The history shows "Obnova účtu: <name>".
+new passkey when the app asks. The history shows "Account restored: <name>".
 
 ## 5. Check
 
@@ -47,5 +47,5 @@ The link works once. Confirm nothing is left open:
 bunx wrangler d1 execute fotbalek --remote --command "SELECT id, kind, expires_at FROM invite WHERE used_at IS NULL AND expires_at > CAST(unixepoch('subsecond') * 1000 AS INTEGER)"
 ```
 
-If the invite was not used, cancel it in Správa → Otevřené pozvánky, or set its
+If the invite was not used, cancel it in Account → Open invites, or set its
 `expires_at` to now.

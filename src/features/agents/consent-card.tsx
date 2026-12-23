@@ -8,7 +8,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card"
-import { errorText } from "./error-text"
 import { useConsent } from "./use-consent"
 
 type ConsentCardProps = { search: string; userId: string; userName: string }
@@ -27,7 +26,7 @@ export const ConsentCard = ({ search, userId, userName }: ConsentCardProps) => {
 	if (consent.isPending) {
 		return (
 			<p className="py-10 text-center text-sm text-muted-foreground">
-				Načítám žádost…
+				Loading…
 			</p>
 		)
 	}
@@ -36,16 +35,14 @@ export const ConsentCard = ({ search, userId, userName }: ConsentCardProps) => {
 		return (
 			<Card>
 				<CardHeader>
-					<CardTitle>Hotovo, vrať se do agenta</CardTitle>
+					<CardTitle>Go back to your agent</CardTitle>
 					<CardDescription role="status">
-						{decision.variables.approve
-							? "Přístup je povolený. Tuhle stránku můžeš zavřít."
-							: "Přístup je odmítnutý. Tuhle stránku můžeš zavřít."}
+						{decision.variables.approve ? "Access allowed." : "Access denied."}
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<Link to="/ucet" className="text-sm font-medium underline">
-						Moji agenti
+						Account
 					</Link>
 				</CardContent>
 			</Card>
@@ -57,15 +54,15 @@ export const ConsentCard = ({ search, userId, userName }: ConsentCardProps) => {
 		return (
 			<Card>
 				<CardHeader>
-					<CardTitle>Propojení se nepovedlo</CardTitle>
-					<CardDescription role="alert">{errorText(error)}</CardDescription>
+					<CardTitle>Couldn't connect</CardTitle>
+					<CardDescription role="alert">{error.message}</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-2">
 					<Button disabled={consent.isFetching} onClick={restart}>
-						Zkusit znovu
+						Try again
 					</Button>
 					<Button variant="outline" asChild>
-						<Link to="/ucet">Můj účet</Link>
+						<Link to="/ucet">Account</Link>
 					</Button>
 				</CardContent>
 			</Card>
@@ -81,43 +78,42 @@ export const ConsentCard = ({ search, userId, userName }: ConsentCardProps) => {
 		<Card>
 			<CardHeader>
 				<CardTitle className="leading-snug wrap-anywhere">
-					<bdi>{clientDomain ?? clientName}</bdi> chce přístup do Fotbálku
+					<bdi>{clientDomain ?? clientName}</bdi> wants access to Fotbálek
 				</CardTitle>
 				<CardDescription className="wrap-anywhere">
 					{clientDomain ? (
 						<>
-							Představuje se jako <bdi>„{clientName}“</bdi>.
+							It calls itself <bdi>“{clientName}”</bdi>.
 						</>
 					) : (
-						"Jméno si agent zvolil sám, není ověřené."
+						"The agent picked this name itself. It isn't verified."
 					)}
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-5">
 				<dl className="flex flex-col gap-3">
-					<Fact label="Tvůj účet">{userName}</Fact>
-					<Fact label="Co bude smět">
-						Všechno, co můžeš ve Fotbálku ty. Změny budou v historii pod tvým
-						jménem.
+					<Fact label="Your account">{userName}</Fact>
+					<Fact label="What it can do">
+						Everything you can, under your name.
 					</Fact>
-					<Fact label="Kam přístup půjde">
+					<Fact label="Where access goes">
 						<bdi>{redirectHost}</bdi>
 						<span className="mt-1 block text-muted-foreground">
-							{redirectIsLoopback && "Je to aplikace na tomhle počítači. "}
-							Pokračuj, jen když propojení právě spouštíš ty.
+							{redirectIsLoopback && "An app on this computer. "}
+							Continue only if you started this yourself.
 						</span>
 					</Fact>
 				</dl>
 				<div className="flex flex-col gap-2">
 					<Button disabled={decision.isPending} onClick={() => decide(true)}>
-						Povolit
+						Allow
 					</Button>
 					<Button
 						variant="outline"
 						disabled={decision.isPending}
 						onClick={() => decide(false)}
 					>
-						Odmítnout
+						Deny
 					</Button>
 				</div>
 			</CardContent>

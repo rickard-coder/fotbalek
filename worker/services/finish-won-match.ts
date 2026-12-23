@@ -85,7 +85,7 @@ const tryFinish = async ({ db, actor, id }: FinishWonMatchParams) => {
 				entity: "match",
 				entityId: id,
 				action: "create",
-				summary: `Zapsán zápas ${description}`,
+				summary: `Recorded match ${description}`,
 				before: null,
 				after,
 			}),

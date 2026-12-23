@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card"
 import { AgentsCard } from "@/features/agents/agents-card"
 import { authClient } from "@/lib/auth-client"
+import { authRequest } from "@/lib/auth-request"
 import { useMe } from "@/lib/use-me"
 import { InviteColleagueCard } from "./invite-colleague-card"
 import { OpenInvitesCard } from "./open-invites-card"
@@ -22,44 +23,46 @@ export const AccountPage = () => {
 	const navigate = useNavigate()
 	const queryClient = useQueryClient()
 
-	const signOut = async () => {
-		const result = await authClient.signOut()
-		if (result.error) {
-			toast.error("Odhlášení se nepovedlo.")
-			return
-		}
-		await queryClient.invalidateQueries()
-		await navigate({ to: "/" })
-	}
+	const signOut = useMutation({
+		mutationFn: () =>
+			authRequest({
+				call: authClient.signOut(),
+				fallback: "Couldn't sign out. Try again.",
+			}),
+		onSuccess: async () => {
+			await queryClient.invalidateQueries()
+			await navigate({ to: "/" })
+		},
+		onError: (error) => toast.error(error.message),
+	})
 
 	const signOutOthers = useMutation({
-		mutationFn: async () => {
-			const result = await authClient.revokeOtherSessions()
-			if (result.error)
-				throw new Error("Ostatní zařízení se odhlásit nepovedlo.")
-		},
-		onSuccess: () => toast.success("Ostatní zařízení jsou odhlášená."),
+		mutationFn: () =>
+			authRequest({
+				call: authClient.revokeOtherSessions(),
+				fallback: "Couldn't sign out the other devices. Try again.",
+			}),
+		onSuccess: () => toast.success("Other devices are signed out."),
 		onError: (error) => toast.error(error.message),
 	})
 
 	if (!me.data) {
-		if (!me.isPending)
-			return <SignInPrompt text="Pro tuhle stránku se přihlas." />
+		if (!me.isPending) return <SignInPrompt text="Sign in to see this page." />
 		return (
 			<p className="py-10 text-center text-sm text-muted-foreground">
-				Načítám…
+				Loading…
 			</p>
 		)
 	}
 
 	return (
 		<>
-			<h1 className="text-lg font-semibold">Já</h1>
+			<h1 className="text-lg font-semibold">Account</h1>
 			<Card>
 				<CardHeader>
 					<CardTitle>{me.data.name}</CardTitle>
 					<CardDescription>
-						{me.data.role === "admin" ? "Správce" : "Člen"}
+						{me.data.role === "admin" ? "Admin" : "Member"}
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -68,7 +71,7 @@ export const AccountPage = () => {
 						params={{ id: me.data.playerId }}
 						className="text-sm font-medium underline"
 					>
-						Můj profil
+						My profile
 					</Link>
 				</CardContent>
 			</Card>
@@ -78,13 +81,13 @@ export const AccountPage = () => {
 			/>
 			<AgentsCard />
 			<InviteColleagueCard />
-			{/* The admin sees every open invite in Správa. */}
+			{/* The admin sees every open invite on the Admin page. */}
 			{me.data.role === "member" && (
 				<OpenInvitesCard showCreator={false} hideWhenEmpty />
 			)}
 			{me.data.role === "admin" && (
 				<Button variant="outline" asChild>
-					<Link to="/sprava">Správa účtů</Link>
+					<Link to="/sprava">Manage accounts</Link>
 				</Button>
 			)}
 			<Button
@@ -92,10 +95,14 @@ export const AccountPage = () => {
 				disabled={signOutOthers.isPending}
 				onClick={() => signOutOthers.mutate()}
 			>
-				Odhlásit ostatní zařízení
+				Sign out other devices
 			</Button>
-			<Button variant="outline" onClick={signOut}>
-				Odhlásit
+			<Button
+				variant="outline"
+				disabled={signOut.isPending}
+				onClick={() => signOut.mutate()}
+			>
+				Sign out
 			</Button>
 		</>
 	)

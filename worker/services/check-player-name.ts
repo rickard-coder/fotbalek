@@ -8,7 +8,7 @@ type CheckPlayerNameParams = { db: Db; name: string; exceptId?: string }
 
 const NAME_LIMIT = 40
 
-export const nameTaken = (name: string) => `Hráč „${name}“ už existuje.`
+export const nameTaken = (name: string) => `The name ${name} is taken.`
 
 export const isVisiblePlayer = and(
 	isNull(player.hiddenAt),
@@ -21,9 +21,9 @@ export const checkPlayerName = async ({
 	exceptId,
 }: CheckPlayerNameParams) => {
 	const cleaned = cleanName(name)
-	if (cleaned === "") throw new Refusal(400, "Zadej jméno hráče.")
+	if (cleaned === "") throw new Refusal(400, "Enter a name.")
 	if ([...cleaned].length > NAME_LIMIT) {
-		throw new Refusal(400, `Jméno může mít nejvýš ${NAME_LIMIT} znaků.`)
+		throw new Refusal(400, `A name can have at most ${NAME_LIMIT} characters.`)
 	}
 	const key = nameKey(cleaned)
 	const looks = lookAlikeKey(cleaned)

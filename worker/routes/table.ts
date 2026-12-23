@@ -9,12 +9,12 @@ import { removeGoal } from "../services/remove-goal"
 import { scoreGoal, scoreGoalInput } from "../services/score-goal"
 import { validated } from "../validated"
 
-export const TABLE_OFF = "Stůl tu není zapnutý."
-export const TABLE_DENIED = "Neplatný token stolu."
-export const NOTHING_RUNNING = "Žádný zápas teď neběží."
+export const TABLE_OFF = "The table isn't turned on here."
+export const TABLE_DENIED = "Wrong table token."
+export const NOTHING_RUNNING = "No match is running."
 
 // The name the history shows for goals the table scored.
-export const TABLE_NAME = "Stůl"
+export const TABLE_NAME = "Table"
 
 const BEARER = /^Bearer (.+)$/
 
@@ -41,7 +41,7 @@ const requireTable = createMiddleware<{ Bindings: Env }>(async (c, next) => {
 
 // The table only ever scores the one match that is running now (a paused one
 // is left alone). It acts for whoever started that match, so the history keeps
-// a real account behind every change, and is shown as "Stůl".
+// a real account behind every change, and is shown as "Table".
 const runningMatch = async (db: Db) => {
 	const [row] = await db
 		.select({ id: match.id, createdBy: match.createdBy })

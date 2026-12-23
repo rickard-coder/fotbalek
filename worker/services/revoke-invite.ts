@@ -8,7 +8,7 @@ import { Refusal } from "../refusal"
 type RevokeInviteParams = { db: Db; actor: Viewer; id: string }
 
 export const REVOKE_ONLY =
-	"Pozvánku může zrušit jen ten, kdo ji vytvořil, nebo správce."
+	"Only the person who made this invite or the admin can cancel it."
 
 // A revoked invite simply expires now.
 export const revokeInvite = async ({ db, actor, id }: RevokeInviteParams) => {
@@ -25,5 +25,5 @@ export const revokeInvite = async ({ db, actor, id }: RevokeInviteParams) => {
 			and(eq(invite.id, id), isNull(invite.usedAt), gt(invite.expiresAt, now)),
 		)
 		.returning({ id: invite.id })
-	if (!revoked) throw new Refusal(410, "Pozvánka už neplatí.")
+	if (!revoked) throw new Refusal(410, "This invite is no longer valid.")
 }

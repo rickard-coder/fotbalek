@@ -5,7 +5,7 @@ import { SLOW_POLL_MS } from "@/lib/polling"
 
 type UseLeaderboardParams = {
 	mode: Mode
-	// Žebříček: the last league stays on screen until the picked one loads, and
+	// Leaderboard: the last league stays on screen until the picked one loads, and
 	// new results come in on their own.
 	watch?: boolean
 }
@@ -16,7 +16,7 @@ export const fetchLeaderboard = async (mode: Mode) => {
 	return response.json()
 }
 
-// One league's table, cached by mode for Žebříček and Nový zápas.
+// One league's table, cached by mode for Leaderboard and New match.
 export const useLeaderboard = ({ mode, watch = false }: UseLeaderboardParams) =>
 	useQuery({
 		queryKey: ["leaderboard", mode],

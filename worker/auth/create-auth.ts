@@ -1,10 +1,12 @@
 import { passkey } from "@better-auth/passkey"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { createAuthMiddleware } from "better-auth/api"
 import { getDb } from "../db/get-db"
 import * as schema from "../db/schema"
 import type { Env } from "../env"
 import { invitePlugin } from "./invite-plugin"
+import { passkeyName } from "./passkey-name"
 
 const SESSION_LIFETIME_S = 30 * 24 * 60 * 60
 
@@ -54,6 +56,16 @@ export const createAuth = (env: Env) => {
 		// The Worker limits requests itself (rate-limit.ts); better-auth's own limiter only lives in one isolate's memory.
 		rateLimit: { enabled: false },
 		advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
+		hooks: {
+			// The app sends the player's name, for the phone to show at sign-in. In the
+			// person's list every passkey would be called the same, so there it is named
+			// by its device.
+			before: createAuthMiddleware(async (ctx) => {
+				if (ctx.path !== "/passkey/verify-registration") return
+				const name = passkeyName(ctx.headers?.get("user-agent") ?? "")
+				return { context: { body: { ...ctx.body, name } } }
+			}),
+		},
 		plugins: [
 			passkey({
 				rpID: appUrl.hostname,

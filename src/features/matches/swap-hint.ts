@@ -8,6 +8,6 @@ export const swapHint = (swaps: RoleSwap[]) => {
 	)
 	return {
 		short: scores.length === 1 ? scores[0] : `${scores.length}×`,
-		full: `Prohodili pozice při stavu ${scores.join(", ")}`,
+		full: `Swapped positions at ${scores.join(", ")}`,
 	}
 }

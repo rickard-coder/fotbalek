@@ -1,10 +1,10 @@
-import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ModeToggle } from "@/features/match-setup/mode-toggle"
 import { useLeague } from "@/lib/league"
 import { MATCH_MODES, modeLabel } from "@/lib/modes"
 import { monthName, monthStart } from "@/lib/months"
+import { oneOf, useTabState } from "@/lib/use-tab-state"
 import {
 	emptyMonthLine,
 	idleLine,
@@ -13,13 +13,18 @@ import {
 } from "./captions"
 import { LeaderboardList } from "./leaderboard-list"
 import { MonthList } from "./month-list"
-import { type Period, PeriodToggle } from "./period-toggle"
+import { PeriodToggle } from "./period-toggle"
 import { useLeaderboard } from "./use-leaderboard"
 import { useMonthLeaderboard } from "./use-month-leaderboard"
 
+const parsePeriod = oneOf(["total", "month"])
+
 export const LeaderboardPage = () => {
 	const [league, setLeague] = useLeague()
-	const [period, setPeriod] = useState<Period>("total")
+	const [period, setPeriod] = useTabState({
+		key: "leaderboard-period",
+		parse: parsePeriod,
+	})
 	const leaderboard = useLeaderboard({ mode: league, watch: true })
 	// This month in Prague, read again on each render.
 	const now = new Date()
@@ -35,8 +40,10 @@ export const LeaderboardPage = () => {
 
 	return (
 		<Card className="gap-0 overflow-hidden py-0 shadow-xs">
-			<div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2.5">
-				<h1 className="text-[15px] font-semibold tracking-tight">Žebříček</h1>
+			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-3 pb-2.5">
+				<h1 className="text-[15px] font-semibold tracking-tight">
+					Leaderboard
+				</h1>
 				<PeriodToggle
 					value={period}
 					monthLabel={monthName(now)}
@@ -45,7 +52,7 @@ export const LeaderboardPage = () => {
 			</div>
 			<div className="flex flex-col gap-2 px-4 pb-3">
 				<ModeToggle
-					label="Liga"
+					label="League"
 					modes={MATCH_MODES}
 					value={league}
 					onChange={setLeague}
@@ -74,7 +81,7 @@ export const LeaderboardPage = () => {
 				<>
 					{data?.rows.length === 0 && (
 						<p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
-							Zatím nikdo neodehrál zápas {modeLabel(league)}.
+							No {modeLabel(league)} matches yet.
 						</p>
 					)}
 					{data && <LeaderboardList rows={data.rows} />}
@@ -88,7 +95,7 @@ export const LeaderboardPage = () => {
 						className="px-3.5 text-[13px]"
 						onClick={() => setPeriod("total")}
 					>
-						Ukázat celkové pořadí
+						Show all time
 					</Button>
 				</div>
 			)}

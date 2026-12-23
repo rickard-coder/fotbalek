@@ -3,7 +3,7 @@ import { nameTaken } from "../services/check-player-name"
 
 type RefuseConflictParams = { error: unknown; name?: string }
 
-export const STALE_VERSION = "Tuhle věc mezitím někdo znovu změnil."
+export const STALE_VERSION = "Someone changed this in the meantime."
 
 export const sqliteMessageOf = (error: unknown) => {
 	const source =

@@ -17,11 +17,12 @@ export const planPlayerRemoval = async ({
 	const [row] = snapshot.rows.player
 	const usage = await playerUsage({ db, playerId: row.id })
 	if (usage.inPlay) throw new Refusal(409, IN_PLAY)
-	if (usage.hasAccount) throw new Refusal(409, "Hráče s účtem nejde smazat.")
+	if (usage.hasAccount)
+		throw new Refusal(409, "A player with an account can't be deleted.")
 	const now = Date.now()
 	return {
 		action: usage.hasPlayed ? "hide" : "delete",
-		summary: `Smazán hráč ${row.name}`,
+		summary: `Deleted player ${row.name}`,
 		after: {
 			entity: "player",
 			version: snapshot.version + 1,

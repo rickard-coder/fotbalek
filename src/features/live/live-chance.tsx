@@ -11,7 +11,7 @@ const seatIds = (seats: LiveMatch["blue"]) => seats.map((seat) => seat.id)
 // The chance before the match: the league counts the match only once it is
 // finished, so while it is in play the ratings are the ones from before it.
 // They are kept with the match and asked for only until it ends: a reopened
-// match shows them again, an Odveta asks afresh, and a finished page polls
+// match shows them again, a rematch asks afresh, and a finished page polls
 // nothing. Hidden once the match is finished.
 export const LiveChance = ({ match }: LiveChanceProps) => {
 	const { mode } = match
@@ -39,13 +39,13 @@ export const LiveChance = ({ match }: LiveChanceProps) => {
 	return (
 		<div
 			role="img"
-			aria-label={`Šance na výhru před zápasem podle ELO: Modří ${chances.blue} %, Oranžoví ${chances.orange} %`}
+			aria-label={`Chance to win by ELO before the match: Blue ${chances.blue}%, Orange ${chances.orange}%`}
 			className="-mt-2 flex h-4 items-center gap-2 text-xs tabular-nums"
 		>
-			<span className="text-muted-foreground">Šance</span>
-			<span className="font-semibold text-team-blue">{chances.blue} %</span>
+			<span className="text-muted-foreground">Chance</span>
+			<span className="font-semibold text-team-blue">{chances.blue}%</span>
 			<ChanceStrip blue={chances.blue} className="h-1 flex-1" />
-			<span className="font-semibold text-team-orange">{chances.orange} %</span>
+			<span className="font-semibold text-team-orange">{chances.orange}%</span>
 		</div>
 	)
 }

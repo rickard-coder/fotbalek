@@ -33,15 +33,14 @@ export const RoleSwapRow = ({
 		>
 			<div className="flex items-center justify-between gap-2">
 				<span id={titleId} className="text-sm">
-					Prohodili při stavu{" "}
-					<span className="font-mono font-semibold">{score}</span>
+					Swapped at <span className="font-mono font-semibold">{score}</span>
 				</span>
 				<Button
 					type="button"
 					variant="ghost"
 					size="icon"
 					className="-my-1.5 -mr-1.5 size-11"
-					aria-label={`Odebrat prohození při stavu ${score}`}
+					aria-label={`Remove the swap at ${score}`}
 					onClick={onRemove}
 				>
 					<X />
@@ -51,7 +50,7 @@ export const RoleSwapRow = ({
 				<GoalButtons
 					value={swap.scoreBlue}
 					max={top.scoreBlue}
-					label="gól při prohození: Modří"
+					label="goal at the swap: Blue"
 					className="w-6 text-xl text-team-blue"
 					compact
 					onChange={(value) => onChange({ ...swap, scoreBlue: value })}
@@ -62,7 +61,7 @@ export const RoleSwapRow = ({
 				<GoalButtons
 					value={swap.scoreOrange}
 					max={top.scoreOrange}
-					label="gól při prohození: Oranžoví"
+					label="goal at the swap: Orange"
 					className="w-6 text-xl text-team-orange"
 					compact
 					onChange={(value) => onChange({ ...swap, scoreOrange: value })}

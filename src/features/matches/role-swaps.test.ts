@@ -106,14 +106,14 @@ describe("checkFormSwaps", () => {
 		).toMatchObject({ ok: false })
 	})
 
-	it("refuses a swap of the solo player in 2 na 1", () => {
+	it("refuses a swap of the solo player in 2v1", () => {
 		expect(
 			checkFormSwaps({
 				...doubles,
 				orange: [seat("c")],
 				swaps: [swap("orange", 5, 3)],
 			}),
-		).toEqual({ ok: false, message: "Tenhle tým nemá pozice." })
+		).toEqual({ ok: false, message: "This team has no positions." })
 	})
 })
 

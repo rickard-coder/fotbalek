@@ -352,7 +352,7 @@ describe("positionStats", () => {
 		})
 	})
 
-	it("counts only 2 na 2 matches", () => {
+	it("counts only 2v2 matches", () => {
 		const twoOnTwo = game({
 			id: "m1",
 			blue: ["a", "b"],
@@ -379,7 +379,7 @@ describe("positionStats", () => {
 		})
 	})
 
-	it("is null without a 2 na 2 match with a position", () => {
+	it("is null without a 2v2 match with a position", () => {
 		const old = game({
 			id: "m1",
 			blue: ["a", "b"],
@@ -477,7 +477,7 @@ describe("computePositionRatings", () => {
 		)
 	})
 
-	it("ignores 2 na 1 and 1 na 1 matches", () => {
+	it("ignores 2v1 and 1v1 matches", () => {
 		expect(
 			computePositionRatings({
 				matches: [

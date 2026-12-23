@@ -16,8 +16,10 @@ type PlaceInTournamentParams = {
 	exceptMatchId?: string
 }
 
-export const DOES_NOT_FIT = "Tenhle zápas do turnaje nepasuje."
-export const NOT_IN_TOURNAMENT = "Zápas 2 na 1 nemůže být v turnaji."
+export const DOES_NOT_FIT =
+	"These opponents have no match to play in this tournament."
+export const PAIRING_IN_PLAY = "This match is already being played."
+export const NOT_IN_TOURNAMENT = "A 2v1 match can't be in a tournament."
 
 export const NO_PLACEMENT = {
 	tournamentId: null,
@@ -65,13 +67,11 @@ export const placeInTournament = async (params: PlaceInTournamentParams) => {
 		)?.id ?? null
 	const blueEntrantId = entrantOf(blue)
 	const orangeEntrantId = entrantOf(orange)
-	const pairing = pending.find(
-		(open) =>
-			!open.inProgress &&
-			sameMembers({
-				left: [open.blueEntrantId, open.orangeEntrantId],
-				right: [blueEntrantId, orangeEntrantId],
-			}),
+	const pairing = pending.find((open) =>
+		sameMembers({
+			left: [open.blueEntrantId, open.orangeEntrantId],
+			right: [blueEntrantId, orangeEntrantId],
+		}),
 	)
 	if (
 		!pairing ||
@@ -82,6 +82,7 @@ export const placeInTournament = async (params: PlaceInTournamentParams) => {
 	) {
 		throw new Refusal(409, DOES_NOT_FIT)
 	}
+	if (pairing.unfinished) throw new Refusal(409, PAIRING_IN_PLAY)
 	return {
 		tournamentId,
 		stage: pairing.stage,

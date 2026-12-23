@@ -2,14 +2,16 @@
 
 export const LOCK_MS = 7 * 24 * 60 * 60 * 1000
 
-export const PLAYER_ONLY = "Hráče s účtem může upravit jen on sám nebo správce."
+export const PLAYER_ONLY =
+	"Only this player or an admin can edit a player with an account."
 export const MATCH_ONLY =
-	"Zápas může upravit jen ten, kdo ho hrál nebo zapsal, nebo správce."
-export const MATCH_LOCKED = "Zápasy starší než 7 dní může měnit jen správce."
+	"Only its players, whoever logged it or an admin can edit this match."
+export const MATCH_LOCKED =
+	"Only an admin can change matches older than 7 days."
 export const LIVE_ONLY =
-	"Zápas může zrušit jen ten, kdo ho hraje nebo začal, nebo správce."
+	"Only its players, whoever started it or an admin can cancel this match."
 export const TOURNAMENT_ONLY =
-	"Turnaj může měnit jen ten, kdo ho založil, nebo správce."
+	"Only its creator or an admin can change this tournament."
 
 export type Viewer = {
 	id: string

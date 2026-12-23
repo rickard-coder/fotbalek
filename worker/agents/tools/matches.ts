@@ -39,7 +39,7 @@ const WHO_MAY =
 export const matchesTools = [
 	defineTool({
 		name: "record_match",
-		title: "Zapsat výsledek",
+		title: "Add result",
 		description: `Logs a match that is already over, in one call. The mode follows from the lineup: 1 against 1, 2 against 2, or 2 against 1. ${SCORES} Colors rarely matter to people: when none are named, put the first side mentioned on blue. Calling it twice logs two matches. Returns the logged match to confirm back: ${MATCH_SHAPE}. A mistake is fixed with edit_match or delete_match.`,
 		kind: "write",
 		input: z.strictObject({
@@ -75,7 +75,7 @@ export const matchesTools = [
 	}),
 	defineTool({
 		name: "list_matches",
-		title: "Zápasy",
+		title: "Matches",
 		description: `Finished matches, newest first: ${MATCH_SHAPE}. Matches still being played are in list_live_matches. "olderThan" in the answer opens the next page; null means there are no more.`,
 		kind: "read",
 		input: z.strictObject({
@@ -131,7 +131,7 @@ export const matchesTools = [
 	}),
 	defineTool({
 		name: "get_match",
-		title: "Zápas",
+		title: "Match",
 		description: `One finished match: ${MATCH_SHAPE}. For a match still being played, or each player's ELO before and after, use get_live_match.`,
 		kind: "read",
 		input: z.strictObject({ matchId: matchIdInput }),
@@ -139,7 +139,7 @@ export const matchesTools = [
 	}),
 	defineTool({
 		name: "edit_match",
-		title: "Upravit zápas",
+		title: "Edit match",
 		description: `Changes a finished match; anything left out stays. Also puts a match into a tournament or takes it out. ${SCORES} ${WHO_MAY} To correct positions, send that side in the other order. To trade blue and orange use swap_match_sides. ELO is recalculated. Returns the match as it is now.`,
 		kind: "write",
 		input: z.strictObject({
@@ -199,7 +199,7 @@ export const matchesTools = [
 	}),
 	defineTool({
 		name: "swap_match_sides",
-		title: "Prohodit týmy",
+		title: "Swap teams",
 		description: `Trades blue and orange of a finished match when it was logged with the colors the wrong way round: players, scores and position swaps move together, so the winner stays the same. ${WHO_MAY} Returns the match as it is now.`,
 		kind: "write",
 		input: z.strictObject({ matchId: matchIdInput, version: versionInput }),
@@ -216,7 +216,7 @@ export const matchesTools = [
 	}),
 	defineTool({
 		name: "delete_match",
-		title: "Smazat zápas",
+		title: "Delete match",
 		description: `Deletes a finished match and recalculates ELO. ${WHO_MAY} Returns a changeId; undo_change brings the match back. For a match still being played use cancel_live_match.`,
 		kind: "destructive",
 		input: z.strictObject({ matchId: matchIdInput }),

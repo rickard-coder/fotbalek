@@ -41,7 +41,7 @@ export const NewMatchPage = () => {
 
 	if (me.isPending) return null
 	if (!me.data) {
-		return <SignInPrompt text="Pro zahájení zápasu se přihlas." />
+		return <SignInPrompt text="Sign in to start a match." />
 	}
 
 	const changeMode = (next: Mode) => {
@@ -67,18 +67,18 @@ export const NewMatchPage = () => {
 
 	return (
 		<>
-			<PageTitle title="Nový zápas">
+			<PageTitle title="New match">
 				<ActionsMenu>
 					{mode === "2v2" && (
 						<DropdownMenuItem disabled={takenIds.length < 2} onSelect={shuffle}>
 							<Shuffle />
-							Rozlosovat týmy náhodně
+							Shuffle teams
 						</DropdownMenuItem>
 					)}
 					{mode === "2v1" && (
 						<DropdownMenuItem onSelect={swap}>
 							<ArrowLeftRight />
-							Prohodit týmy
+							Swap teams
 						</DropdownMenuItem>
 					)}
 					<SwapPositionsItem side="blue" slots={blue} onChange={setBlue} />
@@ -92,7 +92,7 @@ export const NewMatchPage = () => {
 					<DropdownMenuItem asChild>
 						<Link to="/zapas/vysledek">
 							<PenLine />
-							Zapsat jen konečný výsledek
+							Add a finished result
 						</Link>
 					</DropdownMenuItem>
 				</ActionsMenu>
@@ -122,7 +122,7 @@ export const NewMatchPage = () => {
 					start.mutate({ mode, blue: idsOf(blue), orange: idsOf(orange) })
 				}
 			>
-				Začít zápas
+				Start match
 			</Button>
 		</>
 	)

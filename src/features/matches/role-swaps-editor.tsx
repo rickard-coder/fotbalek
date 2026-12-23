@@ -38,9 +38,9 @@ export const RoleSwapsEditor = ({
 
 	return (
 		<section className="flex flex-col gap-2">
-			<h2 className="text-sm font-medium">Prohození pozic</h2>
+			<h2 className="text-sm font-medium">Position swaps</h2>
 			{sides.map((side) => {
-				const name = side === "blue" ? "Modří" : "Oranžoví"
+				const name = side === "blue" ? "Blue" : "Orange"
 				return (
 					<div key={side} className="flex flex-col gap-2">
 						<div className="flex items-center justify-between gap-2">
@@ -57,11 +57,11 @@ export const RoleSwapsEditor = ({
 								type="button"
 								variant="outline"
 								className="h-11"
-								aria-label={`Přidat prohození: ${name}`}
+								aria-label={`Add swap: ${name}`}
 								onClick={() => add(side)}
 							>
 								<Plus />
-								Přidat prohození
+								Add swap
 							</Button>
 						</div>
 						{swaps.map(

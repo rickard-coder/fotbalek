@@ -9,8 +9,8 @@ import { Refusal } from "../refusal"
 type LoadTournamentsParams = { db: Db; which?: SQL }
 type LoadTournamentParams = { db: Db; id: string }
 
-export const TOURNAMENT_MISSING = "Turnaj neexistuje."
-export const BRACKET_STARTED = "Pavouk už začal."
+export const TOURNAMENT_MISSING = "This tournament doesn't exist."
+export const BRACKET_STARTED = "The bracket has already started."
 
 export const loadTournaments = async ({ db, which }: LoadTournamentsParams) => {
 	const shown = and(isNull(tournament.deletedAt), which)

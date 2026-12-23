@@ -116,7 +116,9 @@ describe("a live match", () => {
 				name: "score_goal",
 				args: { side: "blue" },
 			}),
-		).toBe("Živý zápas může řídit jen jeho hráč, kdo ho založil, nebo správce.")
+		).toBe(
+			"Only its players, whoever started it or an admin can control this match.",
+		)
 		expect(await refused("score_goal", { side: "red" })).toContain("side")
 	})
 
@@ -138,7 +140,7 @@ describe("a live match", () => {
 		expect(finished.status).toBe("finished")
 		expect(finished.ratingChanges).toHaveLength(4)
 		expect(await refused("undo_last_goal", { matchId: finished.id })).toBe(
-			"Zápas už skončil.",
+			"This match is over.",
 		)
 
 		const reopened = await call("reopen_match", { matchId: finished.id })
@@ -161,7 +163,11 @@ describe("home and rematch", () => {
 		const same = await call("rematch")
 		expect(namesOf(same.blue)).toEqual(["Adam", "Petr"])
 		expect(namesOf(same.orange)).toEqual(["Jana", "Eva"])
+		expect(await call("rematch", { swapSides: true })).toMatchObject({
+			id: same.id,
+		})
 
+		await call("pause_match")
 		const { lastMatch } = await call<Home>("get_home")
 		const swapped = await call("rematch", {
 			matchId: lastMatch!.id,
@@ -174,7 +180,7 @@ describe("home and rematch", () => {
 
 describe("more unfinished matches", () => {
 	it("have to be named when it is not clear which one", async () => {
-		// The first rematch was paused by the second.
+		// The first rematch is still paused, the second is paused by this start.
 		const third = await start(["Petr"], ["Jana"])
 		const { running, paused } = await call<LiveList>("list_live_matches")
 		expect(running?.id).toBe(third.id)
@@ -189,7 +195,7 @@ describe("more unfinished matches", () => {
 		const { running, paused } = await call<LiveList>("list_live_matches")
 		expect(
 			await refusedTool({ token: strangerToken, name: "cancel_live_match" }),
-		).toMatch(/^Zápas může zrušit jen/)
+		).toMatch(/^Only its players/)
 		expect(await call("cancel_live_match")).toEqual({
 			changeId: expect.any(String),
 		})

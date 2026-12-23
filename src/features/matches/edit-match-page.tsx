@@ -17,11 +17,15 @@ export const EditMatchPage = () => {
 			return response.json()
 		},
 		retry: false,
+		// A newer version starts the form over, so none is fetched behind the back
+		// of someone who is typing; saving finds out.
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
 	})
 
 	if (me.isPending || query.isPending) return null
 	if (!me.data) {
-		return <SignInPrompt text="Pro úpravu zápasu se přihlas." />
+		return <SignInPrompt text="Sign in to edit this match." />
 	}
 	if (query.isError) {
 		const missing =
@@ -29,10 +33,10 @@ export const EditMatchPage = () => {
 		return (
 			<div className="flex flex-col items-center gap-3 py-16 text-center">
 				<p className="text-sm text-muted-foreground">
-					{missing ? "Tenhle zápas už není." : query.error.message}
+					{missing ? "This match is gone." : query.error.message}
 				</p>
 				<Link to="/zapasy" className="text-sm underline">
-					Zpět na zápasy
+					Back to matches
 				</Link>
 			</div>
 		)
@@ -44,7 +48,7 @@ export const EditMatchPage = () => {
 			<div className="flex flex-col items-center gap-3 py-16 text-center">
 				<p className="text-sm text-muted-foreground">{verdict.message}</p>
 				<Link to="/zapasy" className="text-sm underline">
-					Zpět na zápasy
+					Back to matches
 				</Link>
 			</div>
 		)

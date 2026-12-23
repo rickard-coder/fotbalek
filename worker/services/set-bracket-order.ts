@@ -30,14 +30,14 @@ export const setBracketOrder = async (params: SetBracketOrderParams) => {
 	)
 	const [row] = snapshot.rows.tournament
 	if (row.format === "round_robin") {
-		throw new Refusal(409, "Turnaj každý s každým nemá pavouka.")
+		throw new Refusal(409, "A round robin has no bracket.")
 	}
 	if (progress.bracketStarted) throw new Refusal(409, BRACKET_STARTED)
 	if (!progress.groupComplete) {
-		throw new Refusal(409, "Pavouk se skládá až po skupině.")
+		throw new Refusal(409, "The bracket can be set only after the group.")
 	}
 	if (!sameMembers({ left: entrantIds, right: progress.seeds })) {
-		throw new Refusal(400, "Pavouk musí mít stejné účastníky.")
+		throw new Refusal(400, "The bracket must keep the same players.")
 	}
 	if (row.bracketOrder?.join() === entrantIds.join()) {
 		return { version: snapshot.version }
@@ -46,7 +46,7 @@ export const setBracketOrder = async (params: SetBracketOrderParams) => {
 		db,
 		actor,
 		action: "bracket-order",
-		summary: `Turnaj ${row.name}: upraven pavouk`,
+		summary: `Tournament ${row.name}: changed bracket order`,
 		snapshot,
 		changes: { bracketOrder: entrantIds },
 	})

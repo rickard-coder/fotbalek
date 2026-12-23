@@ -51,7 +51,7 @@ export const deleteMatch = async ({ db, actor, id }: DeleteMatchParams) => {
 				entity: "match",
 				entityId: id,
 				action: "delete",
-				summary: `Smazán zápas ${description}${tournamentPlan.note}`,
+				summary: `Deleted match ${description}${tournamentPlan.note}`,
 				before,
 				after,
 			}),

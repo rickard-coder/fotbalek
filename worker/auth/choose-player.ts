@@ -13,7 +13,7 @@ type ChoosePlayerParams = {
 type PickPlayerParams = { db: Db; playerId: string }
 type NewPlayerParams = { db: Db; name: string }
 
-export const PLAYER_HAS_ACCOUNT = "Tento hráč už má účet."
+export const PLAYER_HAS_ACCOUNT = "This player already has an account."
 
 const pickPlayer = async ({ db, playerId }: PickPlayerParams) => {
 	const picked = await db
@@ -22,7 +22,7 @@ const pickPlayer = async ({ db, playerId }: PickPlayerParams) => {
 		.leftJoin(user, eq(user.playerId, player.id))
 		.where(and(eq(player.id, playerId), isVisiblePlayer))
 		.get()
-	if (!picked) throw new Refusal(404, "Hráč neexistuje.")
+	if (!picked) throw new Refusal(404, "This player doesn't exist.")
 	if (picked.accountId !== null) throw new Refusal(409, PLAYER_HAS_ACCOUNT)
 	return { id: picked.id, name: picked.name, insert: null }
 }
@@ -50,5 +50,5 @@ export const choosePlayer = async ({
 	if (newPlayerName !== undefined && playerId === undefined) {
 		return newPlayer({ db, name: newPlayerName })
 	}
-	throw new Refusal(400, "Vyber hráče, nebo zadej nové jméno.")
+	throw new Refusal(400, "Pick a player or enter a new name.")
 }

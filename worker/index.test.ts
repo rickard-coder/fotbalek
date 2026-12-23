@@ -41,7 +41,7 @@ describe("origin check", () => {
 
 		expect(response.status).toBe(403)
 		expect(await response.json()).toEqual({
-			message: "Tenhle požadavek nepřišel z Fotbálku.",
+			message: "This request didn't come from Fotbálek.",
 		})
 	})
 
@@ -97,7 +97,7 @@ describe("rate limits", () => {
 		for (const response of responses) {
 			expect(response.status).toBe(429)
 			expect(await response.json()).toEqual({
-				message: "Moc požadavků najednou, zkus to za chvíli.",
+				message: "Too many requests. Try again in a moment.",
 			})
 		}
 	})

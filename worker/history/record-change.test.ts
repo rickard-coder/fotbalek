@@ -29,7 +29,7 @@ it("returns the change it wrote", async () => {
 		entity: "player",
 		entityId: "player-1",
 		action: "update",
-		summary: "Kuba přejmenován na Kuba",
+		summary: "Kuba renamed to Kuba",
 		before: { name: "kuba" },
 		after: { name: "Kuba" },
 	})
@@ -59,7 +59,7 @@ it("writes nothing when a statement batched with it fails", async () => {
 				entity: "player",
 				entityId: "player-2",
 				action: "create",
-				summary: "Přidán hráč kuba",
+				summary: "Added player kuba",
 				before: null,
 				after: null,
 			}),

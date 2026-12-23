@@ -16,6 +16,6 @@ export const validated = <
 }: ValidatedParams<Target, Schema>) =>
 	validator(target, (value): z.output<Schema> => {
 		const parsed = schema.safeParse(value)
-		if (!parsed.success) throw new Refusal(400, "Neplatný požadavek.")
+		if (!parsed.success) throw new Refusal(400, "Invalid request.")
 		return parsed.data
 	})

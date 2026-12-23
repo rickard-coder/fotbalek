@@ -15,8 +15,8 @@ const TWO_ON_ONE = [
 	{ side: "orange", role: null },
 ] as const
 
-const NOT_THERE = "Prohození pozic musí být při stavu, který v zápase nastal."
-const OUT_OF_ORDER = "Prohození pozic musí jít po sobě podle skóre."
+const NOT_THERE = "The swap has to be at a score this match went through."
+const OUT_OF_ORDER = "The swaps have to follow the score in order."
 
 describe("checkRoleSwaps", () => {
 	it("accepts no swaps, even without positions", () => {
@@ -49,7 +49,7 @@ describe("checkRoleSwaps", () => {
 		).toEqual({ ok: true })
 	})
 
-	it("refuses a swap of the 2 na 1 solo side", () => {
+	it("refuses a swap of the 2v1 solo side", () => {
 		expect(
 			checkRoleSwaps({
 				seats: [...TWO_ON_ONE],
@@ -57,10 +57,10 @@ describe("checkRoleSwaps", () => {
 				scoreOrange: 4,
 				swaps: [{ side: "orange", scoreBlue: 2, scoreOrange: 1 }],
 			}),
-		).toEqual({ ok: false, message: "Tenhle tým nemá pozice." })
+		).toEqual({ ok: false, message: "This team has no positions." })
 	})
 
-	it("refuses a swap in 1 na 1", () => {
+	it("refuses a swap in 1v1", () => {
 		expect(
 			checkRoleSwaps({
 				seats: [
@@ -71,7 +71,7 @@ describe("checkRoleSwaps", () => {
 				scoreOrange: 4,
 				swaps: [{ side: "blue", scoreBlue: 2, scoreOrange: 1 }],
 			}),
-		).toEqual({ ok: false, message: "Tenhle tým nemá pozice." })
+		).toEqual({ ok: false, message: "This team has no positions." })
 	})
 
 	it("refuses a swap past the final score of either side", () => {

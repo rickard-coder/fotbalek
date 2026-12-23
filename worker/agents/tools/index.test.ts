@@ -147,6 +147,6 @@ it("plays a tournament from what get_tournament says", async () => {
 	expect(played.schedule.upcoming).toEqual([])
 	// The pairing is spent, so logging it twice by mistake is refused.
 	expect(await refusedTool({ token, name: "record_match", args: result })).toBe(
-		"Tenhle zápas do turnaje nepasuje.",
+		"These opponents have no match to play in this tournament.",
 	)
 })

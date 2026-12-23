@@ -8,10 +8,10 @@ export const EARLIEST_PLAYED_AT = Date.UTC(2020, 0, 1)
 export const FUTURE_SLACK_MS = 5 * 60 * 1000
 export const MAX_DURATION_MINUTES = 180
 
-export const DATE_TOO_OLD = "Datum zápasu musí být v posledních 7 dnech."
-export const DATE_IN_FUTURE = "Datum zápasu nemůže být v budoucnosti."
-export const DATE_INVALID = "Neplatné datum zápasu."
-export const DURATION_TOO_LONG = `Délka zápasu může být nejvýš ${MAX_DURATION_MINUTES} minut.`
+export const DATE_TOO_OLD = "The date has to be within the last 7 days."
+export const DATE_IN_FUTURE = "The date can't be in the future."
+export const DATE_INVALID = "That date isn't valid."
+export const DURATION_TOO_LONG = `A match can take at most ${MAX_DURATION_MINUTES} minutes.`
 
 type CheckPlayedAtParams = { playedAt: number; now: number; admin: boolean }
 

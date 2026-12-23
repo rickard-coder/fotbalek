@@ -1,7 +1,7 @@
 import { createScheduledController } from "cloudflare:test"
 import { env } from "cloudflare:workers"
 import { and, eq } from "drizzle-orm"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 import {
 	apiRequest,
 	applyTestMigrations,
@@ -12,6 +12,9 @@ import { getDb } from "../db/get-db"
 import { change, match, matchPlayer, matchSegment } from "../db/schema"
 import worker from "../index"
 import { autoPause } from "../jobs/auto-pause"
+import { MATCH_OVER } from "../services/check-live-status"
+import { pauseLive } from "../services/pause-match"
+import { SCORE_CHANGED } from "../services/seen-score"
 
 type Side = "blue" | "orange"
 type Role = "defense" | "attack"
@@ -47,7 +50,6 @@ type InsertLiveParams = {
 }
 
 const MINUTE_MS = 60_000
-const OVER = "Zápas už skončil."
 
 const db = getDb(env)
 let admin: { cookie: string; userId: string }
@@ -66,6 +68,12 @@ beforeAll(async () => {
 		const { id } = await response.json<{ id: string }>()
 		ids[name.split(" ")[0]!] = id
 	}
+})
+
+// The same players come back to a match that still runs, so none is left over
+// from the test before.
+beforeEach(async () => {
+	await db.batch(pauseLive({ db, now: Date.now() }))
 })
 
 const startMatch = ({
@@ -188,7 +196,7 @@ describe("start", () => {
 
 		expect(response.status).toBe(400)
 		expect(await response.json()).toEqual({
-			message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+			message: "A 2v2 match has two players per team.",
 		})
 	})
 
@@ -199,7 +207,9 @@ describe("start", () => {
 		})
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Hráč neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This player doesn't exist.",
+		})
 	})
 
 	it("creates a live match with an open segment and shows it as running", async () => {
@@ -255,6 +265,65 @@ describe("start", () => {
 		const { running, paused } = await listLive()
 		expect(running?.id).toBe(second)
 		expect(paused.map((listed) => listed.id)).toContain(first)
+	})
+
+	it("opens the running match for its teams, on whichever sides", async () => {
+		const teams = {
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		}
+		const id = await started(teams)
+		await goal(id, "blue")
+
+		const again = await startMatch(teams)
+		const swapped = await startMatch({
+			blue: [ids.Adam!, ids.Filip!],
+			orange: [ids.Tereza!, ids.Ondra!],
+		})
+
+		expect(await again.json()).toMatchObject({ id, scoreBlue: 1 })
+		expect(await swapped.json()).toMatchObject({ id, scoreBlue: 1 })
+		expect(await matchRow(id)).toMatchObject({ status: "live", version: 2 })
+	})
+
+	it("starts one match for two phones asking at once", async () => {
+		const other = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
+		const before = (await listLive()).paused.length
+
+		const opened = await Promise.all([
+			started({ blue: [ids.Tereza!], orange: [ids.Ondra!] }),
+			started({ blue: [ids.Ondra!], orange: [ids.Tereza!] }),
+		])
+
+		expect(new Set(opened).size).toBe(1)
+		const { running, paused } = await listLive()
+		expect(running?.id).toBe(opened[0])
+		expect(paused).toHaveLength(before + 1)
+		expect(paused.map((listed) => listed.id)).toContain(other)
+	})
+
+	it("starts anew for other teams of the same players", async () => {
+		const first = await started({
+			blue: [ids.Tereza!, ids.Ondra!],
+			orange: [ids.Filip!, ids.Adam!],
+		})
+
+		const second = await started({
+			blue: [ids.Tereza!, ids.Filip!],
+			orange: [ids.Ondra!, ids.Adam!],
+		})
+
+		expect(second).not.toBe(first)
+		expect(await matchRow(first)).toMatchObject({ status: "paused" })
+	})
+
+	it("starts anew when the same match is only paused", async () => {
+		const players = { blue: [ids.Tereza!], orange: [ids.Ondra!] }
+		const first = await started(players)
+		await act(first, "pause")
+
+		expect(await started(players)).not.toBe(first)
+		expect(await matchRow(first)).toMatchObject({ status: "paused" })
 	})
 
 	it("can be read without signing in", async () => {
@@ -349,7 +418,7 @@ describe("goal", () => {
 		expect(await changesOf(id)).toMatchObject([
 			{
 				action: "create",
-				summary: "Zapsán zápas Tereza 10:7 Ondra",
+				summary: "Recorded match Tereza 10:7 Ondra",
 				before: null,
 				after: {
 					entity: "match",
@@ -374,7 +443,7 @@ describe("goal", () => {
 			const statuses = responses.map((response) => response.status)
 			expect(statuses.toSorted()).toEqual([200, 409])
 			const refused = responses.find((response) => response.status === 409)!
-			expect(await refused.json()).toEqual({ message: OVER })
+			expect(await refused.json()).toEqual({ message: MATCH_OVER })
 			expect(await matchRow(id)).toMatchObject({
 				status: "finished",
 				scoreBlue: leading ? 11 : 9,
@@ -401,7 +470,7 @@ describe("goal", () => {
 			scoreOrange: 11,
 		})
 		expect(await changesOf(id)).toMatchObject([
-			{ summary: "Zapsán zápas Tereza 13:11 Ondra" },
+			{ summary: "Recorded match Tereza 13:11 Ondra" },
 		])
 	})
 
@@ -413,7 +482,7 @@ describe("goal", () => {
 		const response = await goal(id, "orange")
 
 		expect(response.status).toBe(409)
-		expect(await response.json()).toEqual({ message: OVER })
+		expect(await response.json()).toEqual({ message: MATCH_OVER })
 		expect(await matchRow(id)).toMatchObject({ scoreBlue: 10, scoreOrange: 0 })
 	})
 
@@ -424,14 +493,49 @@ describe("goal", () => {
 		const response = await goal(id, "blue")
 
 		expect(response.status).toBe(409)
-		expect(await response.json()).toEqual({ message: "Zápas je přerušený." })
+		expect(await response.json()).toEqual({ message: "This match is paused." })
 	})
 
 	it("answers 404 for a match that does not exist", async () => {
 		const response = await goal("missing", "blue")
 
 		expect(response.status).toBe(404)
-		expect(await response.json()).toEqual({ message: "Zápas neexistuje." })
+		expect(await response.json()).toEqual({
+			message: "This match doesn't exist.",
+		})
+	})
+
+	it("counts one goal when two phones saw the same score", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "blue")
+		const seen = { scoreBlue: 1, scoreOrange: 0 }
+
+		const responses = await Promise.all([
+			act(id, "goal", { side: "orange", seen }),
+			act(id, "goal", { side: "orange", seen }),
+		])
+
+		const statuses = responses.map((response) => response.status)
+		expect(statuses.toSorted()).toEqual([200, 409])
+		const refused = responses.find((response) => response.status === 409)!
+		expect(await refused.json()).toEqual({ message: SCORE_CHANGED })
+		expect(await matchRow(id)).toMatchObject({
+			scoreBlue: 1,
+			scoreOrange: 1,
+			goalLog: ["blue", "orange"],
+		})
+	})
+
+	it("says the match is over rather than that its score changed", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await setScore(id, 9, 0)
+		const seen = { scoreBlue: 9, scoreOrange: 0 }
+		await act(id, "goal", { side: "blue", seen })
+
+		const response = await act(id, "goal", { side: "blue", seen })
+
+		expect(response.status).toBe(409)
+		expect(await response.json()).toEqual({ message: MATCH_OVER })
 	})
 
 	it("refuses a side that is not blue or orange", async () => {
@@ -465,7 +569,41 @@ describe("undo goal", () => {
 			goalLog: [],
 		})
 		expect(third.status).toBe(409)
-		expect(await third.json()).toEqual({ message: "Zatím nepadl žádný gól." })
+		expect(await third.json()).toEqual({ message: "No goals yet." })
+	})
+})
+
+describe("undo and remove goal from a phone behind the score", () => {
+	it("leaves the goal that phone has not seen", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "blue")
+		await goal(id, "orange")
+		const seen = { scoreBlue: 1, scoreOrange: 0 }
+
+		const responses = await Promise.all([
+			act(id, "undo-goal", { seen }),
+			act(id, "remove-goal", { side: "blue", seen }),
+		])
+
+		for (const response of responses) {
+			expect(response.status).toBe(409)
+			expect(await response.json()).toEqual({ message: SCORE_CHANGED })
+		}
+		expect(await matchRow(id)).toMatchObject({ goalLog: ["blue", "orange"] })
+	})
+
+	it("goes through at the score it shows", async () => {
+		const id = await started({ blue: [ids.Tereza!], orange: [ids.Ondra!] })
+		await goal(id, "blue")
+		await goal(id, "orange")
+
+		await act(id, "undo-goal", { seen: { scoreBlue: 1, scoreOrange: 1 } })
+		const response = await act(id, "remove-goal", {
+			side: "blue",
+			seen: { scoreBlue: 1, scoreOrange: 0 },
+		})
+
+		expect(await response.json()).toMatchObject({ goalLog: [] })
 	})
 })
 
@@ -511,7 +649,7 @@ describe("remove goal", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Tenhle tým nemá žádný gól.",
+			message: "This team has no goals.",
 		})
 		expect(await matchRow(id)).toMatchObject({ scoreBlue: 1, scoreOrange: 0 })
 	})
@@ -524,7 +662,7 @@ describe("remove goal", () => {
 		const response = await act(id, "remove-goal", { side: "blue" })
 
 		expect(response.status).toBe(409)
-		expect(await response.json()).toEqual({ message: "Zápas je přerušený." })
+		expect(await response.json()).toEqual({ message: "This match is paused." })
 	})
 })
 
@@ -587,9 +725,11 @@ describe("pause and resume", () => {
 		const paused = await act(id, "pause")
 
 		expect(resumed.status).toBe(409)
-		expect(await resumed.json()).toEqual({ message: "Zápas už běží." })
+		expect(await resumed.json()).toEqual({
+			message: "This match is already running.",
+		})
 		expect(paused.status).toBe(409)
-		expect(await paused.json()).toEqual({ message: "Zápas je přerušený." })
+		expect(await paused.json()).toEqual({ message: "This match is paused." })
 	})
 
 	it("writes no history for goals, pause and resume", async () => {
@@ -628,7 +768,7 @@ describe("cancel", () => {
 			await db.select().from(change).where(eq(change.id, changeId)).get(),
 		).toMatchObject({
 			action: "cancel",
-			summary: "Zrušen rozehraný zápas Filip 2:1 Adam",
+			summary: "Canceled live match Filip 2:1 Adam",
 			before: { rows: { match: [{ deletedAt: null }] } },
 			after: { rows: { match: [{ deletedAt: expect.any(Number) }] } },
 		})
@@ -676,7 +816,7 @@ describe("cancel", () => {
 		const response = await act(id, "cancel")
 
 		expect(response.status).toBe(409)
-		expect(await response.json()).toEqual({ message: OVER })
+		expect(await response.json()).toEqual({ message: MATCH_OVER })
 	})
 })
 
@@ -735,7 +875,7 @@ describe("a match finished live", () => {
 		for (const response of [live, paused]) {
 			expect(response.status).toBe(409)
 			expect(await response.json()).toEqual({
-				message: "Rozehraný zápas se upravuje v živém zápase.",
+				message: "This match is still being played.",
 			})
 		}
 	})
@@ -760,8 +900,8 @@ describe("a match stuck at 10", () => {
 		expect(logged).toMatchObject({
 			action: "create",
 			actorUserId: admin.userId,
-			actorName: "Fotbálek (automaticky)",
-			summary: "Zapsán zápas Tereza 10:4 Ondra",
+			actorName: "Fotbálek (automatic)",
+			summary: "Recorded match Tereza 10:4 Ondra",
 		})
 		expect((await listLive()).running?.id).not.toBe(id)
 	})
@@ -822,7 +962,7 @@ describe("a match stuck at 10", () => {
 		const response = await goal(id, "orange")
 
 		expect(response.status).toBe(409)
-		expect(await response.json()).toEqual({ message: OVER })
+		expect(await response.json()).toEqual({ message: MATCH_OVER })
 		expect(await matchRow(id)).toMatchObject({
 			status: "finished",
 			scoreOrange: 4,
@@ -1056,6 +1196,7 @@ describe("swap roles", () => {
 				{ id: ids.Ondra, role: "attack" },
 			],
 		})
+		await act(id, "pause")
 		const twice = await startedTwoOnTwo()
 		await goal(twice, "orange")
 		await swap(twice, "blue")
@@ -1111,7 +1252,7 @@ describe("swap roles", () => {
 		for (const response of responses) {
 			expect(response.status).toBe(409)
 			expect(await response.json()).toEqual({
-				message: "Tenhle tým nemá pozice.",
+				message: "This team has no positions.",
 			})
 		}
 		expect(await matchRow(twoOnOne)).toMatchObject({ roleSwaps: [] })
@@ -1134,7 +1275,7 @@ describe("swap roles", () => {
 			roleSwaps: [{ side: "blue", scoreBlue: 0, scoreOrange: 1 }],
 		})
 		expect(afterEnd.status).toBe(409)
-		expect(await afterEnd.json()).toEqual({ message: OVER })
+		expect(await afterEnd.json()).toEqual({ message: MATCH_OVER })
 	})
 
 	it("needs a signed-in user and an existing match", async () => {
@@ -1176,7 +1317,7 @@ describe("swap roles", () => {
 		const response = await swap(id, "blue")
 
 		expect(response.status).toBe(409)
-		expect(await response.json()).toEqual({ message: OVER })
+		expect(await response.json()).toEqual({ message: MATCH_OVER })
 		expect(await matchRow(id)).toMatchObject({ roleSwaps: [] })
 	})
 
@@ -1196,6 +1337,7 @@ describe("swap roles", () => {
 		const untouched = await startedTwoOnTwo()
 		await goal(untouched, "blue")
 		await act(untouched, "undo-goal")
+		await act(untouched, "pause")
 		const id = await startedTwoOnTwo()
 		await goal(id, "blue")
 		await goal(id, "orange")
@@ -1244,7 +1386,7 @@ describe("swap roles", () => {
 
 describe("who drives a live match", () => {
 	const DRIVERS_ONLY =
-		"Živý zápas může řídit jen jeho hráč, kdo ho založil, nebo správce."
+		"Only its players, whoever started it or an admin can control this match."
 	let player: { cookie: string; playerId: string }
 	let outsider: { cookie: string; playerId: string }
 
@@ -1322,7 +1464,7 @@ describe("who drives a live match", () => {
 })
 
 describe("taking back the winning goal", () => {
-	const NOT_ANYMORE = "Vítězný gól už nejde vrátit."
+	const NOT_ANYMORE = "The winning goal can't be undone anymore."
 	const REOPEN = { reopen: true }
 	type LeaderboardBody = { rows: { playerId: string; played: number }[] }
 
@@ -1374,7 +1516,7 @@ describe("taking back the winning goal", () => {
 		})
 		expect(reopened).toMatchObject({
 			action: "reopen",
-			summary: "Vrácen vítězný gól: Tereza 10:5 Ondra",
+			summary: "Undone winning goal: Tereza 10:5 Ondra",
 			actorUserId: admin.userId,
 			before: { version: finished.version },
 			after: {
@@ -1415,7 +1557,7 @@ describe("taking back the winning goal", () => {
 		const response = await act(id, "undo-goal")
 
 		expect(response.status).toBe(409)
-		expect(await response.json()).toEqual({ message: OVER })
+		expect(await response.json()).toEqual({ message: MATCH_OVER })
 		expect(await matchRow(id)).toMatchObject({
 			status: "finished",
 			scoreBlue: 10,
@@ -1565,13 +1707,52 @@ describe("taking back the winning goal", () => {
 
 		expect(response.status).toBe(409)
 		expect(await response.json()).toEqual({
-			message: "Na tenhle zápas už v turnaji navazuje další.",
+			message: "Another match in the tournament already follows this one.",
 		})
 		expect(await matchRow(first)).toMatchObject({ status: "finished" })
 	})
 })
 
 describe("a tournament match", () => {
+	it("is opened again by its pairing, never by a match outside it", async () => {
+		const created = await apiRequest({
+			path: "/api/tournaments",
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				name: "Zimní pohár",
+				format: "knockout",
+				mode: "1v1",
+				entrants: [{ players: [ids.Filip] }, { players: [ids.Adam] }],
+			},
+		})
+		const { id: tournamentId } = await created.json<{ id: string }>()
+		const loose = await started({ blue: [ids.Filip!], orange: [ids.Adam!] })
+		const play = async () => {
+			const response = await apiRequest({
+				path: "/api/live",
+				method: "POST",
+				cookie: admin.cookie,
+				body: {
+					mode: "1v1",
+					blue: [ids.Filip],
+					orange: [ids.Adam],
+					tournamentId,
+				},
+			})
+			return (await response.json<LiveBody>()).id
+		}
+
+		const first = await play()
+
+		expect(first).not.toBe(loose)
+		expect(await matchRow(loose)).toMatchObject({ status: "paused" })
+		expect(await play()).toBe(first)
+		expect(await started({ blue: [ids.Filip!], orange: [ids.Adam!] })).not.toBe(
+			first,
+		)
+	})
+
 	it("names its tournament, until the tournament is deleted", async () => {
 		const created = await apiRequest({
 			path: "/api/tournaments",

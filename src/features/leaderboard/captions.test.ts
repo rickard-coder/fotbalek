@@ -12,10 +12,10 @@ describe("totalCaption", () => {
 	it.each([
 		{
 			matchCount: 137,
-			caption: "Podle ELO · jen ze zápasů 1 na 1 · 137 zápasů",
+			caption: "137 1v1 matches",
 		},
-		{ matchCount: 1, caption: "Podle ELO · jen ze zápasů 1 na 1 · 1 zápas" },
-		{ matchCount: 3, caption: "Podle ELO · jen ze zápasů 1 na 1 · 3 zápasy" },
+		{ matchCount: 1, caption: "1 1v1 match" },
+		{ matchCount: 3, caption: "3 1v1 matches" },
 	])("says $caption", ({ matchCount, caption }) => {
 		expect(totalCaption({ mode: "1v1", matchCount })).toBe(caption)
 	})
@@ -23,9 +23,9 @@ describe("totalCaption", () => {
 
 describe("monthCaption", () => {
 	it.each([
-		{ matchCount: 34, caption: "Zisk ELO od 1. prosince · 34 zápasů 1 na 1" },
-		{ matchCount: 1, caption: "Zisk ELO od 1. prosince · 1 zápas 1 na 1" },
-		{ matchCount: 2, caption: "Zisk ELO od 1. prosince · 2 zápasy 1 na 1" },
+		{ matchCount: 34, caption: "ELO gained since 1 December · 34 1v1 matches" },
+		{ matchCount: 1, caption: "ELO gained since 1 December · 1 1v1 match" },
+		{ matchCount: 2, caption: "ELO gained since 1 December · 2 1v1 matches" },
 	])("says $caption", ({ matchCount, caption }) => {
 		expect(monthCaption({ mode: "1v1", matchCount, month: DECEMBER })).toBe(
 			caption,
@@ -34,28 +34,28 @@ describe("monthCaption", () => {
 
 	it("leaves out the count before the month's first match", () => {
 		expect(monthCaption({ mode: "2v1", matchCount: 0, month: DECEMBER })).toBe(
-			"Zisk ELO od 1. prosince · 2 na 1",
+			"ELO gained since 1 December",
 		)
 	})
 
 	it("names the month it starts in", () => {
 		expect(
 			monthCaption({ mode: "2v2", matchCount: 5, month: new Date(2027, 0, 3) }),
-		).toBe("Zisk ELO od 1. ledna · 5 zápasů 2 na 2")
+		).toBe("ELO gained since 1 January · 5 2v2 matches")
 	})
 })
 
 describe("month lines", () => {
 	it("says who has not played this month", () => {
 		expect(idleLine({ month: DECEMBER, names: ["martin", "domča"] })).toBe(
-			"Bez zápasu v prosinci: martin, domča",
+			"No match in December: martin, domča",
 		)
 	})
 
 	it("says nobody has played yet", () => {
-		expect(emptyMonthLine(DECEMBER)).toBe("V prosinci se zatím nehrálo.")
+		expect(emptyMonthLine(DECEMBER)).toBe("No matches in December yet.")
 		expect(emptyMonthLine(new Date(2027, 8, 1))).toBe(
-			"V září se zatím nehrálo.",
+			"No matches in September yet.",
 		)
 	})
 })

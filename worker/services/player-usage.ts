@@ -5,7 +5,7 @@ import { loadTournaments } from "./load-tournament"
 
 type PlayerUsageParams = { db: Db; playerId: string }
 
-export const IN_PLAY = "Hráč je v rozehraném zápase nebo v turnaji."
+export const IN_PLAY = "This player is in an unfinished match or tournament."
 
 export const playerUsage = async ({ db, playerId }: PlayerUsageParams) => {
 	const [matches, entered, account] = await db.batch([

@@ -10,6 +10,8 @@ import {
 	signInAdmin,
 	signInMember,
 } from "../../__support__/test-app"
+import { TOURNAMENT_ONLY } from "../../domain/permissions"
+import { STALE_VERSION } from "../../history/refuse-conflict"
 
 type Side = { entrantId: string; label: string }
 type Detail = {
@@ -25,6 +27,7 @@ type Detail = {
 		version: number
 		bracketStarted: boolean
 		finished: boolean
+		winner: string | null
 	}
 	entrants: {
 		id: string
@@ -49,9 +52,6 @@ type CreateParams = {
 	mode?: string
 	entrants?: string[][]
 }
-
-const TOURNAMENT_ONLY =
-	"Turnaj může měnit jen ten, kdo ho založil, nebo správce."
 
 let token: string
 let otherToken: string
@@ -155,6 +155,7 @@ describe("create_tournament", () => {
 			version: 1,
 			bracketStarted: false,
 			finished: false,
+			winner: null,
 		})
 		expect(
 			detail.entrants.map(({ players }) => players.map(({ name }) => name)),
@@ -179,16 +180,16 @@ describe("create_tournament", () => {
 			'No player called "Nikdo"',
 		)
 		expect(await refused({ entrants: singles("Adam", "adam") })).toBe(
-			"Hráč může být v turnaji jen jednou.",
+			"A player can be in a tournament only once.",
 		)
 		expect(await refused({ mode: "2v2" })).toBe(
-			"V turnaji 2 na 2 je každý účastník dvojice.",
+			"In a 2v2 tournament everyone plays in a pair.",
 		)
 		expect(await refused({ entrants: singles("Adam") })).toContain("entrants")
 		expect(await refused({ mode: "2v1" })).toContain("mode")
 		expect(await refused({ name: " " })).toContain("name")
 		expect(await refused({ name: "a".repeat(61) })).toBe(
-			"Název může mít nejvýš 60 znaků.",
+			"A name can have at most 60 characters.",
 		)
 	})
 })
@@ -245,6 +246,7 @@ describe("list_tournaments and get_tournament", () => {
 			createdAt: tournament.createdAt,
 			entrants: 2,
 			finished: false,
+			winner: null,
 		})
 
 		const { blue } = await playNext(tournament.id)
@@ -264,7 +266,7 @@ describe("list_tournaments and get_tournament", () => {
 				name: "get_tournament",
 				args: { tournamentId: "nope" },
 			}),
-		).toBe("Turnaj neexistuje.")
+		).toBe("This tournament doesn't exist.")
 	})
 })
 
@@ -291,7 +293,7 @@ describe("update_tournament", () => {
 		const args = { ...update.args, version: 2 }
 		expect(
 			await refusedTool({ ...update, args: { ...args, format: "knockout" } }),
-		).toBe("Formát jde změnit jen před prvním zápasem.")
+		).toBe("The format can change only before the first match.")
 		expect(
 			(
 				await callTool<Detail>({
@@ -315,7 +317,7 @@ describe("update_tournament", () => {
 			TOURNAMENT_ONLY,
 		)
 		expect(await refused(token, { newName: "Jiný", version: 7 })).toContain(
-			"změnil",
+			STALE_VERSION,
 		)
 		expect(await refused(token, {})).toContain("newName or format")
 	})
@@ -333,7 +335,7 @@ describe("delete_tournament", () => {
 			await callTool({ token: adminToken, name: "delete_tournament", args }),
 		).toEqual({ changeId: expect.any(String) })
 		expect(await refusedTool({ token, name: "get_tournament", args })).toBe(
-			"Turnaj neexistuje.",
+			"This tournament doesn't exist.",
 		)
 	})
 })
@@ -383,7 +385,7 @@ describe("add_entrant and remove_entrant", () => {
 				name: "add_entrant",
 				args: { ...args, players: ["Eva"] },
 			}),
-		).toBe("Pavouk už začal.")
+		).toBe("The bracket has already started.")
 	})
 
 	it("refuses the last two, a player already in and somebody else's tournament", async () => {
@@ -399,14 +401,14 @@ describe("add_entrant and remove_entrant", () => {
 				name: "remove_entrant",
 				args: { ...args, entrantId: entrantOf(detail, "Adam") },
 			}),
-		).toBe("Turnaj potřebuje aspoň dva účastníky.")
+		).toBe("A tournament needs at least two players or pairs.")
 		expect(
 			await refusedTool({
 				token,
 				name: "add_entrant",
 				args: { ...args, players: ["Adam"] },
 			}),
-		).toBe("Hráč může být v turnaji jen jednou.")
+		).toBe("A player can be in a tournament only once.")
 		expect(
 			await refusedTool({
 				token: otherToken,
@@ -446,9 +448,9 @@ describe("set_bracket_order", () => {
 				...order,
 				args: { ...order.args, entrantIds: entrantIds.slice(1) },
 			}),
-		).toBe("Pavouk musí mít stejné účastníky.")
+		).toBe("The bracket must keep the same players.")
 		await playNext(detail.tournament.id)
-		expect(await refusedTool(order)).toBe("Pavouk už začal.")
+		expect(await refusedTool(order)).toBe("The bracket has already started.")
 	})
 
 	it("waits for the group to finish", async () => {
@@ -466,7 +468,9 @@ describe("set_bracket_order", () => {
 			},
 		}
 
-		expect(await refusedTool(order)).toBe("Pavouk se skládá až po skupině.")
+		expect(await refusedTool(order)).toBe(
+			"The bracket can be set only after the group.",
+		)
 		await playNext(detail.tournament.id)
 		expect((await callTool<Detail>(order)).tournament.bracketOrder).toEqual(
 			order.args.entrantIds,

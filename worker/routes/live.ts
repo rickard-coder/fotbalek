@@ -13,7 +13,11 @@ import { getLiveMatch, listLiveMatches } from "../services/list-live-matches"
 import { pauseMatch } from "../services/pause-match"
 import { removeGoal } from "../services/remove-goal"
 import { resumeMatch } from "../services/resume-match"
-import { scoreGoal, scoreGoalInput } from "../services/score-goal"
+import {
+	scoreGoal,
+	scoreGoalInput,
+	seenGoalInput,
+} from "../services/score-goal"
 import {
 	startLiveMatch,
 	startLiveMatchInput,
@@ -26,7 +30,7 @@ import { viewerIdOf } from "./viewer-id-of"
 type UserEnv = { Bindings: Env; Variables: { user: SessionUser } }
 
 export const LIVE_DRIVERS_ONLY =
-	"Živý zápas může řídit jen jeho hráč, kdo ho založil, nebo správce."
+	"Only its players, whoever started it or an admin can control this match."
 
 // Scoring, swaps, pause and resume follow the same rule as cancelling: a player
 // of the match, the one who started it, or the admin.
@@ -90,7 +94,7 @@ export const live = new Hono<{ Bindings: Env }>()
 	.post(
 		"/:id/goal",
 		requireUser,
-		validated({ target: "json", schema: scoreGoalInput }),
+		validated({ target: "json", schema: seenGoalInput }),
 		drivesLive,
 		async (c) =>
 			c.json(
@@ -105,7 +109,7 @@ export const live = new Hono<{ Bindings: Env }>()
 	.post(
 		"/:id/remove-goal",
 		requireUser,
-		validated({ target: "json", schema: scoreGoalInput }),
+		validated({ target: "json", schema: seenGoalInput }),
 		drivesLive,
 		async (c) =>
 			c.json(

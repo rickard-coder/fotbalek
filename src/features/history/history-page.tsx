@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { ChevronLeft } from "lucide-react"
+import { LoadMore } from "@/components/load-more"
 import { Button } from "@/components/ui/button"
 import { api, failure } from "@/lib/api"
 import { groupByDay } from "@/lib/group-by-day"
@@ -39,23 +40,19 @@ export const HistoryPage = () => {
 			<div className="flex items-center gap-1">
 				<Link
 					to="/zapasy"
-					aria-label="Zpět na zápasy"
+					aria-label="Back to matches"
 					className="-ml-2 p-2 text-muted-foreground"
 				>
 					<ChevronLeft className="size-5" />
 				</Link>
-				<h1 className="text-lg font-semibold">Historie změn</h1>
+				<h1 className="text-lg font-semibold">History</h1>
 			</div>
-			<p className="text-[13px] text-muted-foreground">
-				Každá úprava a smazání se tu zapíše. Co se pokazí, jde jedním klepnutím
-				vrátit, smazané věci až 30 dní.
-			</p>
-			{list.isError && (
+			{list.isError && !list.isFetchNextPageError && (
 				<p className="text-sm text-destructive">{list.error.message}</p>
 			)}
 			{list.data && entries.length === 0 && (
 				<p className="py-6 text-center text-sm text-muted-foreground">
-					Zatím se nic nezměnilo.
+					No changes yet.
 				</p>
 			)}
 			{groups.map((group) => (
@@ -74,7 +71,7 @@ export const HistoryPage = () => {
 									<Icon className="size-[15px]" aria-hidden="true" />
 								</span>
 								<span className="flex min-w-0 flex-1 flex-col">
-									<span className="text-sm">{entry.summary}</span>
+									<span className="text-sm wrap-anywhere">{entry.summary}</span>
 									<span className="text-xs text-muted-foreground">
 										{entry.actorName} · {whenLabel({ at: entry.at, now })}
 									</span>
@@ -94,16 +91,7 @@ export const HistoryPage = () => {
 					})}
 				</section>
 			))}
-			{list.hasNextPage && (
-				<Button
-					variant="outline"
-					className="h-11"
-					disabled={list.isFetchingNextPage}
-					onClick={() => list.fetchNextPage()}
-				>
-					Načíst starší
-				</Button>
-			)}
+			<LoadMore list={list} />
 		</>
 	)
 }

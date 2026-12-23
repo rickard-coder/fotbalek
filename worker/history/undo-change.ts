@@ -19,6 +19,7 @@ import { undoCancel } from "./undo-cancel"
 import { undoCreate } from "./undo-create"
 import { undoMerge } from "./undo-merge"
 import { accountsFor, changeFactsOf, undoVerdict } from "./undo-permission"
+import { undoSummary } from "./undo-summary"
 
 type UndoChangeParams = { db: Db; changeId: string; actor: Acting }
 
@@ -63,7 +64,7 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 		.from(change)
 		.where(eq(change.id, changeId))
 		.get()
-	if (!row) throw new Refusal(404, "Změna neexistuje.")
+	if (!row) throw new Refusal(404, "This change doesn't exist.")
 	const facts = changeFactsOf(row)
 	permit(
 		undoVerdict({
@@ -101,7 +102,7 @@ export const undoChange = async ({ db, changeId, actor }: UndoChangeParams) => {
 				entity: undone.entity,
 				entityId: undone.entityId,
 				action,
-				summary: `Vráceno: ${undone.summary}${tournamentPlan.note}`,
+				summary: `${undoSummary(undone.summary)}${tournamentPlan.note}`,
 				before,
 				after,
 			}),

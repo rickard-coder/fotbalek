@@ -48,7 +48,7 @@ export const addEntrant = async (params: AddEntrantParams) => {
 		db,
 		actor,
 		action: "add-entrant",
-		summary: `Turnaj ${row.name}: přidán ${label}`,
+		summary: `Tournament ${row.name}: added ${label}`,
 		snapshot,
 		changes: {
 			bracketOrder:

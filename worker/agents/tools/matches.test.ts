@@ -126,9 +126,9 @@ describe("record_match", () => {
 	})
 
 	it.each([
-		[{ scoreBlue: 10, scoreOrange: 9 }, "Vyhrát se musí o 2 góly."],
+		[{ scoreBlue: 10, scoreOrange: 9 }, "You have to win by 2 goals."],
 		[{ orange: ["Karel"] }, 'No player called "Karel"'],
-		[{ orange: ["Petr"] }, "Hráč nemůže hrát za oba týmy."],
+		[{ orange: ["Petr"] }, "A player can't play for both teams."],
 		[{ blue: ["Petr", "Eva", "Adam"] }, "blue"],
 		[{ scoreBlue: 10.5 }, "scoreBlue"],
 		[{ playedAt: "yesterday" }, "playedAt"],
@@ -268,14 +268,16 @@ describe("edit_match", () => {
 
 		expect(await refusal({ version })).toBe("Nothing to change.")
 		expect(await refusal({ version, scoreOrange: 1 }, strangerToken)).toBe(
-			"Zápas může upravit jen ten, kdo ho hrál nebo zapsal, nebo správce.",
+			"Only its players, whoever logged it or an admin can edit this match.",
 		)
 		await callTool({
 			token,
 			name: "edit_match",
 			args: { matchId: id, version, scoreOrange: 1 },
 		})
-		expect(await refusal({ version, scoreOrange: 2 })).toMatch(/mezitím/)
+		expect(await refusal({ version, scoreOrange: 2 })).toMatch(
+			/in the meantime/,
+		)
 	})
 })
 
@@ -332,14 +334,14 @@ describe("delete_match", () => {
 
 		expect(
 			await refusedTool({ token: strangerToken, name: "delete_match", args }),
-		).toMatch(/jen ten, kdo ho hrál/)
+		).toMatch(/Only its players/)
 		const { changeId } = await callTool<{ changeId: string }>({
 			token,
 			name: "delete_match",
 			args,
 		})
 		expect(await refusedTool({ token, name: "get_match", args })).toBe(
-			"Zápas neexistuje.",
+			"This match doesn't exist.",
 		)
 		const undone = await apiRequest({
 			path: `/api/history/${changeId}/undo`,
@@ -385,7 +387,7 @@ describe("tournament matches", () => {
 				name: "record_match",
 				args: { ...DUEL, tournamentId },
 			}),
-		).toBe("Tenhle zápas do turnaje nepasuje.")
+		).toBe("These opponents have no match to play in this tournament.")
 
 		const place = (version: number, to: string | null) =>
 			callTool<Match>({

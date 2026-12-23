@@ -83,7 +83,7 @@ describe("playerStats", () => {
 
 		expect(
 			statsOf({ playerId: "a", matches: matches.toReversed() }).form,
-		).toEqual(["P", "V", "P", "P", "V"])
+		).toEqual(["L", "W", "L", "L", "W"])
 	})
 
 	it("counts the current run of equal results without a cap", () => {
@@ -102,8 +102,8 @@ describe("playerStats", () => {
 				),
 			}).streak
 
-		expect(runOf(results)).toEqual({ result: "V", count: 9 })
-		expect(runOf([true, false, false])).toEqual({ result: "P", count: 2 })
+		expect(runOf(results)).toEqual({ result: "W", count: 9 })
+		expect(runOf([true, false, false])).toEqual({ result: "L", count: 2 })
 		expect(runOf([])).toBeNull()
 	})
 
@@ -340,7 +340,7 @@ describe("leaderboard", () => {
 				played: 3,
 				won: 2,
 				lost: 1,
-				form: ["V", "P", "V"],
+				form: ["W", "L", "W"],
 			},
 			{
 				playerId: "b",
@@ -348,7 +348,7 @@ describe("leaderboard", () => {
 				played: 3,
 				won: 1,
 				lost: 2,
-				form: ["P", "V", "P"],
+				form: ["L", "W", "L"],
 			},
 		])
 	})

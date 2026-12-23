@@ -1,10 +1,13 @@
 import { Link } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
+import { LoadError } from "@/components/load-error"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useTournaments } from "@/features/matches/use-tournaments"
+import { modeLabel } from "@/lib/modes"
 import { useMe } from "@/lib/use-me"
-import { formatLabel } from "./tournament-formats"
+import { entrantCount, formatLabel } from "./tournament-formats"
+import { WinnerLine } from "./winner-line"
 
 export const TournamentsPage = () => {
 	const me = useMe()
@@ -13,24 +16,22 @@ export const TournamentsPage = () => {
 	return (
 		<>
 			<div className="flex items-center justify-between gap-2">
-				<h1 className="text-lg font-semibold">Turnaje</h1>
+				<h1 className="text-lg font-semibold">Tournaments</h1>
 				{me.data && (
 					<Button variant="outline" asChild>
 						<Link to="/turnaje/novy">
 							<Plus />
-							Nový turnaj
+							New tournament
 						</Link>
 					</Button>
 				)}
 			</div>
 			{tournaments.isError && (
-				<p role="alert" className="text-sm text-destructive">
-					{tournaments.error.message}
-				</p>
+				<LoadError error={tournaments.error} onRetry={tournaments.refetch} />
 			)}
 			{tournaments.isSuccess && tournaments.data.length === 0 && (
 				<p className="py-6 text-center text-sm text-muted-foreground">
-					Zatím žádný turnaj.
+					No tournaments yet.
 				</p>
 			)}
 			<ul className="flex flex-col gap-2">
@@ -41,20 +42,23 @@ export const TournamentsPage = () => {
 							params={{ id: listed.id }}
 							className="flex flex-col gap-1.5 rounded-xl border bg-card px-4 py-3 shadow-xs hover:bg-accent"
 						>
-							<span className="font-medium">{listed.name}</span>
+							<span className="font-medium wrap-anywhere">{listed.name}</span>
+							{listed.winner !== null && (
+								<WinnerLine mode={listed.mode} winner={listed.winner} />
+							)}
 							<span className="flex flex-wrap gap-1.5">
 								<Badge className="rounded-md">
 									{formatLabel(listed.format)}
 								</Badge>
 								<Badge variant="outline" className="rounded-md">
-									{listed.mode === "2v2" ? "2 na 2" : "1 na 1"}
+									{modeLabel(listed.mode)}
 								</Badge>
 								<Badge variant="outline" className="rounded-md">
-									{listed.entrants} {listed.mode === "2v2" ? "dvojic" : "hráčů"}
+									{entrantCount({ mode: listed.mode, count: listed.entrants })}
 								</Badge>
-								{listed.finished && (
+								{listed.finished && listed.winner === null && (
 									<Badge variant="secondary" className="rounded-md">
-										Dokončen
+										Finished
 									</Badge>
 								)}
 							</span>

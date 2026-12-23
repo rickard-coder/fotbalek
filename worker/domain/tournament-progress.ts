@@ -1,7 +1,7 @@
 import type { entrant, match, tournament } from "../db/schema"
 import { type BracketMatch, bracketSeeds, deriveBracket } from "./bracket"
 import { pairings } from "./round-robin"
-import { standings } from "./standings"
+import { leaderOf, standings } from "./standings"
 
 type Format = (typeof tournament.$inferSelect)["format"]
 
@@ -34,7 +34,8 @@ export type Pairing = {
 	slot: number | null
 	blueEntrantId: string
 	orangeEntrantId: string
-	inProgress: boolean
+	// The match started for it, being played or paused.
+	unfinished: { id: string; paused: boolean } | null
 }
 
 type TournamentProgressParams<Match extends ProgressMatch> = {
@@ -52,6 +53,11 @@ const pairKey = ({ blueEntrantId, orangeEntrantId }: Sides) =>
 
 const slotKey = ({ bracketRound, bracketSlot }: Place) =>
 	`${bracketRound}:${bracketSlot}`
+
+const startedOf = (played: ProgressMatch) => ({
+	id: played.id,
+	paused: played.status === "paused",
+})
 
 const isResult = <Match extends ProgressMatch>(
 	played: Match,
@@ -121,11 +127,15 @@ export const tournamentProgress = <Match extends ProgressMatch>({
 	const bracketOpen =
 		format === "knockout" ||
 		(format === "group_knockout" && (groupComplete || bracketStarted))
-	const busyPairs = new Set(
-		unfinished.filter((live) => live.stage === "group").map(pairKey),
+	const busyPairs = new Map(
+		unfinished
+			.filter((live) => live.stage === "group")
+			.map((live) => [pairKey(live), startedOf(live)]),
 	)
-	const busySlots = new Set(
-		unfinished.filter((live) => live.stage === "bracket").map(slotKey),
+	const busySlots = new Map(
+		unfinished
+			.filter((live) => live.stage === "bracket")
+			.map((live) => [slotKey(live), startedOf(live)]),
 	)
 	const pending: Pairing[] = [
 		...groupLeft.map((pair) => ({
@@ -133,7 +143,7 @@ export const tournamentProgress = <Match extends ProgressMatch>({
 			round: null,
 			slot: null,
 			...pair,
-			inProgress: busyPairs.has(pairKey(pair)),
+			unfinished: busyPairs.get(pairKey(pair)) ?? null,
 		})),
 		...(bracketOpen ? bracket : []).flatMap(
 			({ round, slot, a, b, winner, walkover }) =>
@@ -145,14 +155,20 @@ export const tournamentProgress = <Match extends ProgressMatch>({
 								slot,
 								blueEntrantId: a,
 								orangeEntrantId: b,
-								inProgress: busySlots.has(
-									slotKey({ bracketRound: round, bracketSlot: slot }),
-								),
+								unfinished:
+									busySlots.get(
+										slotKey({ bracketRound: round, bracketSlot: slot }),
+									) ?? null,
 							},
 						]
 					: [],
 		),
 	]
+	const champion = bracket.at(-1)?.winner ?? null
+	const finished =
+		format === "round_robin"
+			? groupPairings.length > 0 && groupComplete
+			: champion !== null
 	return {
 		standings: groupStandings,
 		groupProgress: {
@@ -165,9 +181,10 @@ export const tournamentProgress = <Match extends ProgressMatch>({
 		results,
 		pending,
 		bracketStarted,
-		finished:
-			format === "round_robin"
-				? groupPairings.length > 0 && groupComplete
-				: (bracket.at(-1)?.winner ?? null) !== null,
+		finished,
+		winner:
+			format === "round_robin" && finished
+				? leaderOf(groupStandings)
+				: champion,
 	}
 }

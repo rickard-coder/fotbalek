@@ -20,10 +20,10 @@ import { idInput } from "../services/input-bounds"
 import { validated } from "../validated"
 
 export const CONNECT_INVALID =
-	"Žádost o propojení neplatí nebo vypršela. Spusť propojení v agentovi znovu."
+	"This request is invalid or has expired. Connect again from the agent."
 
 export const OTHER_ACCOUNT =
-	"Mezitím se tu přihlásil někdo jiný. Zkontroluj účet a potvrď znovu."
+	"Someone else has signed in here since. Check the account and confirm again."
 
 // The page's own query string, as the agent opened it.
 const consentInput = z.object({ search: z.string().startsWith("?").max(8000) })

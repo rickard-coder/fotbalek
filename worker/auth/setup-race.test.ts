@@ -18,7 +18,7 @@ it("makes only one of two simultaneous setup redeems the admin", async () => {
 	expect(responses.map((r) => r.status).toSorted()).toEqual([200, 409])
 	const lost = responses.find((r) => r.status === 409)!
 	expect(await lost.json()).toMatchObject({
-		message: "Fotbálek už má správce.",
+		message: "Fotbálek already has an admin.",
 	})
 	expect(await db.$count(user, eq(user.role, "admin"))).toBe(1)
 	expect(await db.$count(player)).toBe(1)

@@ -24,7 +24,7 @@ type CancelMatchDialogProps = {
 
 export const CancelMatchDialog = ({
 	disabled = false,
-	label = "Zrušit zápas",
+	label = "Cancel match",
 	ariaLabel,
 	compact = false,
 	open,
@@ -47,14 +47,16 @@ export const CancelMatchDialog = ({
 		)}
 		<AlertDialogContent>
 			<AlertDialogHeader>
-				<AlertDialogTitle>Zrušit rozehraný zápas?</AlertDialogTitle>
+				<AlertDialogTitle>Cancel this match?</AlertDialogTitle>
 				<AlertDialogDescription>
-					Skóre se zahodí. Zrušení půjde vrátit v Historii změn.
+					Its score will be thrown away.
 				</AlertDialogDescription>
 			</AlertDialogHeader>
 			<AlertDialogFooter>
-				<AlertDialogCancel>Zpět</AlertDialogCancel>
-				<AlertDialogAction onClick={onConfirm}>Zrušit zápas</AlertDialogAction>
+				<AlertDialogCancel>Keep match</AlertDialogCancel>
+				<AlertDialogAction variant="destructive" onClick={onConfirm}>
+					Cancel match
+				</AlertDialogAction>
 			</AlertDialogFooter>
 		</AlertDialogContent>
 	</AlertDialog>

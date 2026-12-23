@@ -38,7 +38,7 @@ export const createPlayer = async (params: CreatePlayerParams) => {
 				entity: "player",
 				entityId: row.id,
 				action: "create",
-				summary: `Přidán hráč ${name}`,
+				summary: `Added player ${name}`,
 				before: null,
 				after,
 			}),

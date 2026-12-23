@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { PlayerListItem } from "@/lib/api-types"
-import { pickerOptions, stepActive } from "./picker-options"
+import { onlyOption, pickerOptions, stepActive } from "./picker-options"
 
 const players = [
 	{ id: "1", name: "Tereza" },
@@ -99,5 +99,25 @@ describe("stepActive", () => {
 		expect(
 			stepActive({ options: [{ disabled: true }], active: -1, direction: 1 }),
 		).toBe(-1)
+	})
+})
+
+describe("onlyOption", () => {
+	const enter = (typed: string, takenIds: string[] = []) =>
+		onlyOption({
+			options: pickerOptions({ players, typed, takenIds, canAddPlayer: true }),
+		})
+
+	it("is the one player who fits, not a new one with half a name", () => {
+		expect(enter("Fil")).toMatchObject({ player: { name: "Filip" } })
+	})
+
+	it("is the new name when nobody fits", () => {
+		expect(enter("Eva")).toMatchObject({ kind: "add", name: "Eva" })
+	})
+
+	it("is nothing when more fit or the one who fits already plays", () => {
+		expect(enter("")).toBeUndefined()
+		expect(enter("Fil", ["2"])).toBeUndefined()
 	})
 })

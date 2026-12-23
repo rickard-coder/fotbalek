@@ -21,6 +21,6 @@ export const findAccount = ({ db, userId }: FindAccountParams) =>
 
 export const getAccount = async (params: FindAccountParams) => {
 	const account = await findAccount(params)
-	if (!account) throw new Refusal(404, "Účet neexistuje.")
+	if (!account) throw new Refusal(404, "This account doesn't exist.")
 	return account
 }

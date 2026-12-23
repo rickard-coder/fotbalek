@@ -18,7 +18,7 @@ export const parseLeague = (stored: string | null): Mode =>
 
 const readLeague = () => parseLeague(localStorage.getItem(STORAGE_KEY))
 
-// The league picked last on Domů, Žebříček, ELO v čase or a profile, shared by all four.
+// The league picked last on Home, Leaderboard, ELO history or a profile, shared by all four.
 export const useLeague = (): [Mode, (mode: Mode) => void] => {
 	const league = useSyncExternalStore(
 		subscribe,
@@ -37,9 +37,4 @@ export const useLeague = (): [Mode, (mode: Mode) => void] => {
 type LeagueCaptionParams = { mode: Mode; matchCount: number }
 
 export const leagueCaption = ({ mode, matchCount }: LeagueCaptionParams) =>
-	`Jen ze zápasů ${modeLabel(mode)} · ${matchCount} ${plural({
-		count: matchCount,
-		one: "zápas",
-		few: "zápasy",
-		many: "zápasů",
-	})}`
+	`${matchCount} ${modeLabel(mode)} ${plural({ count: matchCount, one: "match", other: "matches" })}`

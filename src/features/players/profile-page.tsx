@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { useParams, useRouter } from "@tanstack/react-router"
+import { useCanGoBack, useParams, useRouter } from "@tanstack/react-router"
 import { ChevronLeft } from "lucide-react"
 import { PlayerAvatar } from "@/components/player-avatar"
 import { Badge } from "@/components/ui/badge"
@@ -33,6 +33,8 @@ const StatTile = ({ label, value }: StatTileProps) => (
 export const ProfilePage = () => {
 	const { id } = useParams({ from: "/hraci/$id" })
 	const router = useRouter()
+	// False on a shared link, which has nothing of the app to go back to.
+	const canGoBack = useCanGoBack()
 	const [league, setLeague] = useLeague()
 	const profile = useQuery({
 		queryKey: ["profile", id, league],
@@ -63,12 +65,16 @@ export const ProfilePage = () => {
 					variant="ghost"
 					size="icon"
 					className="size-11"
-					aria-label="Zpět na přehled"
-					onClick={() => router.history.back()}
+					aria-label="Back"
+					onClick={() =>
+						canGoBack
+							? router.history.back()
+							: router.navigate({ to: "/hraci" })
+					}
 				>
 					<ChevronLeft className="size-5" />
 				</Button>
-				<span className="text-base font-semibold">Profil hráče</span>
+				<span className="text-base font-semibold">Player</span>
 			</div>
 			{profile.isError && (
 				<p className="text-sm text-destructive">{profile.error.message}</p>
@@ -80,8 +86,8 @@ export const ProfilePage = () => {
 							initials={data.initials}
 							className="size-[60px] [&_span]:text-lg"
 						/>
-						<div className="flex flex-col gap-1">
-							<h1 className="text-xl font-semibold tracking-tight">
+						<div className="flex min-w-0 flex-col gap-1">
+							<h1 className="text-xl font-semibold tracking-tight wrap-anywhere">
 								{data.name}
 							</h1>
 							<div
@@ -92,7 +98,7 @@ export const ProfilePage = () => {
 							>
 								{data.rank !== null && (
 									<Badge>
-										{data.rank}. místo · {modeLabel(data.mode)}
+										#{data.rank} · {modeLabel(data.mode)}
 									</Badge>
 								)}
 								{streak && <Badge variant="outline">{streak}</Badge>}
@@ -100,7 +106,7 @@ export const ProfilePage = () => {
 						</div>
 					</div>
 					<ModeToggle
-						label="Liga"
+						label="League"
 						modes={MATCH_MODES}
 						value={league}
 						onChange={setLeague}
@@ -109,7 +115,7 @@ export const ProfilePage = () => {
 						<p
 							className={cn("text-[13px] text-muted-foreground", loadingLeague)}
 						>
-							Zatím žádný zápas {modeLabel(data.mode)}.
+							No {modeLabel(data.mode)} matches yet.
 						</p>
 					) : (
 						<div
@@ -118,15 +124,18 @@ export const ProfilePage = () => {
 						>
 							<div className="grid grid-cols-3 gap-2">
 								<StatTile label="ELO" value={String(data.rating)} />
-								<StatTile label="Zápasy" value={String(data.played)} />
-								<StatTile label="Výhry" value={formatPercent(data.winRate)} />
+								<StatTile label="Matches" value={String(data.played)} />
+								<StatTile
+									label="Win rate"
+									value={formatPercent(data.winRate)}
+								/>
 							</div>
 							<p className="text-[13px] text-muted-foreground">
 								{leagueSummary(data)}
 							</p>
 							<section className="rounded-xl border px-4 py-3.5 shadow-xs">
 								<div className="mb-2 flex items-baseline justify-between">
-									<h2 className="text-[15px] font-semibold">Vývoj ELO</h2>
+									<h2 className="text-[15px] font-semibold">ELO history</h2>
 									<span className="text-xs text-muted-foreground">
 										{lastMatchesLabel(data.eloHistory.length)}
 									</span>

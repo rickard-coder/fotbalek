@@ -5,15 +5,15 @@ export type MatchMode = "1v1" | "2v2" | "2v1"
 const LINEUPS = {
 	"1v1": {
 		sizes: [1, 1],
-		message: "V zápase 1 na 1 hraje za každý tým jeden hráč.",
+		message: "A 1v1 match has one player per team.",
 	},
 	"2v2": {
 		sizes: [2, 2],
-		message: "V zápase 2 na 2 hrají za každý tým dva hráči.",
+		message: "A 2v2 match has two players per team.",
 	},
 	"2v1": {
 		sizes: [1, 2],
-		message: "V zápase 2 na 1 hraje za jeden tým jeden hráč a za druhý dva.",
+		message: "A 2v1 match has one player against two.",
 	},
 } satisfies Record<MatchMode, { sizes: [number, number]; message: string }>
 
@@ -47,23 +47,23 @@ export const checkFinalScore = ({
 		return { ok: true, winner } as const
 	}
 	if (scoreBlue < 0 || scoreOrange < 0) {
-		return refuse("Skóre nemůže být záporné.")
+		return refuse("The score can't be negative.")
 	}
 	if (scoreBlue > MAX_SCORE || scoreOrange > MAX_SCORE) {
-		return refuse(`Skóre může být nejvýš ${MAX_SCORE}.`)
+		return refuse(`The score can be at most ${MAX_SCORE}.`)
 	}
 	const high = Math.max(scoreBlue, scoreOrange)
 	const lead = Math.abs(scoreBlue - scoreOrange)
 	if (high < GOAL) {
-		return refuse("Hraje se do 10, vítěz musí mít aspoň 10.")
+		return refuse("The winner needs at least 10 goals.")
 	}
 	if (lead < WIN_BY) {
-		return refuse("Vyhrát se musí o 2 góly.")
+		return refuse("You have to win by 2 goals.")
 	}
 	// The goal that made it won was the last one, so past 10 the lead is exactly 2.
 	if (high > GOAL && lead > WIN_BY) {
 		return refuse(
-			"Nad 10 se končí, jakmile jeden tým vede o 2 góly, třeba 12:10.",
+			"Past 10, the match ends as soon as a team leads by 2, like 12:10.",
 		)
 	}
 	return { ok: true, winner } as const
@@ -87,10 +87,10 @@ export const checkLineup = ({ mode, blue, orange }: CheckLineupParams) => {
 		new Set(blue).size !== blue.length ||
 		new Set(orange).size !== orange.length
 	) {
-		return refuse("Hráč nemůže být v jednom týmu dvakrát.")
+		return refuse("A player can't be in a team twice.")
 	}
 	if (blue.some((id) => orange.includes(id))) {
-		return refuse("Hráč nemůže hrát za oba týmy.")
+		return refuse("A player can't play for both teams.")
 	}
 	return { ok: true } as const
 }
