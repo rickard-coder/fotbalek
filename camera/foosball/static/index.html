@@ -51,7 +51,7 @@
   <a href="/calibrate">calibrate</a>
 </header>
 <main>
-  <div style="display:grid;gap:1rem">
+  <div style="display:grid;gap:1rem;align-content:start">
     <section>
       <div class="score">
         <div class="team red"><b>Red</b><div id="redNames"></div></div>
@@ -79,11 +79,12 @@
     </section>
     <section>
       <h2>Live view</h2>
-      <div class="livewrap">
+      <p id="cameraOff" class="hidden">The camera is off or disconnected. There is no live picture and goals are not counted automatically; during a game, use the buttons to keep score.</p>
+      <div class="livewrap" id="liveView">
         <img id="live" src="/live.mjpeg" alt="live view of the table">
         <canvas id="overlay"></canvas>
       </div>
-      <label class="toggle"><input type="checkbox" id="showDet" checked> Show ball detection <span id="detInfo"></span></label>
+      <label class="toggle" id="detToggle"><input type="checkbox" id="showDet" checked> Show ball detection <span id="detInfo"></span></label>
     </section>
   </div>
   <div style="display:grid;gap:1rem;align-content:start">
@@ -131,9 +132,11 @@ const reloadLive = () => { $("live").src = "/live.mjpeg?" + Date.now(); };
 function render(st) {
   const g = st.game;
   const idle = st.status === "idle";
-  $("status").textContent = idle ? (g && g.running ? "no picture from the camera" : "no game") : `${st.status} · ${st.fps} fps`;
+  $("status").textContent = idle ? (g && g.running ? "no picture from the camera" : "camera is off") : `${st.status} · ${st.fps} fps`;
   if (cameraIdle && !idle) reloadLive();
   cameraIdle = idle;
+  $("cameraOff").classList.toggle("hidden", !idle);
+  for (const id of ["liveView", "detToggle"]) $(id).classList.toggle("hidden", idle);
   $("scoreBtns").classList.toggle("hidden", !(g && g.running));
   if (!g) return;
   $("redNames").textContent = g.red.join(" + ");

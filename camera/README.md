@@ -27,7 +27,7 @@ Docker, separately from the Worker, and can report goals to the match app.
   The Compose project is named `foosball-live` because the stored data hangs on that
   name: renaming it would start with a new, empty volume.
 
-A camera that is switched off is normal: the page says "no game" and detection
+A camera that is switched off is normal: the page says "camera is off" and detection
 starts again by itself within a minute. The live picture on a page left open can take a
 few seconds longer. `/healthz` always answers 200; its `ok` is false
 only when a part of the app stopped (`/readyz` then answers 503).
